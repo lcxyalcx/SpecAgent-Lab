@@ -23,6 +23,7 @@ import {
   getModelOptionsForProvider,
   getProviderLabel,
   isKnownModelCompatibleWithProvider,
+  type AiProvider,
 } from "@/lib/ai/catalog";
 import {
   getAiProvider,
@@ -457,7 +458,7 @@ function toJsonValue(value: unknown): Prisma.InputJsonValue {
 
 function getModelCompatibilityError(
   input: z.infer<typeof agentRunRequestSchema>,
-  provider: "openai" | "siliconflow",
+  provider: AiProvider,
 ) {
   const checks =
     input.mode === "baseline"

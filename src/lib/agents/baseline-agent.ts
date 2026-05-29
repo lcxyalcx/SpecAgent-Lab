@@ -1,6 +1,8 @@
 import { generateText, stepCountIs } from "ai";
 
 import type { ApiProviderConfigInput } from "@/lib/ai/config";
+import { runLabSimBaselineAgent } from "@/lib/agents/lab-sim";
+import { getAiProvider } from "@/lib/ai/provider";
 import { getLanguageModel } from "@/lib/ai/provider";
 import { specAgentTools } from "@/lib/tools";
 
@@ -71,6 +73,10 @@ export type RunResult = {
 export async function runBaselineAgent(
   input: BaselineAgentInput,
 ): Promise<RunResult> {
+  if (getAiProvider(input.providerConfig) === "lab_sim") {
+    return runLabSimBaselineAgent(input);
+  }
+
   const startedAt = new Date();
   const toolCalls = new Map<string, RunToolCallRecord>();
   const activeTools = input.enabledTools.filter(isEnabledToolName);

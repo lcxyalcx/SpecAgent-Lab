@@ -131,6 +131,50 @@ const modeCards = [
   },
 ];
 
+type ExperimentPack = {
+  id: string;
+  label: string;
+  description: string;
+  taskIds: string[];
+  modes: BenchmarkMode[];
+};
+
+const experimentPacks: ExperimentPack[] = [
+  {
+    id: "starter",
+    label: "零配置体验包",
+    description: "覆盖推荐、客服和数据诊断，适合第一次快速看清两种模式差异。",
+    taskIds: [
+      "recommend-laptop-hybrid-work",
+      "support-delay-refund-giftcard",
+      "analysis-conversion-drop-new-channel",
+    ],
+    modes: ["baseline", "draft_verifier"],
+  },
+  {
+    id: "product-lab",
+    label: "推荐对比包",
+    description: "聚焦商品推荐任务，适合比较工具调用、取舍解释和预算敏感性。",
+    taskIds: benchmarkTaskLibrary
+      .filter((task) => task.category === "product-recommendation")
+      .slice(0, 4)
+      .map((task) => task.id),
+    modes: ["baseline", "draft_verifier"],
+  },
+  {
+    id: "stress",
+    label: "高难度压力包",
+    description: "挑选四个高难度任务，检验复杂约束下的稳定性和失败模式。",
+    taskIds: benchmarkTaskLibrary
+      .filter((task) => task.difficulty === "hard")
+      .slice(0, 4)
+      .map((task) => task.id),
+    modes: ["baseline", "draft_verifier"],
+  },
+];
+
+const defaultExperimentPack = experimentPacks[0];
+
 type BenchmarkRunnerProps = {
   defaultProvider: AiProvider;
 };
@@ -138,17 +182,18 @@ type BenchmarkRunnerProps = {
 export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
   const [selectedTag, setSelectedTag] = useState<string>("全部");
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>(
-    benchmarkTaskLibrary.slice(0, 3).map((task) => task.id),
+    defaultExperimentPack.taskIds,
   );
-  const [selectedModes, setSelectedModes] = useState<BenchmarkMode[]>([
-    "baseline",
-    "draft_verifier",
-  ]);
+  const [selectedModes, setSelectedModes] = useState<BenchmarkMode[]>(
+    defaultExperimentPack.modes,
+  );
+  const [activePackId, setActivePackId] = useState<string>(defaultExperimentPack.id);
   const [result, setResult] = useState<BenchmarkRunResponse | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [useLlmJudge, setUseLlmJudge] = useState(false);
-  const { providerConfig, isConfigured, isReady } = useLocalApiConfig();
+  const { providerConfig, isConfigured, isReady, isLocalSimulation } = useLocalApiConfig();
+  const activeProvider = providerConfig?.provider ?? defaultProvider;
 
   const selectedTasks = useMemo(
     () =>
@@ -174,6 +219,16 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
     [selectedTag],
   );
 
+  function applyExperimentPack(pack: ExperimentPack) {
+    setActivePackId(pack.id);
+    setSelectedTag("全部");
+    setSelectedTaskIds(pack.taskIds);
+    setSelectedModes(pack.modes);
+    setUseLlmJudge(false);
+    setResult(null);
+    setErrorMessage(null);
+  }
+
   async function handleRunBenchmark() {
     setIsSubmitting(true);
     setErrorMessage(null);
@@ -187,7 +242,7 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
         body: JSON.stringify({
           taskIds: selectedTaskIds,
           modes: selectedModes,
-          useLlmJudge,
+          useLlmJudge: activeProvider === "lab_sim" ? false : useLlmJudge,
           providerConfig: providerConfig ?? undefined,
         }),
       });
@@ -245,12 +300,30 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
         <Alert>
           <Sparkles className="size-4" aria-hidden="true" />
           <AlertTitle>
-            {isConfigured ? "已检测到浏览器侧 API 配置" : "当前未检测到浏览器侧 API 配置"}
+            {isConfigured
+              ? "已检测到浏览器侧运行配置"
+              : activeProvider === "lab_sim"
+                ? "当前将使用内置 Lab Sim 运行"
+                : "当前未检测到浏览器侧 API 配置"}
           </AlertTitle>
           <AlertDescription>
             {isConfigured
-              ? `本次会优先使用首页保存的 ${getProviderLabel(providerConfig?.provider ?? defaultProvider)} 本地凭证运行所选任务。`
-              : `当前会回退使用部署环境中的 ${getProviderLabel(defaultProvider)} 配置。若线上未设置密钥，请先回首页填写本地 API 配置。`}
+              ? providerConfig?.provider === "lab_sim"
+                ? "本次会使用浏览器中保存的 Lab Sim，适合快速验证流程、任务切换、持久化和对比视图。"
+                : `本次会优先使用首页保存的 ${getProviderLabel(providerConfig?.provider ?? defaultProvider)} 本地凭证运行所选任务。`
+              : activeProvider === "lab_sim"
+                ? "当前没有检测到远端模型凭证，因此会直接回退到内置 Lab Sim。你依然可以完整跑通批量测试、对比结果和运行详情。"
+                : `当前会回退使用部署环境中的 ${getProviderLabel(defaultProvider)} 配置。若线上未设置密钥，请先回首页填写本地 API 配置。`}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {activeProvider === "lab_sim" || isLocalSimulation ? (
+        <Alert>
+          <Sparkles className="size-4" aria-hidden="true" />
+          <AlertTitle>零配置实验模式已启用</AlertTitle>
+          <AlertDescription>
+            Lab Sim 会根据任务类型、约束和已选工具生成确定性的模拟结果。它更适合做流程验证、页面联调和基线展示，不替代真实模型效果评估。
           </AlertDescription>
         </Alert>
       ) : null}
@@ -291,6 +364,47 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
 
       <section className="grid gap-5 xl:grid-cols-[24rem_1fr]">
         <aside className="grid gap-5">
+          <Card className="bg-card/85 shadow-sm">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FlaskConical className="size-4 text-primary" aria-hidden="true" />
+                实验包
+              </CardTitle>
+              <CardDescription>
+                一键载入一组任务与模式，快速开始一次更像真实实验的对比。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3">
+              {experimentPacks.map((pack) => {
+                const active = activePackId === pack.id;
+
+                return (
+                  <button
+                    key={pack.id}
+                    type="button"
+                    onClick={() => applyExperimentPack(pack)}
+                    className={cn(
+                      "grid gap-2 rounded-lg border px-3 py-3 text-left transition-colors",
+                      active
+                        ? "border-primary/35 bg-primary/6"
+                        : "border-border bg-background hover:bg-muted/40",
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-medium">{pack.label}</span>
+                      <Badge variant={active ? "default" : "outline"}>
+                        {pack.taskIds.length} 任务
+                      </Badge>
+                    </div>
+                    <p className="text-sm leading-6 text-muted-foreground">
+                      {pack.description}
+                    </p>
+                  </button>
+                );
+              })}
+            </CardContent>
+          </Card>
+
           <Card className="bg-card/85 shadow-sm">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -442,8 +556,9 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                   <input
                     id="use-llm-judge"
                     type="checkbox"
-                    checked={useLlmJudge}
+                    checked={activeProvider === "lab_sim" ? false : useLlmJudge}
                     onChange={(event) => setUseLlmJudge(event.target.checked)}
+                    disabled={activeProvider === "lab_sim"}
                     className="mt-1 size-4 rounded border-input"
                   />
                   <div className="grid gap-1">
@@ -451,9 +566,15 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                       启用模型评分
                     </Label>
                     <p className="text-xs leading-5 text-muted-foreground">
-                      可选地再走一遍模型评分，用于补充规则评分。需要{" "}
-                      <span className="font-mono">OPENAI_API_KEY</span> 或{" "}
-                      <span className="font-mono">SILICONFLOW_API_KEY</span>；如果不可用，会回退到启发式评分。
+                      {activeProvider === "lab_sim"
+                        ? "当前处于 Lab Sim，本轮会固定使用启发式评分。切换到 OpenAI 或 SiliconFlow 后，才能额外启用 LLM-as-judge。"
+                        : (
+                            <>
+                              可选地再走一遍模型评分，用于补充规则评分。需要{" "}
+                              <span className="font-mono">OPENAI_API_KEY</span> 或{" "}
+                              <span className="font-mono">SILICONFLOW_API_KEY</span>；如果不可用，会回退到启发式评分。
+                            </>
+                          )}
                     </p>
                   </div>
                 </div>
@@ -462,6 +583,7 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                   size="lg"
                   disabled={
                     isSubmitting ||
+                    !isReady ||
                     selectedTaskIds.length === 0 ||
                     selectedModes.length === 0
                   }
@@ -471,6 +593,11 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                     <>
                       <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
                       正在运行
+                    </>
+                  ) : !isReady ? (
+                    <>
+                      <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                      正在读取配置
                     </>
                   ) : (
                     <>

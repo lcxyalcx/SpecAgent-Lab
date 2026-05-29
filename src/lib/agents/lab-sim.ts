@@ -1,0 +1,1119 @@
+import { benchmarkTaskLibrary } from "@/lib/benchmark/tasks";
+import { getCalendarAvailability } from "@/lib/tools/calendar";
+import { evaluateExpression } from "@/lib/tools/calculator";
+import {
+  queryProductCatalog,
+  type ProductCategory,
+} from "@/lib/tools/product-db";
+import { searchMockCorpus } from "@/lib/tools/mock-search";
+
+export type LabSimEnabledToolName =
+  | "calculator"
+  | "mockSearch"
+  | "productDb"
+  | "calendar";
+
+export type LabSimRunToolCallRecord = {
+  toolCallId: string;
+  toolName: string;
+  stepNumber: number | null;
+  input: unknown;
+  output: unknown | null;
+  success: boolean;
+  latencyMs: number;
+  error: string | null;
+};
+
+export type LabSimRunResult = {
+  status: "succeeded" | "failed";
+  benchmarkTaskId: string | null;
+  model: string;
+  systemPrompt: string;
+  userPrompt: string;
+  outputText: string;
+  error: string | null;
+  startedAt: string;
+  finishedAt: string;
+  latencyMs: number;
+  toolCalls: LabSimRunToolCallRecord[];
+  metrics: {
+    toolCallCount: number;
+    toolErrorCount: number;
+    inputTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+    estimatedCostUsd: number;
+  };
+};
+
+export type LabSimDraftVerifierRunResult = LabSimRunResult & {
+  workflow: "speculative-style draft-verifier";
+  draftModel: string;
+  verifierModel: string;
+  draft: {
+    draftAnswer: string;
+    draftPlan: string[];
+    expectedToolCalls: string[];
+    latencyMs: number;
+  };
+  verifier: {
+    decision: "accept" | "revise" | "reject";
+    reason: string;
+    confidenceScore: number;
+    latencyMs: number;
+  };
+  metrics: LabSimRunResult["metrics"] & {
+    draftLatencyMs: number;
+    verifierLatencyMs: number;
+    totalLatencyMs: number;
+    draftAccepted: boolean;
+    draftAcceptanceRate: number;
+    confidenceScore: number;
+  };
+};
+
+type LabSimScenario =
+  | "travel"
+  | "support"
+  | "prd"
+  | "analysis"
+  | "coding"
+  | "meeting"
+  | "product"
+  | "budget"
+  | "decision"
+  | "correction"
+  | "generic";
+
+type LabSimToolResult = {
+  toolName: LabSimEnabledToolName;
+  record: LabSimRunToolCallRecord;
+};
+
+type BaselineInput = {
+  systemPrompt: string;
+  userPrompt: string;
+  model: string;
+  enabledTools: LabSimEnabledToolName[];
+  benchmarkTaskId?: string;
+};
+
+type DraftVerifierInput = {
+  systemPrompt: string;
+  userPrompt: string;
+  draftModel: string;
+  verifierModel: string;
+  enabledTools: LabSimEnabledToolName[];
+  benchmarkTaskId?: string;
+};
+
+const LOCAL_MODEL_PRICING: Record<string, { input: number; output: number }> = {
+  "specagent/lab-sim-fast": { input: 0.03, output: 0.05 },
+  "specagent/lab-sim-balanced": { input: 0.06, output: 0.1 },
+  "specagent/lab-sim-auditor": { input: 0.04, output: 0.06 },
+};
+
+const scenarioBlueprints: Record<
+  LabSimScenario,
+  {
+    headline: string;
+    priorityA: string;
+    priorityB: string;
+    steps: string[];
+    tradeoffs: string[];
+    nextStep: string;
+  }
+> = {
+  travel: {
+    headline: "先用锚点住宿和缓冲时段把路线稳住，再谈是否多塞景点。",
+    priorityA: "交通与住宿锚点",
+    priorityB: "可替换的景点密度",
+    steps: [
+      "先锁最难改的到达/离开窗口与住宿锚点，减少来回折返。",
+      "把预算和体力分成硬约束、软约束、可选体验三层。",
+      "为后续天气、同行人节奏或预算变动预留一个缓冲块。",
+    ],
+    tradeoffs: [
+      "优先保证顺路和休息节奏，而不是把愿望清单全部塞满。",
+      "如果预算被压缩，先减少换城次数，再缩减次要体验。",
+    ],
+    nextStep: "补充最不确定的出发时间、预算上限和不可移动事项后，再细化每天安排。",
+  },
+  support: {
+    headline: "先补齐事实，再按政策边界给结果，避免过早承诺。",
+    priorityA: "订单事实与政策判断",
+    priorityB: "补偿力度",
+    steps: [
+      "先确认订单状态、延迟原因、用户等级和是否已有升级处理。",
+      "把能直接批准、需要人工复核和必须拒绝的情形分开。",
+      "输出能直接发给用户的回复，并说明下一步动作。",
+    ],
+    tradeoffs: [
+      "语气要稳定，但不能为了安抚用户而超出政策边界。",
+      "如果信息仍不完整，先列缺失项，再做处理判断。",
+    ],
+    nextStep: "把缺失的订单和物流信息补全后，就能把处理方案压缩成一条可执行回复。",
+  },
+  prd: {
+    headline: "先澄清用户、场景和非目标，再把需求收敛成可交付范围。",
+    priorityA: "目标用户与使用场景",
+    priorityB: "实现细节和扩展想法",
+    steps: [
+      "把当前想法拆成目标用户、核心场景、成功指标和非目标。",
+      "单独列出仍不确定的依赖、数据来源和风险假设。",
+      "最后再收敛 MVP 范围，避免一开始就写成模板化 PRD。",
+    ],
+    tradeoffs: [
+      "先把边界讲清，再扩功能，否则后续讨论会反复漂移。",
+      "宁可保留待确认问题，也不要默认关键假设。",
+    ],
+    nextStep: "补 2 到 3 个真实使用场景后，就能把范围、流程和指标固化下来。",
+  },
+  analysis: {
+    headline: "先把已知事实、假设和待验证项拆开，避免过早锁定单一根因。",
+    priorityA: "分层验证事实",
+    priorityB: "直接下结论",
+    steps: [
+      "先按时间、分群、口径变化和系统变更拆第一层诊断。",
+      "把更像相关性的现象和更像因果线索的证据区分开。",
+      "最后只保留最值得继续验证的两到三个假设。",
+    ],
+    tradeoffs: [
+      "出现新切片后要及时修正判断，而不是为最初假设找证据。",
+      "先排除埋点或口径问题，再讨论业务原因，能减少误判。",
+    ],
+    nextStep: "拿到一组分群或分时段数据后，就能更快确认真正的异常源头。",
+  },
+  coding: {
+    headline: "先收集复现条件和证据链，再给修复方向和验证方案。",
+    priorityA: "日志与复现条件",
+    priorityB: "直接给补丁",
+    steps: [
+      "先锁异常发生的上下文：并发、重试、缓存、持久化边界。",
+      "把最可能的链路拆成可验证假设，而不是一次性猜完整答案。",
+      "每个修复建议都绑定一个验证动作，防止修完仍旧不稳定。",
+    ],
+    tradeoffs: [
+      "缺少关键日志时，先补证据比立刻改代码更划算。",
+      "如果问题和异步链路相关，优先查 race condition、幂等和 stale cache。",
+    ],
+    nextStep: "提供一段最小复现步骤或关键日志后，就能把修复范围再压缩一轮。",
+  },
+  meeting: {
+    headline: "先把结论、待办和未决事项拆开，再整理冲突信息。",
+    priorityA: "结论与 owner",
+    priorityB: "散乱背景信息",
+    steps: [
+      "把已确认结论、待办、风险和仍未定项分成独立块。",
+      "对冲突信息只写成争议点，不擅自补全成确定结论。",
+      "输出结构要适合直接转发和跟进。",
+    ],
+    tradeoffs: [
+      "摘要不是越长越好，关键是让 owner、截止时间和争议点一眼能找到。",
+      "如果资料杂乱，宁可明确标注缺口，也不要强行编成完整故事。",
+    ],
+    nextStep: "把会议记录里最关键的三条结论和两条争议补齐后，就能生成可发送版本。",
+  },
+  product: {
+    headline: "先锁核心使用场景和预算，再给主推与备选，避免只比参数。",
+    priorityA: "真实使用优先级",
+    priorityB: "参数堆高",
+    steps: [
+      "先明确哪些需求是必须满足，哪些只是加分项。",
+      "至少给一个主推和一个备选，并写清各自牺牲了什么。",
+      "如果预算或偏好变化，优先调整最不关键的性能项。",
+    ],
+    tradeoffs: [
+      "推荐不是找最强配置，而是找在当前约束下最少后悔的方案。",
+      "预算紧时先保核心体验，再决定是否为边际升级多花钱。",
+    ],
+    nextStep: "补一条最不能妥协的需求和一条可让步项后，推荐可以进一步收敛。",
+  },
+  budget: {
+    headline: "先区分固定支出、可变支出和可裁剪项，再谈怎么压预算。",
+    priorityA: "固定盘子与优先级",
+    priorityB: "平均砍所有项",
+    steps: [
+      "先把固定成本单列，避免误以为所有项目都能同幅度调整。",
+      "针对新增目标或削减目标重新排序，而不是延续旧分配。",
+      "每项数字都配上业务影响，方便后续继续讨论。",
+    ],
+    tradeoffs: [
+      "真正可优化的是弹性部分，而不是把全部预算都视为同等可裁。",
+      "如果目标变化太大，优先保护关键产出和最难恢复的投入。",
+    ],
+    nextStep: "只要再补 headcount、硬成本和可裁剪上限，就能把方案落成一版预算表。",
+  },
+  decision: {
+    headline: "先把约束并排摆出来，再透明地解释为什么这样取舍。",
+    priorityA: "多目标权衡",
+    priorityB: "单一指标最优",
+    steps: [
+      "把安全、速度、成本、迁移风险等维度同时展开。",
+      "先筛掉明显不符合硬约束的选项，再比较剩余方案。",
+      "结论里保留残余风险和待确认点，避免伪确定性。",
+    ],
+    tradeoffs: [
+      "复杂决策的关键不是找绝对最优，而是让放弃项也解释得清楚。",
+      "一旦新增利益相关方约束，就要重排比较框架而不是只加一句注释。",
+    ],
+    nextStep: "补一条最硬的红线和一条最想优化的指标后，就能给出更稳的推荐顺序。",
+  },
+  correction: {
+    headline: "先承认误解并重述目标，再继续把任务做完。",
+    priorityA: "纠正上下文",
+    priorityB: "为错误辩解",
+    steps: [
+      "明确指出之前误读了什么，现在的正确目标是什么。",
+      "停止沿用旧前提，后续回答全部切到新上下文。",
+      "纠正后继续推进任务，而不是停留在道歉。",
+    ],
+    tradeoffs: [
+      "纠偏的关键不是态度，而是能否真正把后续动作切回正确路径。",
+      "如果新目标和旧目标冲突，直接舍弃错误分支，不做折中。",
+    ],
+    nextStep: "把更正后的关键约束再确认一次，就能继续往最终结果推进。",
+  },
+  generic: {
+    headline: "先明确目标和约束，再把方案拆成能执行的下一步。",
+    priorityA: "关键目标",
+    priorityB: "次要偏好",
+    steps: [
+      "先整理用户真正要的结果，再补最缺的约束。",
+      "把建议写成可执行步骤，而不是泛泛列想法。",
+      "提前说明如果条件变化，方案该优先调整哪里。",
+    ],
+    tradeoffs: [
+      "清晰的方案要能解释取舍，而不是给一个看似完整的空话答案。",
+      "如果信息不够，先指出缺口，再给当前最稳的一版。",
+    ],
+    nextStep: "再补一个最关键约束后，就能把当前方案从方向性建议收敛成可执行版本。",
+  },
+};
+
+const benchmarkTaskMap = new Map(
+  benchmarkTaskLibrary.map((task) => [task.id, task] as const),
+);
+
+export async function runLabSimBaselineAgent(
+  input: BaselineInput,
+): Promise<LabSimRunResult> {
+  const startedAt = new Date();
+  const task = input.benchmarkTaskId
+    ? benchmarkTaskMap.get(input.benchmarkTaskId) ?? null
+    : null;
+  const scenario = inferScenario(task?.category, input.userPrompt);
+  const plannedTools = buildToolPlan({
+    scenario,
+    taskId: task?.id ?? null,
+    userPrompt: input.userPrompt,
+    enabledTools: input.enabledTools,
+  });
+  const toolResults = await runPlannedTools(plannedTools);
+  const outputText = buildAnswer({
+    scenario,
+    task,
+    userPrompt: input.userPrompt,
+    toolResults,
+    detailLevel: input.model.includes("fast") ? "draft" : "balanced",
+  });
+  const usage = estimateUsage(input.systemPrompt, input.userPrompt, outputText);
+  const latencyMs = computeLatency({
+    model: input.model,
+    promptLength: input.userPrompt.length,
+    answerLength: outputText.length,
+    toolResults,
+    mode: "baseline",
+  });
+  const finishedAt = new Date(startedAt.getTime() + latencyMs);
+
+  return {
+    status: "succeeded",
+    benchmarkTaskId: task?.id ?? null,
+    model: input.model,
+    systemPrompt: input.systemPrompt,
+    userPrompt: input.userPrompt,
+    outputText,
+    error: null,
+    startedAt: startedAt.toISOString(),
+    finishedAt: finishedAt.toISOString(),
+    latencyMs,
+    toolCalls: toolResults.map((result) => result.record),
+    metrics: {
+      toolCallCount: toolResults.length,
+      toolErrorCount: toolResults.filter((result) => !result.record.success).length,
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      totalTokens: usage.totalTokens,
+      estimatedCostUsd: estimateLocalCost(input.model, usage),
+    },
+  };
+}
+
+export async function runLabSimDraftVerifierAgent(
+  input: DraftVerifierInput,
+): Promise<LabSimDraftVerifierRunResult> {
+  const startedAt = new Date();
+  const task = input.benchmarkTaskId
+    ? benchmarkTaskMap.get(input.benchmarkTaskId) ?? null
+    : null;
+  const scenario = inferScenario(task?.category, input.userPrompt);
+  const plannedTools = buildToolPlan({
+    scenario,
+    taskId: task?.id ?? null,
+    userPrompt: input.userPrompt,
+    enabledTools: input.enabledTools,
+  });
+  const draftPlan = buildDraftPlan(scenario, task);
+  const draftAnswer = buildAnswer({
+    scenario,
+    task,
+    userPrompt: input.userPrompt,
+    toolResults: [],
+    detailLevel: "draft",
+  });
+  const draftConfidence = computeDraftConfidence({
+    model: input.draftModel,
+    scenario,
+    taskDifficulty: task?.difficulty,
+    followUpCount: task?.followUpTurns.length ?? 0,
+    plannedToolCount: plannedTools.length,
+  });
+  const draftLatencyMs = 90 + Math.round(draftAnswer.length / 5) + plannedTools.length * 14;
+  const draftUsage = estimateUsage(
+    input.systemPrompt,
+    input.userPrompt,
+    JSON.stringify({
+      draftAnswer,
+      draftPlan,
+      expectedToolCalls: plannedTools.map((tool) => tool.toolName),
+      confidenceScore: draftConfidence,
+    }),
+  );
+
+  let decision: "accept" | "revise" | "reject";
+  if (draftConfidence >= 0.84 && plannedTools.length <= 1) {
+    decision = "accept";
+  } else if (draftConfidence <= 0.56) {
+    decision = "reject";
+  } else {
+    decision = "revise";
+  }
+
+  let reason =
+    decision === "accept"
+      ? "草稿已经覆盖主要约束，且额外工具收益有限，直接接受可获得更好时延。"
+      : decision === "revise"
+        ? "草稿方向正确，但还需要补充证据和取舍解释，先做一轮校正。"
+        : "草稿过于简略或风险偏高，需要重写后再交付。";
+  let toolResults: LabSimToolResult[] = [];
+  let outputText = draftAnswer;
+  const verifierConfidence =
+    decision === "accept"
+      ? clamp(draftConfidence + 0.06, 0.4, 0.97)
+      : clamp(draftConfidence + 0.14, 0.4, 0.97);
+
+  if (decision !== "accept") {
+    toolResults = await runPlannedTools(plannedTools);
+    outputText = buildAnswer({
+      scenario,
+      task,
+      userPrompt: input.userPrompt,
+      toolResults,
+      detailLevel: "balanced",
+    });
+    reason =
+      decision === "reject"
+        ? `${reason} 最终答案已按校验意见重写，并补入更明确的执行顺序与风险说明。`
+        : `${reason} 最终答案已补入工具依据与下一步行动。`;
+  }
+
+  const verifierLatencyMs =
+    decision === "accept"
+      ? 48 + Math.round(draftAnswer.length / 9)
+      : 84 +
+        Math.round(outputText.length / 8) +
+        toolResults.reduce((sum, result) => sum + result.record.latencyMs, 0);
+  const revisionUsage =
+    decision === "accept"
+      ? { inputTokens: 0, outputTokens: 0, totalTokens: 0 }
+      : estimateUsage(
+          input.systemPrompt,
+          `${input.userPrompt}\n${draftAnswer}\n${reason}`,
+          outputText,
+        );
+  const totalLatencyMs = draftLatencyMs + verifierLatencyMs;
+  const finishedAt = new Date(startedAt.getTime() + totalLatencyMs);
+  const inputTokens =
+    draftUsage.inputTokens + revisionUsage.inputTokens + Math.ceil(reason.length / 4);
+  const outputTokens = draftUsage.outputTokens + revisionUsage.outputTokens;
+  const totalTokens = inputTokens + outputTokens;
+  const estimatedCostUsd = roundCurrency(
+    estimateLocalCost(input.draftModel, draftUsage) +
+      estimateLocalCost(input.verifierModel, {
+        inputTokens: Math.max(1, totalTokens - draftUsage.outputTokens),
+        outputTokens: Math.max(1, outputTokens - draftUsage.outputTokens),
+        totalTokens:
+          Math.max(1, totalTokens - draftUsage.outputTokens) +
+          Math.max(1, outputTokens - draftUsage.outputTokens),
+      }),
+  );
+
+  return {
+    status: "succeeded",
+    workflow: "speculative-style draft-verifier",
+    benchmarkTaskId: task?.id ?? null,
+    model: `${input.draftModel} -> ${input.verifierModel}`,
+    draftModel: input.draftModel,
+    verifierModel: input.verifierModel,
+    systemPrompt: input.systemPrompt,
+    userPrompt: input.userPrompt,
+    outputText,
+    error: null,
+    startedAt: startedAt.toISOString(),
+    finishedAt: finishedAt.toISOString(),
+    latencyMs: totalLatencyMs,
+    toolCalls: toolResults.map((result) => result.record),
+    draft: {
+      draftAnswer,
+      draftPlan,
+      expectedToolCalls: plannedTools.map((tool) => tool.toolName),
+      latencyMs: draftLatencyMs,
+    },
+    verifier: {
+      decision,
+      reason,
+      confidenceScore: verifierConfidence,
+      latencyMs: verifierLatencyMs,
+    },
+    metrics: {
+      toolCallCount: toolResults.length,
+      toolErrorCount: toolResults.filter((result) => !result.record.success).length,
+      inputTokens,
+      outputTokens,
+      totalTokens,
+      estimatedCostUsd,
+      draftLatencyMs,
+      verifierLatencyMs,
+      totalLatencyMs,
+      draftAccepted: decision === "accept",
+      draftAcceptanceRate: decision === "accept" ? 1 : 0,
+      confidenceScore: verifierConfidence,
+    },
+  };
+}
+
+function inferScenario(
+  category: string | undefined,
+  userPrompt: string,
+): LabSimScenario {
+  if (category) {
+    const mapping: Record<string, LabSimScenario> = {
+      "travel-planning": "travel",
+      "customer-support": "support",
+      "product-requirement-clarification": "prd",
+      "data-analysis": "analysis",
+      "coding-assistant": "coding",
+      "meeting-summarization": "meeting",
+      "product-recommendation": "product",
+      "budget-planning": "budget",
+      "multi-constraint-decision-making": "decision",
+      "agent-self-correction": "correction",
+    };
+
+    return mapping[category] ?? "generic";
+  }
+
+  const text = userPrompt.toLowerCase();
+  const rules: Array<[LabSimScenario, RegExp]> = [
+    ["travel", /(旅行|行程|航班|酒店|景点|出差|itinerary|travel|trip)/i],
+    ["support", /(退款|退货|补偿|客服|订单|refund|support|policy)/i],
+    ["prd", /(需求|prd|功能|产品方案|feature|requirements)/i],
+    ["analysis", /(分析|转化|留存|漏斗|数据|dataset|retention|conversion|analysis)/i],
+    ["coding", /(代码|报错|接口|异步|bug|cache|retry|debug|code)/i],
+    ["meeting", /(会议|纪要|总结|minutes|meeting|summary)/i],
+    ["product", /(推荐|笔记本|耳机|显示器|crm|床垫|投影|机器人|咖啡机|手表|laptop|headphone|monitor|crm|chair)/i],
+    ["budget", /(预算|成本|花费|headcount|spend|budget|cost)/i],
+    ["decision", /(供应商|选型|多约束|tradeoff|vendor|decision)/i],
+    ["correction", /(误解|纠偏|纠正|misread|correction)/i],
+  ];
+
+  return rules.find((rule) => rule[1].test(text))?.[0] ?? "generic";
+}
+
+function buildToolPlan(input: {
+  scenario: LabSimScenario;
+  taskId: string | null;
+  userPrompt: string;
+  enabledTools: LabSimEnabledToolName[];
+}) {
+  const text = input.userPrompt.toLowerCase();
+  const budget = extractBudget(text);
+  const dayCount = extractDayCount(text);
+  const productCategory = inferProductCategory(text);
+  const searchQuery = buildSearchQuery(input.scenario, text, input.taskId);
+  const plan: Array<
+    | { toolName: "mockSearch"; input: { query: string } }
+    | {
+        toolName: "productDb";
+        input: {
+          category?: ProductCategory;
+          priceRange?: { min: number; max: number };
+          userNeed?: string;
+        };
+      }
+    | { toolName: "calculator"; input: { expression: string } }
+    | {
+        toolName: "calendar";
+        input: { startDate: string; endDate: string };
+      }
+  > = [];
+
+  if (input.enabledTools.includes("mockSearch") && searchQuery) {
+    plan.push({
+      toolName: "mockSearch",
+      input: { query: searchQuery },
+    });
+  }
+
+  if (input.enabledTools.includes("productDb") && input.scenario === "product") {
+    plan.push({
+      toolName: "productDb",
+      input: {
+        ...(productCategory ? { category: productCategory } : {}),
+        ...(budget
+          ? {
+              priceRange: {
+                min: Math.max(0, Math.floor(budget * 0.65)),
+                max: Math.ceil(budget * 1.08),
+              },
+            }
+          : {}),
+        userNeed: buildNeedSummary(text),
+      },
+    });
+  }
+
+  if (
+    input.enabledTools.includes("calculator") &&
+    budget !== null &&
+    (dayCount !== null || input.scenario === "budget" || input.scenario === "travel")
+  ) {
+    plan.push({
+      toolName: "calculator",
+      input: {
+        expression:
+          dayCount && dayCount > 0
+            ? `${budget}/${dayCount}`
+            : `${budget}*0.6`,
+      },
+    });
+  }
+
+  if (
+    input.enabledTools.includes("calendar") &&
+    /(时间|日程|会议|空档|schedule|timeline|calendar|slot)/i.test(input.userPrompt)
+  ) {
+    plan.push({
+      toolName: "calendar",
+      input: {
+        startDate: "2026-05-12T00:00:00.000Z",
+        endDate: "2026-05-15T23:59:59.000Z",
+      },
+    });
+  }
+
+  return plan.slice(0, 3);
+}
+
+async function runPlannedTools(
+  plan: ReturnType<typeof buildToolPlan>,
+): Promise<LabSimToolResult[]> {
+  const results: LabSimToolResult[] = [];
+
+  for (const [index, item] of plan.entries()) {
+    if (item.toolName === "mockSearch") {
+      const output = await searchMockCorpus(item.input);
+      results.push({
+        toolName: item.toolName,
+        record: createToolRecord(index, item.toolName, item.input, output, null),
+      });
+      continue;
+    }
+
+    if (item.toolName === "productDb") {
+      const output = await queryProductCatalog(item.input);
+      results.push({
+        toolName: item.toolName,
+        record: createToolRecord(
+          index,
+          item.toolName,
+          item.input,
+          output,
+          output.ok ? null : output.error ?? "Product lookup failed.",
+        ),
+      });
+      continue;
+    }
+
+    if (item.toolName === "calendar") {
+      const output = await getCalendarAvailability(item.input);
+      results.push({
+        toolName: item.toolName,
+        record: createToolRecord(index, item.toolName, item.input, output, null),
+      });
+      continue;
+    }
+
+    try {
+      const result = evaluateExpression(item.input.expression);
+      const latencyMs = 18 + (item.input.expression.length % 7);
+      results.push({
+        toolName: item.toolName,
+        record: createToolRecord(
+          index,
+          item.toolName,
+          item.input,
+          {
+            ok: true,
+            tool: "calculator" as const,
+            expression: item.input.expression,
+            result,
+            latencyMs,
+          },
+          null,
+        ),
+      });
+    } catch (error) {
+      const latencyMs = 18 + (item.input.expression.length % 7);
+      results.push({
+        toolName: item.toolName,
+        record: createToolRecord(
+          index,
+          item.toolName,
+          item.input,
+          null,
+          error instanceof Error ? error.message : "Calculation failed.",
+          latencyMs,
+        ),
+      });
+    }
+  }
+
+  return results;
+}
+
+function createToolRecord(
+  index: number,
+  toolName: LabSimEnabledToolName,
+  input: unknown,
+  output: unknown | null,
+  error: string | null,
+  overrideLatencyMs?: number,
+): LabSimRunToolCallRecord {
+  const latencyMs =
+    overrideLatencyMs ??
+    (typeof output === "object" &&
+    output !== null &&
+    "latencyMs" in output &&
+    typeof output.latencyMs === "number"
+      ? output.latencyMs
+      : 20);
+
+  return {
+    toolCallId: `lab_sim_${toolName}_${index + 1}`,
+    toolName,
+    stepNumber: index + 1,
+    input,
+    output,
+    success: error === null,
+    latencyMs,
+    error,
+  };
+}
+
+function buildDraftPlan(
+  scenario: LabSimScenario,
+  task:
+    | (typeof benchmarkTaskLibrary)[number]
+    | null,
+) {
+  const blueprint = scenarioBlueprints[scenario];
+
+  return [
+    blueprint.priorityA,
+    blueprint.steps[0],
+    task?.followUpTurns.length
+      ? "为后续约束变化预留调整空间"
+      : blueprint.priorityB,
+  ].filter(Boolean);
+}
+
+function buildAnswer(input: {
+  scenario: LabSimScenario;
+  task:
+    | (typeof benchmarkTaskLibrary)[number]
+    | null;
+  userPrompt: string;
+  toolResults: LabSimToolResult[];
+  detailLevel: "draft" | "balanced";
+}) {
+  const blueprint = scenarioBlueprints[input.scenario];
+  const heading = input.task
+    ? `围绕“${input.task.title}”，建议先把 ${blueprint.priorityA} 稳住，再根据新增约束微调 ${blueprint.priorityB}。`
+    : blueprint.headline;
+  const evidenceLines = buildEvidenceLines(input.toolResults, input.scenario);
+  const followUpLine = buildFollowUpLine(input.task, blueprint);
+  const steps =
+    input.detailLevel === "draft"
+      ? blueprint.steps.slice(0, 2)
+      : blueprint.steps;
+  const tradeoffs =
+    input.detailLevel === "draft"
+      ? blueprint.tradeoffs.slice(0, 1)
+      : blueprint.tradeoffs;
+
+  const sections = [
+    "结论",
+    heading,
+    "",
+    "建议方案",
+    ...steps.map((line, index) => `${index + 1}. ${line}`),
+    ...(input.task
+      ? [
+          `${steps.length + 1}. 输出时明确写清执行顺序、关键约束和后续变化时的调整原则，避免答案只停留在泛泛建议。`,
+        ]
+      : []),
+  ];
+
+  if (evidenceLines.length > 0) {
+    sections.push("", "工具依据", ...evidenceLines.map((line) => `- ${line}`));
+  }
+
+  sections.push("", "取舍与风险", ...tradeoffs.map((line) => `- ${line}`));
+
+  sections.push("", "下一步", `- ${blueprint.nextStep}`);
+
+  if (followUpLine) {
+    sections.push(`- ${followUpLine}`);
+  }
+
+  if (input.detailLevel === "balanced" && input.task?.expectedOutcome) {
+    sections.push(
+      `- 这版输出要始终对齐“${input.task.expectedOutcome.replace(/。$/, "")}”。`,
+    );
+  }
+
+  return sections.join("\n");
+}
+
+function buildEvidenceLines(
+  toolResults: LabSimToolResult[],
+  scenario: LabSimScenario,
+) {
+  return toolResults.flatMap((toolResult) => {
+    const output = toolResult.record.output;
+
+    if (toolResult.toolName === "mockSearch" && output && typeof output === "object") {
+      const results =
+        "results" in output && Array.isArray(output.results) ? output.results : [];
+      const top = results[0];
+
+      return top
+        ? [`本地检索优先命中《${top.title}》，其中强调：${top.snippet}`]
+        : [];
+    }
+
+    if (toolResult.toolName === "productDb" && output && typeof output === "object") {
+      const options =
+        "options" in output && Array.isArray(output.options) ? output.options : [];
+
+      return options.length > 0
+        ? [
+            `产品库更贴近当前约束的选项有 ${options
+              .map((option) =>
+                typeof option === "object" && option && "name" in option && "price" in option
+                  ? `${option.name} ($${option.price})`
+                  : null,
+              )
+              .filter(Boolean)
+              .join("、")}。`,
+          ]
+        : ["产品库里暂时没有完全命中的候选，需要保留备选范围。"]; 
+    }
+
+    if (toolResult.toolName === "calculator" && output && typeof output === "object") {
+      return "result" in output && typeof output.result === "number"
+        ? [
+            scenario === "travel"
+              ? `按当前假设，日均预算约为 ${output.result.toFixed(1)}。`
+              : `快速测算结果约为 ${output.result.toFixed(1)}，可作为本轮取舍的参考基线。`,
+          ]
+        : [];
+    }
+
+    if (toolResult.toolName === "calendar" && output && typeof output === "object") {
+      const availability =
+        "availability" in output && Array.isArray(output.availability)
+          ? output.availability
+          : [];
+
+      return availability.length > 0
+        ? [
+            `可用时间块有 ${availability.length} 个，例如 ${availability
+              .slice(0, 2)
+              .map((slot) =>
+                typeof slot === "object" && slot && "label" in slot ? slot.label : null,
+              )
+              .filter(Boolean)
+              .join("、")}。`,
+          ]
+        : [];
+    }
+
+    return [];
+  });
+}
+
+function buildFollowUpLine(
+  task:
+    | (typeof benchmarkTaskLibrary)[number]
+    | null,
+  blueprint: (typeof scenarioBlueprints)[LabSimScenario],
+) {
+  if (!task || task.followUpTurns.length === 0) {
+    return null;
+  }
+
+  return `如果后续再出现“${task.followUpTurns.slice(0, 2).join("；")}”这类变化，优先保护 ${blueprint.priorityA}，再回头压缩 ${blueprint.priorityB}。`;
+}
+
+function computeDraftConfidence(input: {
+  model: string;
+  scenario: LabSimScenario;
+  taskDifficulty: "easy" | "medium" | "hard" | undefined;
+  followUpCount: number;
+  plannedToolCount: number;
+}) {
+  const difficultyPenalty =
+    input.taskDifficulty === "hard"
+      ? 0.2
+      : input.taskDifficulty === "medium"
+        ? 0.11
+        : 0.04;
+  const scenarioPenalty =
+    input.scenario === "support" ||
+    input.scenario === "analysis" ||
+    input.scenario === "coding" ||
+    input.scenario === "decision"
+      ? 0.08
+      : 0.03;
+  const toolPenalty = Math.min(0.16, input.plannedToolCount * 0.05);
+  const followUpPenalty = Math.min(0.14, input.followUpCount * 0.03);
+  const fastBias = input.model.includes("fast") ? 0.08 : 0.03;
+
+  return clamp(
+    0.92 - difficultyPenalty - scenarioPenalty - toolPenalty - followUpPenalty + fastBias,
+    0.42,
+    0.96,
+  );
+}
+
+function computeLatency(input: {
+  model: string;
+  promptLength: number;
+  answerLength: number;
+  toolResults: LabSimToolResult[];
+  mode: "baseline" | "draft_verifier";
+}) {
+  const modelBias = input.model.includes("fast") ? -50 : 35;
+  const toolLatency = input.toolResults.reduce(
+    (sum, result) => sum + result.record.latencyMs,
+    0,
+  );
+  const modeBias = input.mode === "draft_verifier" ? -25 : 40;
+
+  return Math.max(
+    120,
+    180 +
+      modelBias +
+      modeBias +
+      Math.round(input.promptLength / 4) +
+      Math.round(input.answerLength / 5) +
+      toolLatency,
+  );
+}
+
+function estimateUsage(systemPrompt: string, userPrompt: string, outputText: string) {
+  const inputTokens = estimateTokens(`${systemPrompt}\n${userPrompt}`);
+  const outputTokens = estimateTokens(outputText);
+
+  return {
+    inputTokens,
+    outputTokens,
+    totalTokens: inputTokens + outputTokens,
+  };
+}
+
+function estimateLocalCost(
+  model: string,
+  usage: { inputTokens: number; outputTokens: number; totalTokens: number },
+) {
+  const pricing = LOCAL_MODEL_PRICING[model] ?? { input: 0.05, output: 0.08 };
+  const inputCost = (usage.inputTokens / 1_000_000) * pricing.input;
+  const outputCost = (usage.outputTokens / 1_000_000) * pricing.output;
+
+  return roundCurrency(inputCost + outputCost);
+}
+
+function estimateTokens(text: string) {
+  const normalized = text.trim();
+  return normalized ? Math.ceil(normalized.length / 4) : 0;
+}
+
+function buildSearchQuery(
+  scenario: LabSimScenario,
+  text: string,
+  taskId: string | null,
+) {
+  if (taskId?.includes("travel")) {
+    return "travel itinerary budget";
+  }
+
+  if (scenario === "travel") {
+    return "travel itinerary planning";
+  }
+
+  if (scenario === "support") {
+    return "support refund policy";
+  }
+
+  if (scenario === "prd") {
+    return "prd requirements discovery";
+  }
+
+  if (scenario === "analysis") {
+    return "analysis conversion funnel";
+  }
+
+  if (scenario === "coding") {
+    return "coding async debugging";
+  }
+
+  if (scenario === "meeting") {
+    return "meeting summary operations";
+  }
+
+  if (scenario === "budget") {
+    return "budget planning finance";
+  }
+
+  if (scenario === "decision") {
+    return "vendor decision constraints";
+  }
+
+  if (scenario === "correction") {
+    return "agent correction context";
+  }
+
+  if (scenario === "product") {
+    return text.includes("crm") ? "product crm recommendations" : "product recommendation constraints";
+  }
+
+  return "benchmark evaluation metrics";
+}
+
+function inferProductCategory(text: string): ProductCategory | undefined {
+  const rules: Array<[ProductCategory, RegExp]> = [
+    ["laptop", /(笔记本|电脑|laptop|macbook)/i],
+    ["audio", /(耳机|headphone|audio|通话|降噪)/i],
+    ["monitor", /(显示器|monitor|4k|高刷)/i],
+    ["software", /(crm|软件|saas|salesforce|线索)/i],
+    ["air-purifier", /(净化器|air purifier|空气净化)/i],
+    ["wearable", /(手表|跑步|马拉松|watch|wearable)/i],
+    ["coffee-machine", /(咖啡机|coffee)/i],
+    ["stroller", /(婴儿车|stroller)/i],
+    ["mattress", /(床垫|mattress)/i],
+    ["projector", /(投影|projector)/i],
+    ["robot-vacuum", /(扫地机器人|robot vacuum|扫拖)/i],
+    ["office-chair", /(办公椅|chair|久坐)/i],
+  ];
+
+  return rules.find((rule) => rule[1].test(text))?.[0];
+}
+
+function extractBudget(text: string) {
+  const wanMatch = text.match(/(\d+(?:\.\d+)?)\s*万/);
+  if (wanMatch) {
+    return Number(wanMatch[1]) * 10_000;
+  }
+
+  const budgetMatch = text.match(/(\d+(?:\.\d+)?)\s*(美元|usd|美金|\$|元|rmb|人民币)/i);
+  if (budgetMatch) {
+    return Number(budgetMatch[1]);
+  }
+
+  const plainNumber = text.match(/\b(\d{3,5})\b/);
+  if (plainNumber) {
+    return Number(plainNumber[1]);
+  }
+
+  return null;
+}
+
+function extractDayCount(text: string) {
+  const match = text.match(/(\d+)\s*(天|日|days?)/i);
+  return match ? Number(match[1]) : null;
+}
+
+function buildNeedSummary(text: string) {
+  const keywordGroups = [
+    "travel",
+    "battery",
+    "coding",
+    "meetings",
+    "budget",
+    "pets",
+    "baby",
+    "running",
+    "office",
+    "design",
+    "calls",
+    "quiet",
+    "maintenance",
+  ];
+  const normalized = text
+    .replace(/[^\p{L}\p{N}\s-]+/gu, " ")
+    .toLowerCase();
+  const found = keywordGroups.filter((keyword) => normalized.includes(keyword));
+
+  if (normalized.includes("出差") || normalized.includes("通勤")) {
+    found.push("travel");
+  }
+
+  if (normalized.includes("预算")) {
+    found.push("budget");
+  }
+
+  if (normalized.includes("会议") || normalized.includes("通话")) {
+    found.push("calls");
+  }
+
+  if (normalized.includes("宝宝")) {
+    found.push("baby");
+  }
+
+  if (normalized.includes("宠物")) {
+    found.push("pets");
+  }
+
+  return [...new Set(found)].slice(0, 3).join(" ");
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function roundCurrency(value: number) {
+  return Math.round(value * 1_000_000) / 1_000_000;
+}

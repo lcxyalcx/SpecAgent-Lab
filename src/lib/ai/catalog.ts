@@ -1,4 +1,4 @@
-export type AiProvider = "openai" | "siliconflow";
+export type AiProvider = "openai" | "siliconflow" | "lab_sim";
 
 const OPENAI_MODELS = [
   "gpt-5.4",
@@ -14,14 +14,22 @@ const SILICONFLOW_MODELS = [
   "Qwen/Qwen2-7B-Instruct",
 ] as const;
 
+const LAB_SIM_MODELS = [
+  "specagent/lab-sim-balanced",
+  "specagent/lab-sim-fast",
+  "specagent/lab-sim-auditor",
+] as const;
+
 export const PROVIDER_LABELS: Record<AiProvider, string> = {
   openai: "OpenAI",
   siliconflow: "SiliconFlow",
+  lab_sim: "Lab Sim",
 };
 
 export const PROVIDER_MODEL_OPTIONS = {
   openai: OPENAI_MODELS,
   siliconflow: SILICONFLOW_MODELS,
+  lab_sim: LAB_SIM_MODELS,
 } as const satisfies Record<AiProvider, readonly string[]>;
 
 export const DEFAULT_MODELS = {
@@ -36,6 +44,12 @@ export const DEFAULT_MODELS = {
     draft: "Qwen/Qwen2.5-7B-Instruct",
     verifier: "Qwen/Qwen2.5-7B-Instruct",
     judge: "deepseek-ai/DeepSeek-V3",
+  },
+  lab_sim: {
+    baseline: "specagent/lab-sim-balanced",
+    draft: "specagent/lab-sim-fast",
+    verifier: "specagent/lab-sim-balanced",
+    judge: "specagent/lab-sim-auditor",
   },
 } as const satisfies Record<
   AiProvider,
