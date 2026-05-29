@@ -6,8 +6,9 @@ import {
   type RunResult,
   type RunToolCallRecord,
 } from "@/lib/agents/baseline-agent";
+import { runLabSimDraftVerifierAgent } from "@/lib/agents/lab-sim";
 import type { ApiProviderConfigInput } from "@/lib/ai/config";
-import { getLanguageModel } from "@/lib/ai/provider";
+import { getAiProvider, getLanguageModel } from "@/lib/ai/provider";
 import { specAgentTools } from "@/lib/tools";
 
 const MODEL_PRICING_USD_PER_1M_TOKENS: Record<
@@ -87,6 +88,10 @@ export type DraftVerifierRunResult = RunResult & {
 export async function runDraftVerifierAgent(
   input: DraftVerifierAgentInput,
 ): Promise<DraftVerifierRunResult> {
+  if (getAiProvider(input.providerConfig) === "lab_sim") {
+    return runLabSimDraftVerifierAgent(input);
+  }
+
   const startedAt = new Date();
   const toolCalls = new Map<string, RunToolCallRecord>();
   const activeTools = input.enabledTools.filter(isEnabledToolName);

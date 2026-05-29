@@ -1,7 +1,11 @@
 import { generateText } from "ai";
 
 import type { ApiProviderConfigInput } from "@/lib/ai/config";
-import { getDefaultAgentModels, getLanguageModel } from "@/lib/ai/provider";
+import {
+  getAiProvider,
+  getDefaultAgentModels,
+  getLanguageModel,
+} from "@/lib/ai/provider";
 import { hasAiProviderCredentials } from "@/lib/ai/provider";
 import type { BenchmarkTaskDefinition } from "@/lib/benchmark/tasks";
 
@@ -104,11 +108,57 @@ const STOPWORDS = new Set([
   "your",
 ]);
 
+const CJK_STOPWORDS = new Set([
+  "一个",
+  "一些",
+  "这个",
+  "那个",
+  "需要",
+  "可以",
+  "如果",
+  "然后",
+  "以及",
+  "因为",
+  "还是",
+  "当前",
+  "最后",
+  "继续",
+  "这样",
+  "没有",
+  "不是",
+]);
+
+const wordSegmenter =
+  typeof Intl !== "undefined" && "Segmenter" in Intl
+    ? new Intl.Segmenter("zh", { granularity: "word" })
+    : null;
+
 function tokenize(text: string) {
-  return text
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((word) => word.length >= 4 && !STOPWORDS.has(word));
+  if (!wordSegmenter) {
+    return text
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((word) => word.length >= 4 && !STOPWORDS.has(word));
+  }
+
+  const tokens = [...wordSegmenter.segment(text)].flatMap((segment) => {
+    if (!segment.isWordLike) {
+      return [];
+    }
+
+    const normalized = segment.segment.trim().toLowerCase();
+
+    if (/^[a-z0-9]+$/i.test(normalized)) {
+      return normalized.length >= 4 && !STOPWORDS.has(normalized)
+        ? [normalized]
+        : [];
+    }
+
+    const compact = normalized.replace(/[^\p{Letter}\p{Number}]+/gu, "");
+    return compact.length >= 2 && !CJK_STOPWORDS.has(compact) ? [compact] : [];
+  });
+
+  return [...new Set(tokens)];
 }
 
 function uniqueKeywords(text: string) {
@@ -303,6 +353,10 @@ async function evaluateBenchmarkLlm(
   judgeModel: string,
   providerConfig?: ApiProviderConfigInput,
 ): Promise<StructuredEvaluationScores | null> {
+  if (getAiProvider(providerConfig) === "lab_sim") {
+    return null;
+  }
+
   if (!hasAiProviderCredentials(providerConfig)) {
     return null;
   }

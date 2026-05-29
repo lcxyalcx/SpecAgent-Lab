@@ -42,35 +42,42 @@ export const calendarInputSchema = z
     },
   );
 
+export type CalendarInput = z.infer<typeof calendarInputSchema>;
+
+export async function getCalendarAvailability({
+  startDate,
+  endDate,
+}: CalendarInput) {
+  const rangeStart = new Date(startDate).getTime();
+  const rangeEnd = new Date(endDate).getTime();
+
+  const slots = slotCatalog.filter((slot) => {
+    const slotStart = new Date(slot.start).getTime();
+    return slotStart >= rangeStart && slotStart <= rangeEnd;
+  });
+
+  return {
+    ok: true,
+    tool: "calendar" as const,
+    range: {
+      startDate,
+      endDate,
+    },
+    latencyMs: deterministicLatency(startDate, endDate),
+    slotCount: slots.length,
+    availability: slots.map((slot) => ({
+      start: slot.start,
+      end: slot.end,
+      label: slot.label,
+    })),
+  };
+}
+
 export const calendar = tool({
   description:
     "Return deterministic mock availability slots for a given date range.",
   inputSchema: calendarInputSchema,
-  execute: async ({ startDate, endDate }) => {
-    const rangeStart = new Date(startDate).getTime();
-    const rangeEnd = new Date(endDate).getTime();
-
-    const slots = slotCatalog.filter((slot) => {
-      const slotStart = new Date(slot.start).getTime();
-      return slotStart >= rangeStart && slotStart <= rangeEnd;
-    });
-
-    return {
-      ok: true,
-      tool: "calendar" as const,
-      range: {
-        startDate,
-        endDate,
-      },
-      latencyMs: deterministicLatency(startDate, endDate),
-      slotCount: slots.length,
-      availability: slots.map((slot) => ({
-        start: slot.start,
-        end: slot.end,
-        label: slot.label,
-      })),
-    };
-  },
+  execute: async (input) => getCalendarAvailability(input),
 });
 
 function deterministicLatency(startDate: string, endDate: string) {

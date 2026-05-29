@@ -19,17 +19,26 @@ import { apiProviderConfigSchema, CLIENT_API_CONFIG_STORAGE_KEY, type ApiProvide
 import type { AiProvider } from "@/lib/ai/catalog";
 
 const providerPresets = {
+  lab_sim: {
+    label: "Lab Sim",
+    placeholder: "无需填写",
+    baseURL: "",
+    helper: "使用内置确定性模拟运行器，无需 API Key，也能直接试运行、批量测试并生成可回放结果。",
+    requiresKey: false,
+  },
   openai: {
     label: "OpenAI",
     placeholder: "sk-...",
     baseURL: "",
     helper: "使用 OpenAI 官方默认接口。",
+    requiresKey: true,
   },
   siliconflow: {
     label: "SiliconFlow",
     placeholder: "sk-...",
     baseURL: "https://api.siliconflow.cn/v1",
     helper: "使用 SiliconFlow 的 OpenAI 兼容接口。",
+    requiresKey: true,
   },
 } as const;
 
@@ -83,9 +92,12 @@ export function ApiConfigCard({ defaultProvider }: ApiConfigCardProps) {
   function handleProviderChange(provider: ApiProviderConfig["provider"]) {
     setFormState((current) => ({
       provider,
-      apiKey: current.provider === provider ? current.apiKey : "",
+      apiKey:
+        providerPresets[provider].requiresKey && current.provider === provider
+          ? current.apiKey
+          : "",
       baseURL:
-        provider === "openai"
+        provider === "openai" || provider === "lab_sim"
           ? ""
           : current.provider === provider && current.baseURL
             ? current.baseURL
@@ -111,7 +123,11 @@ export function ApiConfigCard({ defaultProvider }: ApiConfigCardProps) {
     );
     window.dispatchEvent(new Event("specagent-api-config-changed"));
     setIsSaved(true);
-    setStatusMessage("已保存到当前浏览器，试运行和批量测试都会自动使用这组配置。");
+    setStatusMessage(
+      parsed.data.provider === "lab_sim"
+        ? "已切换到 Lab Sim，本地零配置运行已启用。"
+        : "已保存到当前浏览器，试运行和批量测试都会自动使用这组配置。",
+    );
   }
 
   function handleClear() {
@@ -136,7 +152,7 @@ export function ApiConfigCard({ defaultProvider }: ApiConfigCardProps) {
             </CardDescription>
           </div>
           <Badge variant={isSaved ? "default" : "outline"} className="rounded-md">
-            {isSaved ? "本地配置已就绪" : "尚未配置"}
+            {isSaved ? `${providerPresets[formState.provider].label} 已就绪` : "尚未配置"}
           </Badge>
         </div>
       </CardHeader>
@@ -149,28 +165,38 @@ export function ApiConfigCard({ defaultProvider }: ApiConfigCardProps) {
                 <SelectValue placeholder="选择供应商" />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="lab_sim">Lab Sim（零配置）</SelectItem>
                 <SelectItem value="siliconflow">SiliconFlow</SelectItem>
                 <SelectItem value="openai">OpenAI</SelectItem>
               </SelectContent>
             </Select>
           </div>
-          <div className="grid gap-2">
-            <Label htmlFor="api-key">API Key</Label>
-            <Input
-              id="api-key"
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              value={formState.apiKey}
-              onChange={(event) =>
-                setFormState((current) => ({
-                  ...current,
-                  apiKey: event.target.value,
-                }))
-              }
-              placeholder={providerPresets[formState.provider].placeholder}
-            />
-          </div>
+          {providerPresets[formState.provider].requiresKey ? (
+            <div className="grid gap-2">
+              <Label htmlFor="api-key">API Key</Label>
+              <Input
+                id="api-key"
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                value={formState.apiKey}
+                onChange={(event) =>
+                  setFormState((current) => ({
+                    ...current,
+                    apiKey: event.target.value,
+                  }))
+                }
+                placeholder={providerPresets[formState.provider].placeholder}
+              />
+            </div>
+          ) : (
+            <div className="grid gap-2">
+              <Label>本地运行</Label>
+              <div className="rounded-md border border-dashed border-primary/25 bg-primary/6 px-3 py-2 text-sm text-muted-foreground">
+                当前选择的是内置模拟器，不需要填写 API Key。
+              </div>
+            </div>
+          )}
         </div>
 
         {formState.provider === "siliconflow" ? (
@@ -207,6 +233,11 @@ export function ApiConfigCard({ defaultProvider }: ApiConfigCardProps) {
             <Badge variant="secondary" className="rounded-md">
               首页统一管理
             </Badge>
+            {formState.provider === "lab_sim" ? (
+              <Badge variant="outline" className="rounded-md">
+                零配置可跑
+              </Badge>
+            ) : null}
             <Badge variant="outline" className="rounded-md">
               试运行可用
             </Badge>

@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import {
   apiProviderConfigSchema,
   CLIENT_API_CONFIG_STORAGE_KEY,
+  isApiProviderConfigReady,
+  isLocalSimulationProvider,
   type ApiProviderConfig,
 } from "@/lib/ai/config";
 
@@ -44,7 +46,7 @@ export function useLocalApiConfig() {
   }, []);
 
   const isConfigured = useMemo(
-    () => Boolean(providerConfig?.apiKey.trim()),
+    () => isApiProviderConfigReady(providerConfig),
     [providerConfig],
   );
 
@@ -52,5 +54,6 @@ export function useLocalApiConfig() {
     providerConfig,
     isConfigured,
     isReady,
+    isLocalSimulation: isLocalSimulationProvider(providerConfig),
   };
 }

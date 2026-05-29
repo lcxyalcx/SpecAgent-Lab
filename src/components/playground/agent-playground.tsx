@@ -40,7 +40,6 @@ import {
   getDefaultModelsForProvider,
   getModelOptionsForProvider,
   getProviderLabel,
-  isKnownModelCompatibleWithProvider,
   type AiProvider,
 } from "@/lib/ai/catalog";
 import type { StorageInfo } from "@/lib/persistence/state";
@@ -79,6 +78,45 @@ const modeOptions = [
     value: "draft_verifier",
     label: "草稿 + 校验",
     description: "先生成草稿，再由校验模型审核、接受或改写。",
+  },
+] as const;
+
+const promptPresets = [
+  {
+    id: "laptop",
+    label: "笔记本推荐",
+    systemPrompt:
+      "你是一个可靠的产品助手。请在需要时使用工具，清楚说明取舍，并优先给出稳定、可执行的回答。",
+    userPrompt:
+      "我经常出差，也会做一点轻度编程，想买一台续航优先的笔记本电脑，预算控制在 1400 美元以内。请给我推荐并说明取舍。",
+    enabledTools: ["productDb", "mockSearch", "calculator"] as EnabledTool[],
+  },
+  {
+    id: "refund",
+    label: "退款客服",
+    systemPrompt:
+      "你是一个稳健的客服助手。先核对事实，再按政策边界给结论，语气清晰并给出下一步动作。",
+    userPrompt:
+      "我的订单晚到了两天，客服上一轮说可以补偿，但现在又说不符合规则。请帮我写一条既站得住政策、又能安抚用户情绪的处理回复。",
+    enabledTools: ["mockSearch", "calculator"] as EnabledTool[],
+  },
+  {
+    id: "prd",
+    label: "PRD 澄清",
+    systemPrompt:
+      "你是一个产品需求澄清助手。先把用户、场景、目标、非目标和成功指标讲清楚，再收敛方案。",
+    userPrompt:
+      "我们想做一个 AI 会议纪要能力，但现在需求很散。请帮我先把问题问对，再整理成一版清晰的需求框架。",
+    enabledTools: ["mockSearch"] as EnabledTool[],
+  },
+  {
+    id: "analysis",
+    label: "数据诊断",
+    systemPrompt:
+      "你是一个谨慎的数据分析助手。请区分已知事实、待验证假设和建议动作，避免过早锁定单一根因。",
+    userPrompt:
+      "最近一个新获客渠道的转化突然下降，但团队不确定是流量质量差了、页面改动有问题，还是埋点出了错。请帮我梳理排查顺序。",
+    enabledTools: ["mockSearch", "calculator"] as EnabledTool[],
   },
 ] as const;
 
@@ -194,21 +232,15 @@ function buildDefaultFormState(provider: AiProvider): FormState {
 
 function normalizeFormState(formState: FormState, provider: AiProvider): FormState {
   const defaults = getDefaultModelsForProvider(provider);
+  const providerModels = new Set<string>(getModelOptionsForProvider(provider));
+  const resolveModel = (modelId: string, fallback: string) =>
+    providerModels.has(modelId) ? modelId : fallback;
 
   return {
     ...formState,
-    model: isKnownModelCompatibleWithProvider(formState.model, provider)
-      ? formState.model
-      : defaults.baseline,
-    draftModel: isKnownModelCompatibleWithProvider(formState.draftModel, provider)
-      ? formState.draftModel
-      : defaults.draft,
-    verifierModel: isKnownModelCompatibleWithProvider(
-      formState.verifierModel,
-      provider,
-    )
-      ? formState.verifierModel
-      : defaults.verifier,
+    model: resolveModel(formState.model, defaults.baseline),
+    draftModel: resolveModel(formState.draftModel, defaults.draft),
+    verifierModel: resolveModel(formState.verifierModel, defaults.verifier),
   };
 }
 
@@ -223,6 +255,20 @@ type AgentPlaygroundProps = {
   defaultProvider: AiProvider;
 };
 
+function isPlaygroundRunResponse(
+  value: PlaygroundRunResponse | { error?: string; code?: string },
+): value is PlaygroundRunResponse {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "toolCalls" in value &&
+    Array.isArray(value.toolCalls) &&
+    "result" in value &&
+    typeof value.result === "object" &&
+    value.result !== null
+  );
+}
+
 export function AgentPlayground({ defaultProvider }: AgentPlaygroundProps) {
   const [rawFormState, setFormState] = useState<FormState>(() =>
     buildDefaultFormState(defaultProvider),
@@ -230,7 +276,7 @@ export function AgentPlayground({ defaultProvider }: AgentPlaygroundProps) {
   const [runResult, setRunResult] = useState<PlaygroundRunResponse | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const { providerConfig, isConfigured, isReady } = useLocalApiConfig();
+  const { providerConfig, isConfigured, isReady, isLocalSimulation } = useLocalApiConfig();
   const activeProvider = providerConfig?.provider ?? defaultProvider;
   const availableModels = useMemo(
     () => getModelOptionsForProvider(activeProvider),
@@ -291,10 +337,14 @@ export function AgentPlayground({ defaultProvider }: AgentPlaygroundProps) {
       };
 
       if (!response.ok) {
-        setRunResult(payload);
+        if (isPlaygroundRunResponse(payload)) {
+          setRunResult(payload);
+        }
         const suffix = payload.code ? ` [${payload.code}]` : "";
         const detail =
-          payload.result?.error && payload.result.error !== payload.error
+          isPlaygroundRunResponse(payload) &&
+          payload.result?.error &&
+          payload.result.error !== payload.error
             ? ` ${payload.result.error}`
             : "";
         setErrorMessage(`${payload.error ?? "无法开始这次试运行。"}${detail}${suffix}`);
@@ -383,6 +433,26 @@ export function AgentPlayground({ defaultProvider }: AgentPlaygroundProps) {
 
               <div className="grid gap-2">
                 <Label htmlFor="system-prompt">系统设定</Label>
+                <div className="flex flex-wrap gap-2">
+                  {promptPresets.map((preset) => (
+                    <Button
+                      key={preset.id}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        setFormState((current) => ({
+                          ...current,
+                          systemPrompt: preset.systemPrompt,
+                          userPrompt: preset.userPrompt,
+                          enabledTools: [...preset.enabledTools],
+                        }))
+                      }
+                    >
+                      {preset.label}
+                    </Button>
+                  ))}
+                </div>
                 <Textarea
                   id="system-prompt"
                   className="min-h-40"
@@ -548,11 +618,16 @@ export function AgentPlayground({ defaultProvider }: AgentPlaygroundProps) {
                     )}
                   </div>
                 </div>
-                <Button type="submit" size="lg" disabled={isSubmitting}>
+                <Button type="submit" size="lg" disabled={isSubmitting || !isReady}>
                   {isSubmitting ? (
                     <>
                       <Activity className="size-4 animate-spin" aria-hidden="true" />
                       正在运行
+                    </>
+                  ) : !isReady ? (
+                    <>
+                      <Activity className="size-4 animate-spin" aria-hidden="true" />
+                      正在读取配置
                     </>
                   ) : (
                     <>
@@ -579,12 +654,30 @@ export function AgentPlayground({ defaultProvider }: AgentPlaygroundProps) {
             <Alert>
               <Sparkles className="size-4" aria-hidden="true" />
               <AlertTitle>
-                {isConfigured ? "已检测到浏览器侧 API 配置" : "未检测到浏览器侧 API 配置"}
+                {isConfigured
+                  ? "已检测到浏览器侧运行配置"
+                  : activeProvider === "lab_sim"
+                    ? "当前将使用内置 Lab Sim 运行"
+                    : "未检测到浏览器侧 API 配置"}
               </AlertTitle>
               <AlertDescription>
                 {isConfigured
-                  ? `本次会优先使用首页中保存的 ${getProviderLabel(providerConfig?.provider ?? defaultProvider)} 本地凭证。`
-                  : `当前会回退使用部署环境中的 ${getProviderLabel(defaultProvider)} 配置。若未在服务端配置密钥，请先回首页填写本地 API 配置。`}
+                  ? providerConfig?.provider === "lab_sim"
+                    ? "本次会使用浏览器中保存的 Lab Sim。本地模拟运行不依赖外部模型密钥，适合先验证流程、工具轨迹和页面联动。"
+                    : `本次会优先使用首页中保存的 ${getProviderLabel(providerConfig?.provider ?? defaultProvider)} 本地凭证。`
+                  : activeProvider === "lab_sim"
+                    ? "当前没有检测到远端模型凭证，因此会直接回退到内置 Lab Sim。你仍然可以完整试跑流程，并查看工具轨迹、耗时和持久化结果。"
+                    : `当前会回退使用部署环境中的 ${getProviderLabel(defaultProvider)} 配置。若未在服务端配置密钥，请先回首页填写本地 API 配置。`}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          {activeProvider === "lab_sim" || isLocalSimulation ? (
+            <Alert>
+              <Sparkles className="size-4" aria-hidden="true" />
+              <AlertTitle>零配置模式已启用</AlertTitle>
+              <AlertDescription>
+                Lab Sim 会基于任务内容、已选工具和约束生成确定性的模拟运行结果。它不能替代真实模型，但很适合先验证实验流程、结果持久化和页面交互。
               </AlertDescription>
             </Alert>
           ) : null}
@@ -645,11 +738,13 @@ export function AgentPlayground({ defaultProvider }: AgentPlaygroundProps) {
               icon={CheckCircle2}
               label="草稿是否接受"
               value={
-                runResult?.draftAccepted === null
-                  ? "不适用"
-                  : runResult?.draftAccepted
-                    ? "已接受"
-                    : "已拒绝"
+                !runResult
+                  ? "—"
+                  : runResult.draftAccepted === null
+                    ? "不适用"
+                    : runResult.draftAccepted
+                      ? "已接受"
+                      : "已拒绝"
               }
               hint="校验器最终判断"
             />

@@ -19,10 +19,14 @@ export function hasSiliconFlowApiKey(): boolean {
   return Boolean(process.env.SILICONFLOW_API_KEY?.trim());
 }
 
-export function getConfiguredAiProvider(): "openai" | "siliconflow" {
+export function getConfiguredAiProvider(): "openai" | "siliconflow" | "lab_sim" {
   const configured = process.env.AI_PROVIDER?.trim().toLowerCase();
 
-  if (configured === "openai" || configured === "siliconflow") {
+  if (
+    configured === "openai" ||
+    configured === "siliconflow" ||
+    configured === "lab_sim"
+  ) {
     return configured;
   }
 
@@ -30,10 +34,18 @@ export function getConfiguredAiProvider(): "openai" | "siliconflow" {
     return "siliconflow";
   }
 
-  return "openai";
+  if (hasOpenAiApiKey()) {
+    return "openai";
+  }
+
+  return "lab_sim";
 }
 
 export function hasAiProviderCredentials(): boolean {
+  if (getConfiguredAiProvider() === "lab_sim") {
+    return true;
+  }
+
   return getConfiguredAiProvider() === "siliconflow"
     ? hasSiliconFlowApiKey()
     : hasOpenAiApiKey();
