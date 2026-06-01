@@ -19,6 +19,14 @@ const benchmarkRunRequestSchema = z.object({
     .min(1)
     .max(2),
   useLlmJudge: z.boolean().optional(),
+  modelProfile: z
+    .object({
+      baseline: z.string().trim().min(1).max(200).optional(),
+      draft: z.string().trim().min(1).max(200).optional(),
+      verifier: z.string().trim().min(1).max(200).optional(),
+      judge: z.string().trim().min(1).max(200).optional(),
+    })
+    .optional(),
   providerConfig: apiProviderConfigSchema.optional(),
 });
 
@@ -48,7 +56,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { taskIds, modes, useLlmJudge, providerConfig } = parsedRequest.data;
+  const { taskIds, modes, useLlmJudge, modelProfile, providerConfig } = parsedRequest.data;
   const validTaskIds = new Set(benchmarkTaskLibrary.map((task) => task.id));
   const invalidTaskIds = taskIds.filter((taskId) => !validTaskIds.has(taskId));
   const provider = getAiProvider(providerConfig);
@@ -85,6 +93,7 @@ export async function POST(request: Request) {
       taskIds,
       modes,
       useLlmJudge,
+      modelProfile,
       providerConfig,
       persistRuns: databaseState.available,
     });

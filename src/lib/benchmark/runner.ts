@@ -12,6 +12,10 @@ import {
   type RunResult,
 } from "@/lib/agents/baseline-agent";
 import {
+  type AgentTurnTrace,
+  type ConversationMessage,
+} from "@/lib/agents/conversation";
+import {
   runDraftVerifierAgent,
   type DraftVerifierRunResult,
 } from "@/lib/agents/draft-verifier-agent";
@@ -36,12 +40,20 @@ import {
 
 export type BenchmarkMode = "baseline" | "draft_verifier";
 
+export type BenchmarkModelProfile = {
+  baseline: string;
+  draft: string;
+  verifier: string;
+  judge: string;
+};
+
 export type BenchmarkRunnerInput = {
   taskIds: string[];
   modes: BenchmarkMode[];
   /** When set, scores also come from an LLM judge (requires a configured model provider). */
   useLlmJudge?: boolean;
   providerConfig?: ApiProviderConfigInput;
+  modelProfile?: Partial<BenchmarkModelProfile>;
   persistRuns?: boolean;
 };
 
@@ -57,6 +69,10 @@ export type BenchmarkRunMetrics = {
   toolErrorRate: number;
   draftAcceptanceRate: number | null;
   averageConfidenceScore: number | null;
+  averageTurnLatencyMs: number;
+  averageTurnTokens: number;
+  averageCompressionRatio: number | null;
+  verifierEscalationRate: number | null;
 };
 
 export type BenchmarkRunRow = {
@@ -69,6 +85,8 @@ export type BenchmarkRunRow = {
   mode: BenchmarkMode;
   status: "succeeded" | "failed";
   outputText: string;
+  turnCount: number;
+  turnTraces: AgentTurnTrace[];
   metrics: BenchmarkRunMetrics;
   toolCallCount: number;
   toolErrorCount: number;
@@ -89,6 +107,10 @@ export type BenchmarkAggregateRow = {
   averageToolErrorRate: number;
   draftAcceptanceRate: number | null;
   averageConfidenceScore: number | null;
+  averageTurnLatencyMs: number;
+  averageTurnTokens: number;
+  averageCompressionRatio: number | null;
+  verifierEscalationRate: number | null;
 };
 
 export type BenchmarkRunnerResult = {
@@ -96,12 +118,7 @@ export type BenchmarkRunnerResult = {
   persisted: boolean;
   persistenceIssue: string | null;
   storage: StorageInfo;
-  modelProfile: {
-    baseline: string;
-    draft: string;
-    verifier: string;
-    judge: string;
-  };
+  modelProfile: BenchmarkModelProfile;
   results: BenchmarkRunRow[];
   aggregates: BenchmarkAggregateRow[];
 };
@@ -110,7 +127,10 @@ export async function runBenchmark(
   input: BenchmarkRunnerInput,
 ): Promise<BenchmarkRunnerResult> {
   const useLlmJudge = input.useLlmJudge === true;
-  const defaultModels = getDefaultAgentModels(input.providerConfig);
+  const modelProfile = resolveBenchmarkModelProfile(
+    input.providerConfig,
+    input.modelProfile,
+  );
   const benchmarkId = `bench_${Date.now()}`;
   const tasks = benchmarkTaskLibrary.filter((task) => input.taskIds.includes(task.id));
   let persistenceIssue: string | null = null;
@@ -127,7 +147,7 @@ export async function runBenchmark(
         createModeConfigs(
           prisma,
           input.modes,
-          input.providerConfig,
+          modelProfile,
         ),
       );
       persistenceContext = { prisma, modeConfigs };
@@ -163,31 +183,19 @@ export async function runBenchmark(
     }
 
     for (const mode of input.modes) {
-      const runResult =
-        mode === "baseline"
-          ? await runBaselineAgent({
-              systemPrompt: buildBenchmarkSystemPrompt(task, mode),
-              userPrompt: buildBenchmarkUserPrompt(task),
-              model: defaultModels.baseline,
-              enabledTools: defaultEnabledToolsForTask(task),
-              benchmarkTaskId: task.id,
-              providerConfig: input.providerConfig,
-            })
-          : await runDraftVerifierAgent({
-              systemPrompt: buildBenchmarkSystemPrompt(task, mode),
-              userPrompt: buildBenchmarkUserPrompt(task),
-              draftModel: defaultModels.draft,
-              verifierModel: defaultModels.verifier,
-              enabledTools: defaultEnabledToolsForTask(task),
-              benchmarkTaskId: task.id,
-              providerConfig: input.providerConfig,
-            });
+      const runResult = await runBenchmarkTaskMultiTurn(
+        task,
+        mode,
+        modelProfile,
+        input.providerConfig,
+      );
 
       const metrics = await buildBenchmarkMetrics(
         task,
         mode,
         runResult,
         useLlmJudge,
+        modelProfile,
         input.providerConfig,
       );
       const runName = `${benchmarkId} · ${getModeLabel(mode)} · ${getTaskDisplayTitle(task.id, task.title)}`;
@@ -199,15 +207,18 @@ export async function runBenchmark(
         category: task.category,
         difficulty: task.difficulty,
         systemPrompt: buildBenchmarkSystemPrompt(task, mode),
-        userPrompt: buildBenchmarkUserPrompt(task),
+        userPrompt: task.initialPrompt,
+        conversation: buildBenchmarkConversation(task),
         enabledTools: defaultEnabledToolsForTask(task),
         useLlmJudge,
+        modelProfile,
         providerConfig: sanitizeApiProviderConfig(input.providerConfig),
       };
       const serializedOutput = buildRunOutput(runResult);
       const serializedSummary = {
         benchmarkId,
         mode,
+        turnCount: runResult.turnTraces.length,
         taskSuccessScore: metrics.taskSuccessScore,
         evaluationMethod: metrics.evaluationMethod,
         evaluationExplanation: metrics.evaluationExplanation,
@@ -221,6 +232,7 @@ export async function runBenchmark(
       };
       const serializedMetrics = {
         ...metrics,
+        turnCount: runResult.turnTraces.length,
         toolCallCount: runResult.metrics.toolCallCount,
         toolErrorCount: runResult.metrics.toolErrorCount,
         totalTokens: runResult.metrics.totalTokens,
@@ -312,8 +324,8 @@ export async function runBenchmark(
                   : AgentMode.DRAFT_VERIFIER,
               model:
                 mode === "baseline"
-                  ? defaultModels.baseline
-                  : `${defaultModels.draft} -> ${defaultModels.verifier}`,
+                  ? modelProfile.baseline
+                  : `${modelProfile.draft} -> ${modelProfile.verifier}`,
               systemPrompt:
                 mode === "baseline"
                   ? "用于批量测试的单代理默认配置。"
@@ -331,11 +343,7 @@ export async function runBenchmark(
               description: task.expectedOutcome,
               category: task.category,
               difficulty: difficultyWeight(task.difficulty),
-              conversation: [
-                task.initialPrompt,
-                task.userGoal,
-                task.expectedOutcome,
-              ],
+              conversation: buildBenchmarkConversation(task),
               evaluationRubric: task.evaluationRubric,
               expectedTools: defaultEnabledToolsForTask(task),
               toolConfig: {
@@ -378,6 +386,8 @@ export async function runBenchmark(
         mode,
         status: runResult.status,
         outputText: runResult.outputText,
+        turnCount: runResult.turnTraces.length,
+        turnTraces: runResult.turnTraces,
         metrics,
         toolCallCount: runResult.metrics.toolCallCount,
         toolErrorCount: runResult.metrics.toolErrorCount,
@@ -396,19 +406,37 @@ export async function runBenchmark(
     persisted: results.length > 0 && results.every((result) => result.persisted),
     persistenceIssue,
     storage: buildResultStorageInfo(storageTargets, results),
-    modelProfile: defaultModels,
+    modelProfile,
     results,
     aggregates: buildAggregates(results),
   };
 }
 
+function resolveBenchmarkModelProfile(
+  providerConfig?: ApiProviderConfigInput,
+  overrides?: Partial<BenchmarkModelProfile>,
+): BenchmarkModelProfile {
+  const defaults = getDefaultAgentModels(providerConfig);
+
+  return {
+    baseline: normalizeModelOverride(overrides?.baseline, defaults.baseline),
+    draft: normalizeModelOverride(overrides?.draft, defaults.draft),
+    verifier: normalizeModelOverride(overrides?.verifier, defaults.verifier),
+    judge: normalizeModelOverride(overrides?.judge, defaults.judge),
+  };
+}
+
+function normalizeModelOverride(value: string | undefined, fallback: string) {
+  const normalized = value?.trim();
+  return normalized ? normalized : fallback;
+}
+
 async function createModeConfigs(
   prisma: ReturnType<typeof getPrisma>,
   modes: BenchmarkMode[],
-  providerConfig?: ApiProviderConfigInput,
+  modelProfile: BenchmarkModelProfile,
 ) {
   const configs = new Map<BenchmarkMode, AgentConfig>();
-  const defaultModels = getDefaultAgentModels(providerConfig);
 
   for (const mode of modes) {
     const config = await prisma.agentConfig.create({
@@ -420,8 +448,8 @@ async function createModeConfigs(
         mode: mode === "baseline" ? AgentMode.BASELINE : AgentMode.DRAFT_VERIFIER,
         model:
           mode === "baseline"
-            ? defaultModels.baseline
-            : `${defaultModels.draft} -> ${defaultModels.verifier}`,
+            ? modelProfile.baseline
+            : `${modelProfile.draft} -> ${modelProfile.verifier}`,
         systemPrompt:
           mode === "baseline"
             ? "用于批量测试的单代理默认配置。"
@@ -430,7 +458,7 @@ async function createModeConfigs(
         toolConfig: toJsonValue({
           source: "benchmark-runner",
           mode,
-          providerConfig: sanitizeApiProviderConfig(providerConfig),
+          modelProfile,
         }),
       },
     });
@@ -481,11 +509,7 @@ async function ensureBenchmarkTaskRecord(
       description: task.expectedOutcome,
       category: task.category,
       difficulty: difficultyWeight(task.difficulty),
-      conversation: [
-        task.initialPrompt,
-        task.userGoal,
-        task.expectedOutcome,
-      ],
+      conversation: buildBenchmarkConversation(task),
       evaluationRubric: task.evaluationRubric,
       expectedTools: defaultEnabledToolsForTask(task),
       toolConfig: toJsonValue({
@@ -515,30 +539,14 @@ function buildBenchmarkSystemPrompt(
       : "You are part of a speculative-style draft-verifier workflow. Preserve quality while keeping latency and cost efficient.",
     `Task category: ${task.category}.`,
     `Difficulty: ${task.difficulty}.`,
-    `Expected outcome: ${task.expectedOutcome}`,
-    `Rubric focus: ${task.evaluationRubric.scoringNotes}`,
     task.followUpTurns.length > 0
-      ? `Later turns will introduce ${task.followUpTurns.length} follow-up constraints. Plan with those likely updates in mind.`
+      ? `This task has ${task.followUpTurns.length + 1} real user turns. Stay consistent while updating the plan when new constraints arrive.`
       : "Treat this as a realistic multi-turn workflow even if no later constraint is listed.",
   ].join("\n\n");
 }
 
-function buildBenchmarkUserPrompt(task: BenchmarkTaskDefinition) {
-  return [
-    task.initialPrompt,
-    `User goal: ${task.userGoal}`,
-    task.followUpTurns.length > 0
-      ? `Likely follow-up turns:\n${task.followUpTurns
-          .map((turn, index) => `${index + 1}. ${turn}`)
-          .join("\n")}`
-      : "",
-    task.suggestedTools.length > 0
-      ? `Relevant tools when needed: ${task.suggestedTools.join(", ")}`
-      : "",
-    "Respond as if this is the current turn of a realistic multi-turn workflow. Be concrete and helpful.",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+function buildBenchmarkConversation(task: BenchmarkTaskDefinition) {
+  return [task.initialPrompt, ...task.followUpTurns];
 }
 
 function defaultEnabledToolsForTask(task: BenchmarkTaskDefinition) {
@@ -567,6 +575,7 @@ async function buildBenchmarkMetrics(
   mode: BenchmarkMode,
   runResult: RunResult | DraftVerifierRunResult,
   useLlmJudge: boolean,
+  modelProfile: BenchmarkModelProfile,
   providerConfig?: ApiProviderConfigInput,
 ): Promise<BenchmarkRunMetrics> {
   const evaluation = await evaluateBenchmarkRun(
@@ -577,6 +586,8 @@ async function buildBenchmarkMetrics(
         success: toolCall.success,
       })),
       runStatus: runResult.status,
+      turnOutputs: runResult.turnTraces.map((trace) => trace.assistantResponse),
+      expectedTurns: task.followUpTurns,
       verifier: isDraftVerifierRunResult(runResult)
         ? {
             confidenceScore: runResult.verifier.confidenceScore,
@@ -585,7 +596,7 @@ async function buildBenchmarkMetrics(
           }
         : null,
     },
-    { useLlmJudge, providerConfig },
+    { useLlmJudge, judgeModel: modelProfile.judge, providerConfig },
   );
 
   const toolErrorRate =
@@ -598,6 +609,19 @@ async function buildBenchmarkMetrics(
   const draftAcceptanceRate =
     mode === "draft_verifier" && isDraftVerifierRunResult(runResult)
       ? runResult.metrics.draftAcceptanceRate
+      : null;
+  const compressionRatios = runResult.turnTraces
+    .map((trace) => trace.context.compressionRatio)
+    .filter((value): value is number => value !== null);
+  const verifierEscalationRate =
+    mode === "draft_verifier" && isDraftVerifierRunResult(runResult)
+      ? roundMetric(
+          average(
+            runResult.turnTraces.map((trace) =>
+              trace.verifierDecision && trace.verifierDecision !== "accept" ? 1 : 0,
+            ),
+          ),
+        )
       : null;
 
   return {
@@ -614,6 +638,15 @@ async function buildBenchmarkMetrics(
       draftAcceptanceRate === null ? null : roundMetric(draftAcceptanceRate),
     averageConfidenceScore:
       confidenceScore === null ? null : roundMetric(confidenceScore),
+    averageTurnLatencyMs: Math.round(
+      average(runResult.turnTraces.map((trace) => trace.latencyMs)),
+    ),
+    averageTurnTokens: Math.round(
+      average(runResult.turnTraces.map((trace) => trace.totalTokens)),
+    ),
+    averageCompressionRatio:
+      compressionRatios.length === 0 ? null : roundMetric(average(compressionRatios)),
+    verifierEscalationRate,
   };
 }
 
@@ -625,6 +658,12 @@ function buildAggregates(results: BenchmarkRunRow[]) {
       .filter((value): value is number => value !== null);
     const confidenceScores = modeResults
       .map((result) => result.metrics.averageConfidenceScore)
+      .filter((value): value is number => value !== null);
+    const compressionRatios = modeResults
+      .map((result) => result.metrics.averageCompressionRatio)
+      .filter((value): value is number => value !== null);
+    const verifierEscalationRates = modeResults
+      .map((result) => result.metrics.verifierEscalationRate)
       .filter((value): value is number => value !== null);
 
     return {
@@ -659,6 +698,20 @@ function buildAggregates(results: BenchmarkRunRow[]) {
         confidenceScores.length === 0
           ? null
           : roundMetric(average(confidenceScores)),
+      averageTurnLatencyMs: Math.round(
+        average(modeResults.map((result) => result.metrics.averageTurnLatencyMs)),
+      ),
+      averageTurnTokens: Math.round(
+        average(modeResults.map((result) => result.metrics.averageTurnTokens)),
+      ),
+      averageCompressionRatio:
+        compressionRatios.length === 0
+          ? null
+          : roundMetric(average(compressionRatios)),
+      verifierEscalationRate:
+        verifierEscalationRates.length === 0
+          ? null
+          : roundMetric(average(verifierEscalationRates)),
     };
   });
 }
@@ -709,6 +762,10 @@ function buildRunOutput(runResult: RunResult | DraftVerifierRunResult) {
   if (isDraftVerifierRunResult(runResult)) {
     return {
       outputText: runResult.outputText,
+      context: runResult.context,
+      workingMemory: runResult.workingMemory,
+      turnTrace: runResult.turnTrace,
+      turnTraces: runResult.turnTraces,
       draft: runResult.draft,
       verifier: runResult.verifier,
       error: runResult.error,
@@ -717,6 +774,9 @@ function buildRunOutput(runResult: RunResult | DraftVerifierRunResult) {
 
   return {
     outputText: runResult.outputText,
+    context: runResult.context,
+    turnTrace: runResult.turnTrace,
+    turnTraces: runResult.turnTraces,
     error: runResult.error,
   };
 }
@@ -756,4 +816,156 @@ function isDraftVerifierRunResult(
   runResult: RunResult | DraftVerifierRunResult,
 ): runResult is DraftVerifierRunResult {
   return "verifier" in runResult && "draft" in runResult;
+}
+
+async function runBenchmarkTaskMultiTurn(
+  task: BenchmarkTaskDefinition,
+  mode: BenchmarkMode,
+  modelProfile: BenchmarkModelProfile,
+  providerConfig?: ApiProviderConfigInput,
+): Promise<RunResult | DraftVerifierRunResult> {
+  const turns = buildBenchmarkConversation(task);
+  const systemPrompt = buildBenchmarkSystemPrompt(task, mode);
+  const enabledTools = defaultEnabledToolsForTask(task);
+  const transcript: ConversationMessage[] = [];
+  const turnResults: Array<RunResult | DraftVerifierRunResult> = [];
+  let workingMemory: string | null = null;
+
+  for (const turn of turns) {
+    transcript.push({ role: "user", content: turn });
+
+    const runResult: RunResult | DraftVerifierRunResult =
+      mode === "baseline"
+        ? await runBaselineAgent({
+            systemPrompt,
+            userPrompt: turn,
+            conversation: transcript,
+            model: modelProfile.baseline,
+            enabledTools,
+            benchmarkTaskId: task.id,
+            providerConfig,
+          })
+        : await runDraftVerifierAgent({
+            systemPrompt,
+            userPrompt: turn,
+            conversation: transcript,
+            workingMemory,
+            draftModel: modelProfile.draft,
+            verifierModel: modelProfile.verifier,
+            enabledTools,
+            benchmarkTaskId: task.id,
+            providerConfig,
+          });
+
+    turnResults.push(runResult);
+    transcript.push({ role: "assistant", content: runResult.outputText });
+    if (isDraftVerifierRunResult(runResult)) {
+      workingMemory = runResult.workingMemory;
+    }
+  }
+
+  const finalResult = turnResults[turnResults.length - 1];
+  return mergeMultiTurnResults(finalResult, turnResults, transcript, workingMemory);
+}
+
+function mergeMultiTurnResults(
+  finalResult: RunResult | DraftVerifierRunResult,
+  turnResults: Array<RunResult | DraftVerifierRunResult>,
+  conversation: ConversationMessage[],
+  workingMemory: string | null,
+): RunResult | DraftVerifierRunResult {
+  const aggregateMetrics = {
+    toolCallCount: turnResults.reduce((sum, result) => sum + result.metrics.toolCallCount, 0),
+    toolErrorCount: turnResults.reduce((sum, result) => sum + result.metrics.toolErrorCount, 0),
+    inputTokens: turnResults.reduce((sum, result) => sum + result.metrics.inputTokens, 0),
+    outputTokens: turnResults.reduce((sum, result) => sum + result.metrics.outputTokens, 0),
+    totalTokens: turnResults.reduce((sum, result) => sum + result.metrics.totalTokens, 0),
+    estimatedCostUsd: roundCurrency(
+      turnResults.reduce((sum, result) => sum + result.metrics.estimatedCostUsd, 0),
+    ),
+  };
+  const turnTraces = turnResults.map((result) => result.turnTrace);
+
+  if (isDraftVerifierRunResult(finalResult)) {
+    return {
+      ...finalResult,
+      conversation,
+      context: {
+        ...finalResult.context,
+        workingMemory,
+      },
+      turnTraces,
+      metrics: {
+        ...aggregateMetrics,
+        draftLatencyMs: turnResults.reduce(
+          (sum, result) =>
+            sum +
+            (isDraftVerifierRunResult(result) ? result.metrics.draftLatencyMs : 0),
+          0,
+        ),
+        verifierLatencyMs: turnResults.reduce(
+          (sum, result) =>
+            sum +
+            (isDraftVerifierRunResult(result) ? result.metrics.verifierLatencyMs : 0),
+          0,
+        ),
+        totalLatencyMs: turnResults.reduce((sum, result) => sum + result.latencyMs, 0),
+        draftAccepted:
+          turnResults.filter(isDraftVerifierRunResult).every((result) => result.metrics.draftAccepted),
+        draftAcceptanceRate: roundMetric(
+          average(
+            turnResults
+              .filter(isDraftVerifierRunResult)
+              .map((result) => result.metrics.draftAcceptanceRate),
+          ),
+        ),
+        confidenceScore: roundMetric(
+          average(
+            turnResults
+              .filter(isDraftVerifierRunResult)
+              .map((result) => result.metrics.confidenceScore),
+          ),
+        ),
+        verifierEscalated: turnResults
+          .filter(isDraftVerifierRunResult)
+          .some((result) => result.metrics.verifierEscalated),
+        contextCompressionRatio: roundMetric(
+          average(
+            turnResults
+              .filter(isDraftVerifierRunResult)
+              .map((result) => result.metrics.contextCompressionRatio ?? 1),
+          ),
+        ),
+        workingMemoryChars: workingMemory?.length ?? 0,
+      },
+      workingMemory,
+      latencyMs: turnResults.reduce((sum, result) => sum + result.latencyMs, 0),
+      toolCalls: turnResults.flatMap((result) => result.toolCalls),
+      startedAt: turnResults[0]?.startedAt ?? finalResult.startedAt,
+      finishedAt: turnResults[turnResults.length - 1]?.finishedAt ?? finalResult.finishedAt,
+      status: turnResults.every((result) => result.status === "succeeded")
+        ? "succeeded"
+        : "failed",
+      outputText: finalResult.outputText,
+      error: turnResults.find((result) => result.error)?.error ?? finalResult.error,
+      turnTrace: finalResult.turnTrace,
+    };
+  }
+
+  return {
+    ...finalResult,
+    conversation,
+    turnTraces,
+    metrics: aggregateMetrics,
+    latencyMs: turnResults.reduce((sum, result) => sum + result.latencyMs, 0),
+    toolCalls: turnResults.flatMap((result) => result.toolCalls),
+    startedAt: turnResults[0]?.startedAt ?? finalResult.startedAt,
+    finishedAt: turnResults[turnResults.length - 1]?.finishedAt ?? finalResult.finishedAt,
+    status: turnResults.every((result) => result.status === "succeeded")
+      ? "succeeded"
+      : "failed",
+    outputText: finalResult.outputText,
+    error: turnResults.find((result) => result.error)?.error ?? finalResult.error,
+    turnTrace: finalResult.turnTrace,
+  };
 }

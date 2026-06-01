@@ -17,6 +17,36 @@ export type TimelineStep = {
   meta?: string;
 };
 
+export type RuntimeContextView = {
+  strategy: string | null;
+  turnNumber: number;
+  promptChars: number | null;
+  fullHistoryChars: number | null;
+  recentContextChars: number | null;
+  workingMemoryChars: number | null;
+  compressionRatio: number | null;
+  notes: string[];
+  workingMemory: string | null;
+};
+
+export type TurnTraceView = {
+  turnNumber: number;
+  userPrompt: string;
+  assistantResponse: string;
+  status: "succeeded" | "failed";
+  latencyMs: number;
+  toolCallCount: number;
+  toolErrorCount: number;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+  draftAccepted: boolean | null;
+  verifierDecision: string | null;
+  confidenceScore: number | null;
+  context: RuntimeContextView;
+};
+
 export type DraftVerifierView = {
   draftAnswer: string;
   draftPlan: string[];
@@ -82,7 +112,14 @@ export type RunDetailViewModel = {
   toolUseScore: number | null;
   draftVerifier: DraftVerifierView | null;
   toolCalls: ToolCallView[];
+  turnTraces: TurnTraceView[];
+  workingMemory: string | null;
   productInterpretation: string[];
+  turnCount: number;
+  averageTurnLatencyMs: number | null;
+  averageTurnTokens: number | null;
+  averageCompressionRatio: number | null;
+  verifierEscalationRate: number | null;
 };
 
 function firstNumber(...candidates: unknown[]): number | null {
@@ -107,6 +144,13 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return null;
 }
 
+function asStringArray(value: unknown) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.filter((item): item is string => typeof item === "string");
+}
+
 function workflowFromAgentMode(mode: AgentMode): WorkflowMode {
   if (mode === "BASELINE") {
     return "baseline";
@@ -121,7 +165,6 @@ function normalizeDifficulty(value: unknown): string | number | undefined {
   if (typeof value === "string" || typeof value === "number") {
     return value;
   }
-
   return undefined;
 }
 
@@ -132,7 +175,69 @@ function modeLabel(workflow: WorkflowMode, inputMode: string | undefined) {
   if (inputMode === "draft_verifier" || workflow === "draft_verifier") {
     return "草稿 + 校验";
   }
-  return "其它 / 试运行";
+  return "其他";
+}
+
+function parseContext(value: unknown, fallbackTurnNumber: number): RuntimeContextView {
+  const record = asRecord(value);
+  return {
+    strategy: typeof record?.strategy === "string" ? record.strategy : null,
+    turnNumber: firstNumber(record?.turnNumber, fallbackTurnNumber) ?? fallbackTurnNumber,
+    promptChars: firstNumber(record?.promptChars),
+    fullHistoryChars: firstNumber(record?.fullHistoryChars),
+    recentContextChars: firstNumber(record?.recentContextChars),
+    workingMemoryChars: firstNumber(record?.workingMemoryChars),
+    compressionRatio: firstNumber(record?.compressionRatio),
+    notes: asStringArray(record?.notes),
+    workingMemory:
+      typeof record?.workingMemory === "string" && record.workingMemory.trim() !== ""
+        ? record.workingMemory
+        : null,
+  };
+}
+
+function parseTurnTrace(value: unknown, index: number): TurnTraceView | null {
+  const record = asRecord(value);
+  if (!record) {
+    return null;
+  }
+
+  const turnNumber = firstNumber(record.turnNumber, index + 1) ?? index + 1;
+  const status =
+    record.status === "failed" || record.status === "succeeded"
+      ? record.status
+      : "succeeded";
+
+  return {
+    turnNumber,
+    userPrompt: typeof record.userPrompt === "string" ? record.userPrompt : "",
+    assistantResponse:
+      typeof record.assistantResponse === "string" ? record.assistantResponse : "",
+    status,
+    latencyMs: firstNumber(record.latencyMs) ?? 0,
+    toolCallCount: firstNumber(record.toolCallCount) ?? 0,
+    toolErrorCount: firstNumber(record.toolErrorCount) ?? 0,
+    inputTokens: firstNumber(record.inputTokens) ?? 0,
+    outputTokens: firstNumber(record.outputTokens) ?? 0,
+    totalTokens: firstNumber(record.totalTokens) ?? 0,
+    estimatedCostUsd: firstNumber(record.estimatedCostUsd) ?? 0,
+    draftAccepted:
+      typeof record.draftAccepted === "boolean" ? record.draftAccepted : null,
+    verifierDecision:
+      typeof record.verifierDecision === "string" ? record.verifierDecision : null,
+    confidenceScore: firstNumber(record.confidenceScore),
+    context: parseContext(record.context, turnNumber),
+  };
+}
+
+function parseTurnTraces(value: unknown): TurnTraceView[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .map((item, index) => parseTurnTrace(item, index))
+    .filter((item): item is TurnTraceView => item !== null);
 }
 
 export function buildRunDetailViewModel(row: {
@@ -164,8 +269,7 @@ export function buildRunDetailViewModel(row: {
   const summaryRec = asRecord(row.summary);
   const metricsRec = asRecord(row.metrics);
 
-  const inputMode =
-    typeof inputRec?.mode === "string" ? inputRec.mode : undefined;
+  const inputMode = typeof inputRec?.mode === "string" ? inputRec.mode : undefined;
   const workflowMode = workflowFromAgentMode(row.agentConfig.mode);
 
   const userPrompt =
@@ -217,7 +321,7 @@ export function buildRunDetailViewModel(row: {
   const toolCallCount = firstNumber(metricsRec?.toolCallCount) ?? row.toolCalls.length;
   const toolErrorCount =
     firstNumber(metricsRec?.toolErrorCount) ??
-    row.toolCalls.filter((t) => t.status !== "SUCCEEDED").length;
+    row.toolCalls.filter((toolCall) => toolCall.status !== "SUCCEEDED").length;
 
   const evaluationMethod =
     typeof metricsRec?.evaluationMethod === "string"
@@ -234,9 +338,7 @@ export function buildRunDetailViewModel(row: {
         : null;
 
   const summaryDraftAccepted =
-    typeof summaryRec?.draftAccepted === "boolean"
-      ? summaryRec.draftAccepted
-      : null;
+    typeof summaryRec?.draftAccepted === "boolean" ? summaryRec.draftAccepted : null;
   const summaryVerifierReason =
     typeof summaryRec?.verifierReason === "string" ? summaryRec.verifierReason : null;
   const summaryVerifierDecision =
@@ -246,6 +348,10 @@ export function buildRunDetailViewModel(row: {
         ? String(summaryRec.verifierDecision)
         : null;
   const metricsDraftAcceptance = firstNumber(metricsRec?.draftAcceptanceRate);
+  const averageTurnLatencyMs = firstNumber(metricsRec?.averageTurnLatencyMs);
+  const averageTurnTokens = firstNumber(metricsRec?.averageTurnTokens);
+  const averageCompressionRatio = firstNumber(metricsRec?.averageCompressionRatio);
+  const verifierEscalationRate = firstNumber(metricsRec?.verifierEscalationRate);
 
   const reasoningQualityScore = firstNumber(metricsRec?.reasoningQualityScore);
   const constraintSatisfactionScore = firstNumber(
@@ -261,16 +367,12 @@ export function buildRunDetailViewModel(row: {
   if (draftRec && verifierRec) {
     const draftAnswer =
       typeof draftRec.draftAnswer === "string" ? draftRec.draftAnswer : "";
-    const draftPlan = Array.isArray(draftRec.draftPlan)
-      ? draftRec.draftPlan.filter((x): x is string => typeof x === "string")
-      : [];
-    const expectedToolCalls = Array.isArray(draftRec.expectedToolCalls)
-      ? draftRec.expectedToolCalls.filter((x): x is string => typeof x === "string")
-      : [];
+    const draftPlan = asStringArray(draftRec.draftPlan);
+    const expectedToolCalls = asStringArray(draftRec.expectedToolCalls);
     const verifierDecision =
-      typeof verifierRec.decision === "string" ? verifierRec.decision : "—";
+      typeof verifierRec.decision === "string" ? verifierRec.decision : "-";
     const verifierReason =
-      typeof verifierRec.reason === "string" ? verifierRec.reason : "—";
+      typeof verifierRec.reason === "string" ? verifierRec.reason : "-";
     const confidenceScore = firstNumber(verifierRec.confidenceScore) ?? 0;
     const draftLatencyMs = firstNumber(draftRec.latencyMs) ?? undefined;
     const verifierLatencyMs = firstNumber(verifierRec.latencyMs) ?? undefined;
@@ -305,24 +407,32 @@ export function buildRunDetailViewModel(row: {
       draftAnswer: "",
       draftPlan: [],
       expectedToolCalls: [],
-      verifierDecision: summaryVerifierDecision ?? "—",
-      verifierReason: summaryVerifierReason ?? "（未记录详细审核说明）",
+      verifierDecision: summaryVerifierDecision ?? "-",
+      verifierReason: summaryVerifierReason ?? "未记录详细审校说明。",
       confidenceScore:
         firstNumber(summaryRec?.confidenceScore, metricsRec?.averageConfidenceScore) ?? 0,
       draftAccepted: summaryDraftAccepted,
     };
   }
 
-  const toolCalls: ToolCallView[] = row.toolCalls.map((t) => ({
-    id: t.id,
-    sequence: t.sequence,
-    toolName: t.toolName,
-    status: t.status,
-    latencyMs: t.latencyMs,
-    input: t.input,
-    output: t.output,
-    error: t.error,
+  const toolCalls: ToolCallView[] = row.toolCalls.map((toolCall) => ({
+    id: toolCall.id,
+    sequence: toolCall.sequence,
+    toolName: toolCall.toolName,
+    status: toolCall.status,
+    latencyMs: toolCall.latencyMs,
+    input: toolCall.input,
+    output: toolCall.output,
+    error: toolCall.error,
   }));
+
+  const turnTraces = parseTurnTraces(outputRec?.turnTraces);
+  const turnCount =
+    firstNumber(summaryRec?.turnCount, metricsRec?.turnCount, turnTraces.length) ?? 1;
+  const workingMemory =
+    typeof outputRec?.workingMemory === "string" && outputRec.workingMemory.trim() !== ""
+      ? outputRec.workingMemory
+      : turnTraces[turnTraces.length - 1]?.context.workingMemory ?? null;
 
   const vm: RunDetailViewModel = {
     id: row.id,
@@ -375,7 +485,16 @@ export function buildRunDetailViewModel(row: {
     toolUseScore: toolUseScore === null ? null : clamp01(toolUseScore),
     draftVerifier,
     toolCalls,
+    turnTraces,
+    workingMemory,
     productInterpretation: [],
+    turnCount: Math.max(1, Math.round(turnCount)),
+    averageTurnLatencyMs,
+    averageTurnTokens,
+    averageCompressionRatio:
+      averageCompressionRatio === null ? null : clamp01(averageCompressionRatio),
+    verifierEscalationRate:
+      verifierEscalationRate === null ? null : clamp01(verifierEscalationRate),
   };
 
   vm.productInterpretation = buildProductInterpretation(vm);
@@ -386,7 +505,10 @@ function clamp01(n: number) {
   return Math.min(1, Math.max(0, n));
 }
 
-function successLabel(score: number | null, status: RunStatus): RunDetailViewModel["taskSuccessLabel"] {
+function successLabel(
+  score: number | null,
+  status: RunStatus,
+): RunDetailViewModel["taskSuccessLabel"] {
   if (score === null) {
     return status === "SUCCEEDED" ? "ok" : "unknown";
   }
@@ -404,6 +526,42 @@ const LATENCY_OK_MS = 20_000;
 export function buildTimelineSteps(vm: RunDetailViewModel): TimelineStep[] {
   const steps: TimelineStep[] = [];
 
+  if (vm.turnTraces.length > 0) {
+    for (const trace of vm.turnTraces) {
+      const turnMeta = [
+        `第 ${trace.turnNumber} 轮`,
+        trace.status === "succeeded" ? "成功" : "失败",
+        `${trace.latencyMs} ms`,
+      ].join(" · ");
+
+      steps.push({
+        kind: "user",
+        title: `用户输入 · Turn ${trace.turnNumber}`,
+        body: trace.userPrompt || "（未记录用户输入）",
+        meta: turnMeta,
+      });
+
+      steps.push({
+        kind: "final",
+        title: `助手输出 · Turn ${trace.turnNumber}`,
+        body: trace.assistantResponse || "（未记录助手输出）",
+        meta: [
+          `${trace.totalTokens} tokens`,
+          `${trace.toolCallCount} tools`,
+          trace.draftAccepted === null
+            ? null
+            : trace.draftAccepted
+              ? "draft accepted"
+              : "draft revised",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      });
+    }
+
+    return steps;
+  }
+
   const userBody =
     vm.userPrompt?.trim() ||
     (vm.rawInput ? JSON.stringify(vm.rawInput, null, 2) : "（未记录用户输入）");
@@ -412,20 +570,19 @@ export function buildTimelineSteps(vm: RunDetailViewModel): TimelineStep[] {
     kind: "user",
     title: "用户输入",
     body: userBody,
-    meta: vm.benchmarkMeta.taskTitle
-      ? `任务：${vm.benchmarkMeta.taskTitle}`
-      : undefined,
+    meta: vm.benchmarkMeta.taskTitle ? `任务：${vm.benchmarkMeta.taskTitle}` : undefined,
   });
 
   if (vm.draftVerifier && vm.draftVerifier.draftAnswer.trim()) {
     const plan =
       vm.draftVerifier.draftPlan.length > 0
-        ? `\n\n计划：\n${vm.draftVerifier.draftPlan.map((p, i) => `${i + 1}. ${p}`).join("\n")}`
+        ? `\n\n计划：\n${vm.draftVerifier.draftPlan.map((item, index) => `${index + 1}. ${item}`).join("\n")}`
         : "";
     const tools =
       vm.draftVerifier.expectedToolCalls.length > 0
-        ? `\n\n预期工具：${vm.draftVerifier.expectedToolCalls.join(", ")}`
+        ? `\n\n预计工具：${vm.draftVerifier.expectedToolCalls.join(", ")}`
         : "";
+
     steps.push({
       kind: "draft",
       title: "草稿阶段",
@@ -435,24 +592,16 @@ export function buildTimelineSteps(vm: RunDetailViewModel): TimelineStep[] {
           ? `草稿耗时 ${vm.draftVerifier.draftLatencyMs} ms`
           : undefined,
     });
-  } else if (vm.workflowMode === "draft_verifier") {
-    steps.push({
-      kind: "note",
-      title: "草稿阶段",
-      body: "本次运行未持久化完整草稿对象，只能从最终输出和审核摘要里反推流程。",
-    });
   }
 
-  if (vm.toolCalls.length > 0) {
-    for (const call of vm.toolCalls) {
-      const ok = call.status === "SUCCEEDED";
-      steps.push({
-        kind: "tool",
-        title: `工具 · ${call.toolName}`,
-        body: summarizeToolCall(call),
-        meta: `${ok ? "成功" : "失败"}${call.latencyMs != null ? ` · ${call.latencyMs} ms` : ""}`,
-      });
-    }
+  for (const call of vm.toolCalls) {
+    const ok = call.status === "SUCCEEDED";
+    steps.push({
+      kind: "tool",
+      title: `工具 · ${call.toolName}`,
+      body: summarizeToolCall(call),
+      meta: `${ok ? "成功" : "失败"}${call.latencyMs != null ? ` · ${call.latencyMs} ms` : ""}`,
+    });
   }
 
   if (vm.workflowMode === "draft_verifier") {
@@ -460,23 +609,27 @@ export function buildTimelineSteps(vm: RunDetailViewModel): TimelineStep[] {
       const reason = vm.draftVerifier.verifierReason.trim();
       steps.push({
         kind: "verifier",
-        title: "审核阶段",
-        body: reason || `（未记录详细审核说明，当前决定：${vm.draftVerifier.verifierDecision}）`,
-        meta: `决定：${vm.draftVerifier.verifierDecision} · 置信度 ${Math.round(vm.draftVerifier.confidenceScore * 100)}%${
+        title: "审校阶段",
+        body: reason || `未记录详细审校说明，当前决策：${vm.draftVerifier.verifierDecision}`,
+        meta: [
+          `决策：${vm.draftVerifier.verifierDecision}`,
+          `置信度 ${Math.round(vm.draftVerifier.confidenceScore * 100)}%`,
           vm.draftVerifier.verifierLatencyMs != null
-            ? ` · ${vm.draftVerifier.verifierLatencyMs} ms`
-            : ""
-        }`,
+            ? `${vm.draftVerifier.verifierLatencyMs} ms`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
       });
     } else if (vm.summaryHints.verifierReason || vm.summaryHints.verifierDecision) {
       steps.push({
         kind: "verifier",
-        title: "审核摘要",
+        title: "审校摘要",
         body:
           vm.summaryHints.verifierReason?.trim() ||
-          "（数据库 summary 中只保留了决策标记，没有更详细的审核说明。）",
+          "摘要中仅保留了审校决策，没有更详细的原因。",
         meta: vm.summaryHints.verifierDecision
-          ? `决定：${vm.summaryHints.verifierDecision}`
+          ? `决策：${vm.summaryHints.verifierDecision}`
           : undefined,
       });
     }
@@ -526,68 +679,71 @@ export function buildProductInterpretation(vm: RunDetailViewModel): string[] {
 
   if (vm.status === "SUCCEEDED" && vm.taskSuccessLabel === "strong") {
     lines.push(
-      `本次运行表现较好（任务成功分约 ${successPct ?? "—"}%）：回答与评分标准整体一致，可以作为当前配置的稳定样本。`,
+      `这次运行表现较好（任务成功分约 ${successPct ?? "-"}%），可作为当前配置的稳定样本。`,
     );
   } else if (vm.status === "SUCCEEDED" && vm.taskSuccessLabel === "ok") {
     lines.push(
-      `回答基本达标（成功分约 ${successPct ?? "—"}%）：能完成主任务，但可能在约束覆盖或细节上仍有改进空间。`,
+      `这次运行基本达标（任务成功分约 ${successPct ?? "-"}%），但在约束覆盖或细节完整度上仍有提升空间。`,
     );
   } else if (vm.status === "SUCCEEDED") {
     lines.push(
-      `虽然运行状态为成功，但成功分偏低（约 ${successPct ?? "—"}%），说明当前回答还没有稳定满足要求，建议结合工具过程继续排查。`,
+      `虽然运行状态为成功，但任务成功分偏低（约 ${successPct ?? "-"}%），说明答案稳定性仍不足。`,
     );
   } else {
-    lines.push(
-      "这次运行没有成功完成，建议优先查看错误信息和工具失败项，而不是先解读回答质量。",
-    );
+    lines.push("这次运行没有成功完成，优先检查错误信息和工具调用失败项。");
+  }
+
+  if (vm.turnCount > 1) {
+    lines.push(`本次任务包含 ${vm.turnCount} 轮交互，已具备真正的多轮评测记录。`);
+  }
+
+  if (vm.averageTurnLatencyMs != null) {
+    lines.push(`平均每轮耗时约 ${formatDuration(vm.averageTurnLatencyMs)}。`);
+  }
+
+  if (vm.averageCompressionRatio != null) {
+    lines.push(`上下文压缩率约 ${Math.round(vm.averageCompressionRatio * 100)}%，压缩越低表示工作记忆替代了更多完整历史。`);
+  }
+
+  if (vm.verifierEscalationRate != null) {
+    lines.push(`Verifier 升级率约 ${Math.round(vm.verifierEscalationRate * 100)}%，可用于判断草稿阶段是否真正拦住了大部分轮次。`);
   }
 
   if (vm.latencyMs != null) {
     const ok = vm.latencyMs <= LATENCY_OK_MS;
     lines.push(
       ok
-        ? `端到端耗时约 ${formatDuration(vm.latencyMs)}，处在当前参考阈值（≤ ${LATENCY_OK_MS / 1000}s）内，整体体验可接受。`
-        : `端到端耗时约 ${formatDuration(vm.latencyMs)}，高于当前参考阈值（${LATENCY_OK_MS / 1000}s），可以继续优化速度与稳定性。`,
+        ? `端到端耗时约 ${formatDuration(vm.latencyMs)}，在当前参考阈值（<= ${LATENCY_OK_MS / 1000}s）内。`
+        : `端到端耗时约 ${formatDuration(vm.latencyMs)}，高于当前参考阈值（${LATENCY_OK_MS / 1000}s）。`,
     );
   } else {
-    lines.push("暂未记录可靠耗时，建议在批量测试链路中确保写入 metrics.latencyMs 或起止时间。");
+    lines.push("暂未记录可靠耗时，建议在 benchmark 链路中确保写入 latency 指标。");
   }
 
   if (vm.toolCallCount === 0) {
-    lines.push("未调用工具：若任务依赖外部数据，这可能意味着纯生成回答；若任务本不需工具，则属正常。");
+    lines.push("本次未调工具；如果任务依赖外部信息，这通常意味着纯生成回答。");
   } else if ((vm.toolErrorRate ?? 0) <= 0.05) {
     lines.push(
-      `工具链路整体健康（${vm.toolErrorCount}/${vm.toolCallCount} 次失败，错误率约 ${Math.round((vm.toolErrorRate ?? 0) * 100)}%），对最终答案起到支撑作用。`,
+      `工具链路整体稳定（${vm.toolErrorCount}/${vm.toolCallCount} 失败，错误率约 ${Math.round((vm.toolErrorRate ?? 0) * 100)}%）。`,
     );
   } else {
     lines.push(
-      `工具调用存在明显摩擦（错误率约 ${Math.round((vm.toolErrorRate ?? 0) * 100)}%），很可能会拖累成功率和整体耗时。`,
+      `工具调用存在明显摩擦（错误率约 ${Math.round((vm.toolErrorRate ?? 0) * 100)}%），可能拖累成功率与时延。`,
     );
   }
 
   if (vm.workflowMode === "draft_verifier") {
-    if (vm.draftVerifier) {
-      if (vm.draftVerifier.draftAccepted === true) {
-        lines.push("草稿被接受，说明初稿方向已经满足要求，草稿加校验模式有机会兼顾质量和效率。");
-      } else if (vm.draftVerifier.draftAccepted === false) {
-        lines.push("草稿未被接受，说明审核阶段做了修订或拒绝，质量更稳一些，但也可能增加耗时。");
-      } else {
-        lines.push(
-          `本次审核决定为「${vm.draftVerifier.verifierDecision}」，可以结合审核说明判断是策略问题还是提示词问题。`,
-        );
-      }
+    if (vm.draftVerifier?.draftAccepted === true) {
+      lines.push("草稿被接受，说明 spec workflow 在当前任务上确实承担了部分加速作用。");
+    } else if (vm.draftVerifier?.draftAccepted === false) {
+      lines.push("草稿未被直接接受，说明 verifier 仍然参与了显著修订。");
     } else if (vm.summaryHints.draftAcceptanceRate != null) {
       lines.push(
-        `指标中的草稿接受率约为 ${Math.round(vm.summaryHints.draftAcceptanceRate * 100)}%，可以用来判断草稿阶段的一次命中程度。`,
-      );
-    }
-    if (vm.summaryHints.verifierDecision && !vm.draftVerifier) {
-      lines.push(
-        `摘要中记录了审核决定：${vm.summaryHints.verifierDecision}。可以和耗时、费用一起看这次权衡是否值得。`,
+        `指标中的草稿接受率约 ${Math.round(vm.summaryHints.draftAcceptanceRate * 100)}%，可用于判断草稿阶段命中程度。`,
       );
     }
   } else if (vm.workflowMode === "baseline") {
-    lines.push("单代理模式适合作为默认方案或对照组，用来和草稿加校验比较质量、速度和成本。");
+    lines.push("单代理模式适合作为对照组，用来和 spec workflow 比较质量、速度与成本。");
   }
 
   return lines;
@@ -595,7 +751,7 @@ export function buildProductInterpretation(vm: RunDetailViewModel): string[] {
 
 function formatDuration(ms: number) {
   if (ms >= 1000) {
-    return `${(ms / 1000).toFixed(1)} s（${ms.toLocaleString()} ms）`;
+    return `${(ms / 1000).toFixed(1)} s (${ms.toLocaleString()} ms)`;
   }
   return `${ms} ms`;
 }

@@ -213,6 +213,7 @@ export async function POST(request: Request) {
                 agentName: input.agentName,
                 systemPrompt: input.systemPrompt,
                 userPrompt: input.userPrompt,
+                conversation: runResult.conversation,
                 model: input.model,
                 draftModel: input.draftModel ?? null,
                 verifierModel: input.verifierModel ?? null,
@@ -283,6 +284,7 @@ export async function POST(request: Request) {
             agentName: input.agentName,
             systemPrompt: input.systemPrompt,
             userPrompt: input.userPrompt,
+            conversation: runResult.conversation,
             model: input.model,
             draftModel: input.draftModel ?? null,
             verifierModel: input.verifierModel ?? null,
@@ -422,14 +424,21 @@ function buildRunOutput(runResult: RunResult | DraftVerifierRunResult) {
   if ("workflow" in runResult) {
     return {
       outputText: runResult.outputText,
+      context: runResult.context,
+      turnTrace: runResult.turnTrace,
+      turnTraces: runResult.turnTraces,
       draft: runResult.draft,
       verifier: runResult.verifier,
+      workingMemory: runResult.workingMemory,
       error: runResult.error,
     };
   }
 
   return {
     outputText: runResult.outputText,
+    context: runResult.context,
+    turnTrace: runResult.turnTrace,
+    turnTraces: runResult.turnTraces,
     error: runResult.error,
   };
 }
@@ -445,6 +454,7 @@ function buildRunSummary(
     estimatedCostUsd: runResult.metrics.estimatedCostUsd,
     toolCallCount: runResult.metrics.toolCallCount,
     toolErrorCount: runResult.metrics.toolErrorCount,
+    turnCount: runResult.turnTraces.length,
     draftAccepted:
       mode === "draft_verifier" && "workflow" in runResult
         ? runResult.metrics.draftAccepted

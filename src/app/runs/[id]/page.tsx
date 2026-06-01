@@ -29,11 +29,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import {
-  formatDatabaseError,
-  getPrisma,
-  withDatabaseTimeout,
-} from "@/lib/db";
+import { formatDatabaseError, getPrisma, withDatabaseTimeout } from "@/lib/db";
 import { isDatabaseConfigured } from "@/lib/env";
 import { getFileRunById, toRunDetailRow } from "@/lib/persistence/file-store";
 import { buildStorageInfo } from "@/lib/persistence/state";
@@ -54,16 +50,16 @@ function DemoRunFallback({ displayId }: { displayId: string }) {
       <PageHeader
         eyebrow="运行详情"
         title="示例运行详情"
-        description="当前页面用于预览运行详情的布局。配置数据库并完成一次批量测试后，这里会展示真实回答、工具过程和评分结果。"
+        description="当前页面用于预览运行详情布局。完成一次 playground 或 benchmark 后，这里会显示真实的多轮运行记录、工具调用与评测结果。"
       />
       <Card>
         <CardContent className="grid gap-3 pt-6 text-sm leading-6 text-muted-foreground">
           <p>
-            如果要查看真实运行记录，请先配置 <span className="font-mono">DATABASE_URL</span>，然后在{" "}
-            <span className="font-mono">/benchmark</span> 页面发起一次批量测试。
+            如果要查看真实运行记录，请先在 <span className="font-mono">/playground</span>{" "}
+            或 <span className="font-mono">/benchmark</span> 发起一次运行。
           </p>
           <p className="text-xs">
-            请求 ID：<span className="font-mono">{displayId}</span>
+            请求 ID: <span className="font-mono">{displayId}</span>
           </p>
         </CardContent>
       </Card>
@@ -71,18 +67,20 @@ function DemoRunFallback({ displayId }: { displayId: string }) {
         <Button asChild variant="outline">
           <Link href="/dashboard">
             <ArrowLeft className="size-4" aria-hidden="true" />
-            查看结果总览
+            结果总览
           </Link>
         </Button>
         <Button asChild variant="outline">
-          <Link href="/benchmark">去批量测试</Link>
+          <Link href="/benchmark">批量测试</Link>
         </Button>
       </div>
     </div>
   );
 }
 
-export async function generateMetadata({ params }: RunDetailPageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: RunDetailPageProps): Promise<Metadata> {
   const { id } = await params;
   const displayId = decodeURIComponent(id);
 
@@ -111,7 +109,7 @@ export async function generateMetadata({ params }: RunDetailPageProps): Promise<
       return { title: `${run.name} · SpecAgent Lab` };
     }
   } catch {
-    /* ignore */
+    // ignore
   }
 
   const fileRun = await getFileRunById(displayId);
@@ -119,7 +117,7 @@ export async function generateMetadata({ params }: RunDetailPageProps): Promise<
     return { title: `${fileRun.name} · SpecAgent Lab` };
   }
 
-  return { title: `运行 ${displayId.slice(0, 8)}… · SpecAgent Lab` };
+  return { title: `运行 ${displayId.slice(0, 8)} · SpecAgent Lab` };
 }
 
 export default async function RunDetailPage({ params }: RunDetailPageProps) {
@@ -169,20 +167,16 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
       <div className="flex flex-col gap-6">
         <PageHeader
           eyebrow="运行详情"
-          title="暂时还没有可查看的运行详情"
-          description="当前环境还没有配置数据库，也还没有命中可用的本地文件记录。你仍然可以先跑一次任务，系统会自动回退到文件存储。"
+          title="暂时还没有可查看的运行记录"
+          description="当前环境未配置数据库，但项目仍会优先回退到本地文件存储。先跑一次任务，再回来查看这里的结果。"
         />
         <Card>
           <CardContent className="grid gap-3 pt-6 text-sm leading-6 text-muted-foreground">
             <p>
-              现在即使没有 <span className="font-mono">DATABASE_URL</span>，运行结果也会先保存到本地文件。完成一次试运行或批量测试后，可以直接回到这里查看真实记录。
-            </p>
-            <p>
-              如果你希望这些记录在多实例和长期运行中都稳定保留，仍然建议配置 PostgreSQL，并执行{" "}
-              <span className="font-mono">pnpm run db:push</span>。
+              即使没有 <span className="font-mono">DATABASE_URL</span>，运行结果也会先保存到本地文件。
             </p>
             <p className="text-xs">
-              请求 ID：<span className="font-mono">{displayId}</span>
+              请求 ID: <span className="font-mono">{displayId}</span>
             </p>
           </CardContent>
         </Card>
@@ -190,11 +184,11 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
           <Button asChild variant="outline">
             <Link href="/dashboard">
               <ArrowLeft className="size-4" aria-hidden="true" />
-              查看结果总览
+              结果总览
             </Link>
           </Button>
           <Button asChild variant="outline">
-            <Link href="/benchmark">去批量测试</Link>
+            <Link href="/benchmark">批量测试</Link>
           </Button>
         </div>
       </div>
@@ -207,10 +201,12 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
         <PageHeader
           eyebrow="运行详情"
           title="数据库不可用"
-          description="已检测到 DATABASE_URL，但当前无法读取这次运行记录，也没有找到对应的文件回退记录。请先恢复数据库连接，再重试。"
+          description="已检测到 DATABASE_URL，但当前无法读取这次运行记录，也没有找到对应的文件回退记录。"
         />
         <Card>
-          <CardContent className="pt-6 text-sm text-muted-foreground">{loadError}</CardContent>
+          <CardContent className="pt-6 text-sm text-muted-foreground">
+            {loadError}
+          </CardContent>
         </Card>
         <Button asChild variant="outline">
           <Link href="/benchmark">
@@ -228,7 +224,6 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
 
   const vm = buildRunDetailViewModel(run);
   const timeline = buildTimelineSteps(vm);
-
   const statusVariant =
     run.status === "SUCCEEDED"
       ? "secondary"
@@ -241,7 +236,7 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
       <PageHeader
         eyebrow="运行详情"
         title={formatRunName(run.name)}
-        description="查看这次运行的输入、回答、工具过程和评分结果。"
+        description="查看这次运行的多轮输入输出、工具调用、上下文压缩和评测结果。"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline" size="sm">
@@ -267,15 +262,19 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
         <Alert>
           <TriangleAlert className="size-4" aria-hidden="true" />
           <AlertTitle>
-            {loadError ? "数据库不可用，当前展示文件回退记录" : "当前展示文件回退记录"}
+            {loadError
+              ? "数据库不可用，当前展示文件回退记录"
+              : "当前展示文件回退记录"}
           </AlertTitle>
           <AlertDescription>
-            {buildStorageInfo(
-              "file",
-              loadError
-                ? `${buildStorageInfo("file").message} 当前数据库状态：${loadError}`
-                : buildStorageInfo("file").message,
-            ).message}
+            {
+              buildStorageInfo(
+                "file",
+                loadError
+                  ? `${buildStorageInfo("file").message} 当前数据库状态：${loadError}`
+                  : buildStorageInfo("file").message,
+              ).message
+            }
           </AlertDescription>
         </Alert>
       ) : null}
@@ -283,28 +282,58 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricTile
           icon={Timer}
-          label="延迟"
-          value={vm.latencyMs != null ? formatDuration(vm.latencyMs) : "—"}
+          label="端到端时延"
+          value={vm.latencyMs != null ? formatDuration(vm.latencyMs) : "-"}
         />
         <MetricTile
           icon={CircleDollarSign}
           label="估算成本"
-          value={vm.costUsd != null ? `$${vm.costUsd.toFixed(4)}` : "—"}
+          value={vm.costUsd != null ? `$${vm.costUsd.toFixed(4)}` : "-"}
         />
         <MetricTile
           icon={CheckCircle2}
           label="任务成功分"
-          value={
-            vm.taskSuccessScore != null ? `${Math.round(vm.taskSuccessScore * 100)}%` : "—"
-          }
+          value={vm.taskSuccessScore != null ? `${Math.round(vm.taskSuccessScore * 100)}%` : "-"}
         />
         <MetricTile
           icon={Wrench}
           label="工具错误"
           value={
             vm.toolCallCount > 0
-              ? `${vm.toolErrorCount}/${vm.toolCallCount}（${Math.round((vm.toolErrorRate ?? 0) * 100)}%）`
+              ? `${vm.toolErrorCount}/${vm.toolCallCount} (${Math.round((vm.toolErrorRate ?? 0) * 100)}%)`
               : "无工具调用"
+          }
+        />
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <MetricTile icon={Clock3} label="轮次" value={`${vm.turnCount}`} />
+        <MetricTile
+          icon={Timer}
+          label="平均每轮时延"
+          value={vm.averageTurnLatencyMs != null ? formatDuration(vm.averageTurnLatencyMs) : "-"}
+        />
+        <MetricTile
+          icon={Brain}
+          label="平均每轮 Tokens"
+          value={vm.averageTurnTokens != null ? `${vm.averageTurnTokens}` : "-"}
+        />
+        <MetricTile
+          icon={Layers}
+          label="压缩率"
+          value={
+            vm.averageCompressionRatio != null
+              ? `${Math.round(vm.averageCompressionRatio * 100)}%`
+              : "-"
+          }
+        />
+        <MetricTile
+          icon={GitBranch}
+          label="升级率"
+          value={
+            vm.verifierEscalationRate != null
+              ? `${Math.round(vm.verifierEscalationRate * 100)}%`
+              : "-"
           }
         />
       </section>
@@ -316,15 +345,15 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
               <GitBranch className="size-4 text-primary" aria-hidden="true" />
               模式与模型
             </CardTitle>
-            <CardDescription>本次运行使用的模式、模型和任务信息。</CardDescription>
+            <CardDescription>本次运行使用的模式、模型和任务元信息。</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2 text-sm">
             <InfoRow label="运行方式" value={vm.modeLabel} />
-            <InfoRow label="系统记录模式" value={formatStoredMode(vm.agentMode)} />
+            <InfoRow label="存储模式" value={formatStoredMode(vm.agentMode)} />
             <InfoRow label="模型" value={vm.modelsLabel} />
             <InfoRow label="配置名称" value={run.agentConfig.name} />
             {vm.benchmarkMeta.benchmarkId ? (
-              <InfoRow label="批量测试批次 ID" value={vm.benchmarkMeta.benchmarkId} />
+              <InfoRow label="Benchmark 批次" value={vm.benchmarkMeta.benchmarkId} />
             ) : null}
             {vm.benchmarkMeta.taskTitle ? (
               <InfoRow label="任务" value={formatTaskTitle(String(vm.benchmarkMeta.taskTitle))} />
@@ -342,15 +371,15 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Brain className="size-4 text-primary" aria-hidden="true" />
-              评分结果
+              评测结果
             </CardTitle>
-            <CardDescription>按规则或模型评分得到的分项结果（若存在）。</CardDescription>
+            <CardDescription>规则或 judge 评分给出的分项结果。</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
             <div className="grid grid-cols-3 gap-2">
               <MiniScore label="推理" value={vm.reasoningQualityScore} />
               <MiniScore label="约束" value={vm.constraintSatisfactionScore} />
-              <MiniScore label="工具分" value={vm.toolUseScore} />
+              <MiniScore label="工具" value={vm.toolUseScore} />
             </div>
             {vm.evaluationMethod ? (
               <Badge variant="secondary" className="w-fit capitalize">
@@ -416,7 +445,7 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
               <Layers className="size-4 text-primary" aria-hidden="true" />
               最终输出
             </CardTitle>
-            <CardDescription>本次返回的最终回答，以及系统保存的输出数据。</CardDescription>
+            <CardDescription>最终回答，以及系统保存的原始输出对象。</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
             {vm.finalAnswer ? (
@@ -448,16 +477,13 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
         <Card className="border-primary/20 bg-primary/[0.03] shadow-sm">
           <CardHeader>
             <CardTitle className="text-base">草稿校验信息</CardTitle>
-            <CardDescription>展示草稿内容、审核决定和接受情况。</CardDescription>
+            <CardDescription>展示草稿内容、审校决策和接受情况。</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 lg:grid-cols-2">
             <div className="grid gap-2 text-sm">
+              <InfoRow label="审校决策" value={vm.draftVerifier.verifierDecision} />
               <InfoRow
-                label="审核决定"
-                value={vm.draftVerifier.verifierDecision}
-              />
-              <InfoRow
-                label="草稿是否被接受"
+                label="草稿是否接受"
                 value={
                   vm.draftVerifier.draftAccepted === null
                     ? "未知"
@@ -468,7 +494,7 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
               />
               {vm.summaryHints.draftAcceptanceRate != null ? (
                 <InfoRow
-                  label="指标中的接受率"
+                  label="草稿接受率"
                   value={`${Math.round(vm.summaryHints.draftAcceptanceRate * 100)}%`}
                 />
               ) : null}
@@ -479,7 +505,7 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
             </div>
             <div>
               <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                审核说明
+                审校说明
               </div>
               <p className="mt-2 rounded-lg border border-border bg-background p-3 text-sm leading-6">
                 {vm.draftVerifier.verifierReason}
@@ -497,22 +523,18 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
             ) : null}
           </CardContent>
         </Card>
-      ) : vm.workflowMode === "draft_verifier" ? (
+      ) : null}
+
+      {vm.workingMemory ? (
         <Card className="bg-card/85 shadow-sm">
           <CardHeader>
-            <CardTitle className="text-base">草稿校验摘要</CardTitle>
-            <CardDescription>本次运行没有保存完整草稿对象，以下内容来自 summary 或 metrics。</CardDescription>
+            <CardTitle className="text-base">Working Memory</CardTitle>
+            <CardDescription>Spec workflow 在多轮任务里保留下来的压缩上下文。</CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-2 text-sm">
-            {vm.summaryHints.verifierDecision ? (
-              <InfoRow label="审核决定" value={vm.summaryHints.verifierDecision} />
-            ) : null}
-            {vm.summaryHints.draftAcceptanceRate != null ? (
-              <InfoRow
-                label="草稿接受率（指标）"
-                value={`${Math.round(vm.summaryHints.draftAcceptanceRate * 100)}%`}
-              />
-            ) : null}
+          <CardContent>
+            <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-background p-3 text-sm leading-6">
+              {vm.workingMemory}
+            </pre>
           </CardContent>
         </Card>
       ) : null}
@@ -521,11 +543,9 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Clock3 className="size-4 text-primary" aria-hidden="true" />
-            时间线
+            运行时间线
           </CardTitle>
-          <CardDescription>
-            用户问题 → 草稿（若有）→ 工具调用 → 审核（若有）→ 最终回答。
-          </CardDescription>
+          <CardDescription>保留兼容视图，便于快速查看阶段化流程。</CardDescription>
         </CardHeader>
         <CardContent>
           <RunTimeline steps={timeline} />
@@ -534,11 +554,84 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
 
       <Card className="bg-card/85 shadow-sm">
         <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Wrench className="size-4 text-primary" aria-hidden="true" />
-              工具调用
-            </CardTitle>
-          <CardDescription>每次调用都展示状态、耗时和请求数据，便于快速排查问题。</CardDescription>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <MessageSquare className="size-4 text-primary" aria-hidden="true" />
+            逐轮 Trace
+          </CardTitle>
+          <CardDescription>这是多轮 agent 评测的原始逐轮证据。</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          {vm.turnTraces.length === 0 ? (
+            <p className="text-sm text-muted-foreground">当前运行没有持久化逐轮 trace。</p>
+          ) : (
+            vm.turnTraces.map((trace) => (
+              <Card key={trace.turnNumber} size="sm" className="bg-muted/20">
+                <CardHeader>
+                  <CardTitle className="text-sm">Turn {trace.turnNumber}</CardTitle>
+                  <CardDescription>
+                    {trace.status === "succeeded" ? "成功" : "失败"} ·{" "}
+                    {formatDuration(trace.latencyMs)} · {trace.totalTokens} tokens
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-4">
+                  <div className="grid gap-2 md:grid-cols-4">
+                    <MiniMetric label="工具调用" value={`${trace.toolCallCount}`} />
+                    <MiniMetric label="工具错误" value={`${trace.toolErrorCount}`} />
+                    <MiniMetric
+                      label="压缩率"
+                      value={
+                        trace.context.compressionRatio != null
+                          ? `${Math.round(trace.context.compressionRatio * 100)}%`
+                          : "-"
+                      }
+                    />
+                    <MiniMetric
+                      label="Verifier"
+                      value={trace.verifierDecision ?? (trace.draftAccepted == null ? "-" : trace.draftAccepted ? "accept" : "revise")}
+                    />
+                  </div>
+
+                  <div>
+                    <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                      用户输入
+                    </div>
+                    <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-background p-3 text-sm leading-6">
+                      {trace.userPrompt || "（空）"}
+                    </pre>
+                  </div>
+
+                  <div>
+                    <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                      助手输出
+                    </div>
+                    <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-background p-3 text-sm leading-6">
+                      {trace.assistantResponse || "（空）"}
+                    </pre>
+                  </div>
+
+                  <details className="group rounded-lg border border-border bg-background">
+                    <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-medium">
+                      <FileJson className="size-4 text-muted-foreground" aria-hidden="true" />
+                      Context Snapshot
+                    </summary>
+                    <pre className="max-h-64 overflow-auto border-t border-border p-3 text-xs leading-relaxed">
+                      {safeStringify(trace.context)}
+                    </pre>
+                  </details>
+                </CardContent>
+              </Card>
+            ))
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="bg-card/85 shadow-sm">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Wrench className="size-4 text-primary" aria-hidden="true" />
+            工具调用
+          </CardTitle>
+          <CardDescription>逐次工具调用的状态、耗时和载荷。</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
           {vm.toolCalls.length === 0 ? (
@@ -599,21 +692,24 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
             系统解读
           </CardTitle>
           <CardDescription>
-            根据状态、评分、耗时和工具表现自动生成，帮助快速判断这次运行值不值得继续优化。
+            基于状态、评分、耗时与多轮指标生成的高层解释。
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
           <ul className="grid gap-3 text-sm leading-7 text-foreground">
             {vm.productInterpretation.map((paragraph, index) => (
               <li key={index} className="flex gap-3">
-                <span className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                <span
+                  className="mt-2 size-1.5 shrink-0 rounded-full bg-primary"
+                  aria-hidden="true"
+                />
                 <span>{paragraph}</span>
               </li>
             ))}
           </ul>
           <Separator />
           <p className="text-xs leading-5 text-muted-foreground">
-            运行 ID：<span className="font-mono">{run.id}</span> ·{" "}
+            运行 ID: <span className="font-mono">{run.id}</span> ·{" "}
             {new Date(vm.createdAt).toLocaleString()}
           </p>
         </CardContent>
@@ -646,6 +742,17 @@ function MetricTile({
   );
 }
 
+function MiniMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-background px-3 py-2 text-center">
+      <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+        {label}
+      </div>
+      <div className="mt-1 text-sm font-semibold">{value}</div>
+    </div>
+  );
+}
+
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2">
@@ -662,7 +769,7 @@ function MiniScore({ label, value }: { label: string; value: number | null }) {
         {label}
       </div>
       <div className="mt-1 text-lg font-semibold">
-        {value == null ? "—" : `${Math.round(value * 100)}%`}
+        {value == null ? "-" : `${Math.round(value * 100)}%`}
       </div>
     </div>
   );
@@ -769,7 +876,7 @@ function formatEvaluationMethod(value: string) {
     case "heuristic":
       return "启发式评分";
     case "llm_judge":
-      return "模型评分";
+      return "LLM Judge";
     default:
       return value.replaceAll("_", " ");
   }
@@ -786,44 +893,19 @@ function formatCategoryLabel(value: string) {
     "product-recommendation": "产品推荐",
     "budget-planning": "预算规划",
     "multi-constraint-decision-making": "多约束决策",
-    "agent-self-correction": "智能体自纠偏",
+    "agent-self-correction": "Agent 自纠偏",
   };
 
   return labels[value] ?? value.replaceAll("-", " ");
 }
 
 function formatTaskTitle(value: string) {
-  const labels: Record<string, string> = {
-    "Europe family itinerary under budget": "预算内的欧洲亲子行程规划",
-    "Handle a refund request with policy constraints": "处理带政策边界的退款请求",
-    "Clarify an ambiguous AI product request": "澄清模糊的 AI 功能需求",
-    "Diagnose a drop in sales conversion": "诊断销售漏斗转化下滑",
-    "Debug an asynchronous web app issue": "排查 Web 应用中的异步疑难问题",
-    "Summarize a messy executive meeting": "整理混乱的管理层会议记录",
-    "Recommend a laptop under changing constraints": "在需求变化下推荐合适笔记本",
-    "Plan a quarterly team budget": "规划季度团队预算",
-    "Select a vendor under multiple constraints": "在多重约束下选择供应商",
-    "Recover after misunderstanding the task": "在误解需求后完成自我纠偏",
-  };
-
-  return labels[value] ?? value;
+  return value;
 }
 
 function formatRunName(value: string) {
   return value
-    .replaceAll("Playground baseline run", "试运行 · 单代理")
-    .replaceAll("Playground draft-verifier run", "试运行 · 草稿 + 校验")
-    .replaceAll("Europe family itinerary under budget", "预算内的欧洲亲子行程规划")
-    .replaceAll("Handle a refund request with policy constraints", "处理带政策边界的退款请求")
-    .replaceAll("Clarify an ambiguous AI product request", "澄清模糊的 AI 功能需求")
-    .replaceAll("Diagnose a drop in sales conversion", "诊断销售漏斗转化下滑")
-    .replaceAll("Debug an asynchronous web app issue", "排查 Web 应用中的异步疑难问题")
-    .replaceAll("Summarize a messy executive meeting", "整理混乱的管理层会议记录")
-    .replaceAll("Recommend a laptop under changing constraints", "在需求变化下推荐合适笔记本")
-    .replaceAll("Plan a quarterly team budget", "规划季度团队预算")
-    .replaceAll("Select a vendor under multiple constraints", "在多重约束下选择供应商")
-    .replaceAll("Recover after misunderstanding the task", "在误解需求后完成自我纠偏")
-    .replaceAll("draft-verifier", "草稿 + 校验")
     .replaceAll("draft_verifier", "草稿 + 校验")
+    .replaceAll("draft-verifier", "草稿 + 校验")
     .replaceAll("baseline", "单代理");
 }

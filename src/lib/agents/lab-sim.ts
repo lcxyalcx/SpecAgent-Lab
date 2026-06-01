@@ -1,4 +1,13 @@
 import { benchmarkTaskLibrary } from "@/lib/benchmark/tasks";
+import {
+  buildFullHistoryContextPrompt,
+  buildWorkingMemoryContextPrompt,
+  type AgentTurnTrace,
+  type ConversationMessage,
+  normalizeConversation,
+  type RuntimeContextSnapshot,
+  updateWorkingMemory,
+} from "@/lib/agents/conversation";
 import { getCalendarAvailability } from "@/lib/tools/calendar";
 import { evaluateExpression } from "@/lib/tools/calculator";
 import {
@@ -30,12 +39,16 @@ export type LabSimRunResult = {
   model: string;
   systemPrompt: string;
   userPrompt: string;
+  conversation: ConversationMessage[];
   outputText: string;
   error: string | null;
   startedAt: string;
   finishedAt: string;
   latencyMs: number;
   toolCalls: LabSimRunToolCallRecord[];
+  context: RuntimeContextSnapshot;
+  turnTrace: AgentTurnTrace;
+  turnTraces: AgentTurnTrace[];
   metrics: {
     toolCallCount: number;
     toolErrorCount: number;
@@ -69,7 +82,11 @@ export type LabSimDraftVerifierRunResult = LabSimRunResult & {
     draftAccepted: boolean;
     draftAcceptanceRate: number;
     confidenceScore: number;
+    verifierEscalated: boolean;
+    contextCompressionRatio: number | null;
+    workingMemoryChars: number;
   };
+  workingMemory: string | null;
 };
 
 type LabSimScenario =
@@ -93,6 +110,7 @@ type LabSimToolResult = {
 type BaselineInput = {
   systemPrompt: string;
   userPrompt: string;
+  conversation?: ConversationMessage[];
   model: string;
   enabledTools: LabSimEnabledToolName[];
   benchmarkTaskId?: string;
@@ -101,6 +119,8 @@ type BaselineInput = {
 type DraftVerifierInput = {
   systemPrompt: string;
   userPrompt: string;
+  conversation?: ConversationMessage[];
+  workingMemory?: string | null;
   draftModel: string;
   verifierModel: string;
   enabledTools: LabSimEnabledToolName[];
@@ -112,6 +132,7 @@ const LOCAL_MODEL_PRICING: Record<string, { input: number; output: number }> = {
   "specagent/lab-sim-balanced": { input: 0.06, output: 0.1 },
   "specagent/lab-sim-auditor": { input: 0.04, output: 0.06 },
 };
+const WORKING_MEMORY_RECENT_WINDOW = 1;
 
 const scenarioBlueprints: Record<
   LabSimScenario,
@@ -299,46 +320,72 @@ export async function runLabSimBaselineAgent(
   input: BaselineInput,
 ): Promise<LabSimRunResult> {
   const startedAt = new Date();
+  const conversation = normalizeConversation({
+    userPrompt: input.userPrompt,
+    conversation: input.conversation,
+  });
+  const promptState = buildFullHistoryContextPrompt(conversation);
   const task = input.benchmarkTaskId
     ? benchmarkTaskMap.get(input.benchmarkTaskId) ?? null
     : null;
-  const scenario = inferScenario(task?.category, input.userPrompt);
+  const scenario = inferScenario(task?.category, promptState.currentUserPrompt);
   const plannedTools = buildToolPlan({
     scenario,
     taskId: task?.id ?? null,
-    userPrompt: input.userPrompt,
+    userPrompt: promptState.currentUserPrompt,
     enabledTools: input.enabledTools,
   });
   const toolResults = await runPlannedTools(plannedTools);
   const outputText = buildAnswer({
     scenario,
     task,
-    userPrompt: input.userPrompt,
+    userPrompt: promptState.currentUserPrompt,
     toolResults,
     detailLevel: input.model.includes("fast") ? "draft" : "balanced",
   });
-  const usage = estimateUsage(input.systemPrompt, input.userPrompt, outputText);
-  const latencyMs = computeLatency({
-    model: input.model,
-    promptLength: input.userPrompt.length,
-    answerLength: outputText.length,
-    toolResults,
-    mode: "baseline",
-  });
+  const usage = estimateUsage(input.systemPrompt, promptState.prompt, outputText);
+  const latencyMs =
+    computeGenerationLatency({
+      model: input.model,
+      promptLength: promptState.prompt.length,
+      answerLength: outputText.length,
+    }) + sumToolLatency(toolResults);
   const finishedAt = new Date(startedAt.getTime() + latencyMs);
+  const context = promptState.context;
+  const turnTrace: AgentTurnTrace = {
+    turnNumber: context.turnNumber,
+    userPrompt: promptState.currentUserPrompt,
+    assistantResponse: outputText,
+    status: "succeeded",
+    latencyMs,
+    toolCallCount: toolResults.length,
+    toolErrorCount: toolResults.filter((result) => !result.record.success).length,
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    totalTokens: usage.totalTokens,
+    estimatedCostUsd: estimateLocalCost(input.model, usage),
+    draftAccepted: null,
+    verifierDecision: null,
+    confidenceScore: null,
+    context,
+  };
 
   return {
     status: "succeeded",
     benchmarkTaskId: task?.id ?? null,
     model: input.model,
     systemPrompt: input.systemPrompt,
-    userPrompt: input.userPrompt,
+    userPrompt: promptState.currentUserPrompt,
+    conversation,
     outputText,
     error: null,
     startedAt: startedAt.toISOString(),
     finishedAt: finishedAt.toISOString(),
     latencyMs,
     toolCalls: toolResults.map((result) => result.record),
+    context,
+    turnTrace,
+    turnTraces: [turnTrace],
     metrics: {
       toolCallCount: toolResults.length,
       toolErrorCount: toolResults.filter((result) => !result.record.success).length,
@@ -354,21 +401,31 @@ export async function runLabSimDraftVerifierAgent(
   input: DraftVerifierInput,
 ): Promise<LabSimDraftVerifierRunResult> {
   const startedAt = new Date();
+  const conversation = normalizeConversation({
+    userPrompt: input.userPrompt,
+    conversation: input.conversation,
+  });
+  const draftPromptState = buildWorkingMemoryContextPrompt({
+    conversation,
+    workingMemory: input.workingMemory,
+    recentMessageWindow: WORKING_MEMORY_RECENT_WINDOW,
+  });
+  const fullHistoryPrompt = buildFullHistoryContextPrompt(conversation);
   const task = input.benchmarkTaskId
     ? benchmarkTaskMap.get(input.benchmarkTaskId) ?? null
     : null;
-  const scenario = inferScenario(task?.category, input.userPrompt);
+  const scenario = inferScenario(task?.category, draftPromptState.currentUserPrompt);
   const plannedTools = buildToolPlan({
     scenario,
     taskId: task?.id ?? null,
-    userPrompt: input.userPrompt,
+    userPrompt: draftPromptState.currentUserPrompt,
     enabledTools: input.enabledTools,
   });
   const draftPlan = buildDraftPlan(scenario, task);
   const draftAnswer = buildAnswer({
     scenario,
     task,
-    userPrompt: input.userPrompt,
+    userPrompt: draftPromptState.currentUserPrompt,
     toolResults: [],
     detailLevel: "draft",
   });
@@ -378,11 +435,17 @@ export async function runLabSimDraftVerifierAgent(
     taskDifficulty: task?.difficulty,
     followUpCount: task?.followUpTurns.length ?? 0,
     plannedToolCount: plannedTools.length,
+    turnNumber: draftPromptState.context.turnNumber,
   });
-  const draftLatencyMs = 90 + Math.round(draftAnswer.length / 5) + plannedTools.length * 14;
+  const draftLatencyMs = computeGenerationLatency({
+    model: input.draftModel,
+    promptLength: draftPromptState.prompt.length,
+    answerLength: draftAnswer.length,
+    stage: "draft",
+  });
   const draftUsage = estimateUsage(
     input.systemPrompt,
-    input.userPrompt,
+    draftPromptState.prompt,
     JSON.stringify({
       draftAnswer,
       draftPlan,
@@ -392,7 +455,11 @@ export async function runLabSimDraftVerifierAgent(
   );
 
   let decision: "accept" | "revise" | "reject";
-  if (draftConfidence >= 0.84 && plannedTools.length <= 1) {
+  if (
+    draftConfidence >= 0.8 &&
+    (plannedTools.length === 0 ||
+      (draftPromptState.context.turnNumber >= 2 && plannedTools.length <= 1))
+  ) {
     decision = "accept";
   } else if (draftConfidence <= 0.56) {
     decision = "reject";
@@ -408,6 +475,7 @@ export async function runLabSimDraftVerifierAgent(
         : "草稿过于简略或风险偏高，需要重写后再交付。";
   let toolResults: LabSimToolResult[] = [];
   let outputText = draftAnswer;
+  let nextWorkingMemory = input.workingMemory?.trim() ?? "";
   const verifierConfidence =
     decision === "accept"
       ? clamp(draftConfidence + 0.06, 0.4, 0.97)
@@ -418,7 +486,7 @@ export async function runLabSimDraftVerifierAgent(
     outputText = buildAnswer({
       scenario,
       task,
-      userPrompt: input.userPrompt,
+      userPrompt: draftPromptState.currentUserPrompt,
       toolResults,
       detailLevel: "balanced",
     });
@@ -430,18 +498,33 @@ export async function runLabSimDraftVerifierAgent(
 
   const verifierLatencyMs =
     decision === "accept"
-      ? 48 + Math.round(draftAnswer.length / 9)
-      : 84 +
-        Math.round(outputText.length / 8) +
-        toolResults.reduce((sum, result) => sum + result.record.latencyMs, 0);
+      ? computeReviewLatency({
+          model: input.verifierModel,
+          promptLength: fullHistoryPrompt.prompt.length,
+          answerLength: draftAnswer.length,
+          confidenceScore: verifierConfidence,
+        })
+      : computeGenerationLatency({
+          model: input.verifierModel,
+          promptLength: fullHistoryPrompt.prompt.length,
+          answerLength: outputText.length,
+          stage: "verifier",
+        }) + sumToolLatency(toolResults);
   const revisionUsage =
     decision === "accept"
       ? { inputTokens: 0, outputTokens: 0, totalTokens: 0 }
       : estimateUsage(
           input.systemPrompt,
-          `${input.userPrompt}\n${draftAnswer}\n${reason}`,
+          `${fullHistoryPrompt.prompt}\n${draftAnswer}\n${reason}`,
           outputText,
         );
+  nextWorkingMemory = updateWorkingMemory({
+    previousWorkingMemory: input.workingMemory,
+    turnNumber: draftPromptState.context.turnNumber,
+    userPrompt: draftPromptState.currentUserPrompt,
+    assistantResponse: outputText,
+    toolNames: toolResults.map((result) => result.toolName),
+  });
   const totalLatencyMs = draftLatencyMs + verifierLatencyMs;
   const finishedAt = new Date(startedAt.getTime() + totalLatencyMs);
   const inputTokens =
@@ -458,6 +541,27 @@ export async function runLabSimDraftVerifierAgent(
           Math.max(1, outputTokens - draftUsage.outputTokens),
       }),
   );
+  const context = {
+    ...draftPromptState.context,
+    workingMemory: nextWorkingMemory || null,
+  };
+  const turnTrace: AgentTurnTrace = {
+    turnNumber: context.turnNumber,
+    userPrompt: draftPromptState.currentUserPrompt,
+    assistantResponse: outputText,
+    status: "succeeded",
+    latencyMs: totalLatencyMs,
+    toolCallCount: toolResults.length,
+    toolErrorCount: toolResults.filter((result) => !result.record.success).length,
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    estimatedCostUsd,
+    draftAccepted: decision === "accept",
+    verifierDecision: decision,
+    confidenceScore: verifierConfidence,
+    context,
+  };
 
   return {
     status: "succeeded",
@@ -467,13 +571,17 @@ export async function runLabSimDraftVerifierAgent(
     draftModel: input.draftModel,
     verifierModel: input.verifierModel,
     systemPrompt: input.systemPrompt,
-    userPrompt: input.userPrompt,
+    userPrompt: draftPromptState.currentUserPrompt,
+    conversation,
     outputText,
     error: null,
     startedAt: startedAt.toISOString(),
     finishedAt: finishedAt.toISOString(),
     latencyMs: totalLatencyMs,
     toolCalls: toolResults.map((result) => result.record),
+    context,
+    turnTrace,
+    turnTraces: [turnTrace],
     draft: {
       draftAnswer,
       draftPlan,
@@ -499,7 +607,11 @@ export async function runLabSimDraftVerifierAgent(
       draftAccepted: decision === "accept",
       draftAcceptanceRate: decision === "accept" ? 1 : 0,
       confidenceScore: verifierConfidence,
+      verifierEscalated: decision !== "accept",
+      contextCompressionRatio: context.compressionRatio,
+      workingMemoryChars: nextWorkingMemory.length,
     },
+    workingMemory: nextWorkingMemory || null,
   };
 }
 
@@ -894,6 +1006,7 @@ function computeDraftConfidence(input: {
   taskDifficulty: "easy" | "medium" | "hard" | undefined;
   followUpCount: number;
   plannedToolCount: number;
+  turnNumber: number;
 }) {
   const difficultyPenalty =
     input.taskDifficulty === "hard"
@@ -911,37 +1024,62 @@ function computeDraftConfidence(input: {
   const toolPenalty = Math.min(0.16, input.plannedToolCount * 0.05);
   const followUpPenalty = Math.min(0.14, input.followUpCount * 0.03);
   const fastBias = input.model.includes("fast") ? 0.08 : 0.03;
+  const laterTurnBonus = input.turnNumber >= 2 ? 0.09 : 0;
 
   return clamp(
-    0.92 - difficultyPenalty - scenarioPenalty - toolPenalty - followUpPenalty + fastBias,
+    0.92 -
+      difficultyPenalty -
+      scenarioPenalty -
+      toolPenalty -
+      followUpPenalty +
+      fastBias +
+      laterTurnBonus,
     0.42,
     0.96,
   );
 }
 
-function computeLatency(input: {
+function computeGenerationLatency(input: {
   model: string;
   promptLength: number;
   answerLength: number;
-  toolResults: LabSimToolResult[];
-  mode: "baseline" | "draft_verifier";
+  stage?: "baseline" | "draft" | "verifier";
 }) {
   const modelBias = input.model.includes("fast") ? -50 : 35;
-  const toolLatency = input.toolResults.reduce(
-    (sum, result) => sum + result.record.latencyMs,
-    0,
-  );
-  const modeBias = input.mode === "draft_verifier" ? -25 : 40;
+  const stageBias =
+    input.stage === "draft" ? -30 : input.stage === "verifier" ? 22 : 40;
 
   return Math.max(
     120,
     180 +
       modelBias +
-      modeBias +
+      stageBias +
       Math.round(input.promptLength / 4) +
-      Math.round(input.answerLength / 5) +
-      toolLatency,
+      Math.round(input.answerLength / 5),
   );
+}
+
+function computeReviewLatency(input: {
+  model: string;
+  promptLength: number;
+  answerLength: number;
+  confidenceScore: number;
+}) {
+  const modelBias = input.model.includes("fast") ? -25 : 10;
+  const confidenceDiscount = Math.round(clamp(input.confidenceScore, 0, 1) * 28);
+
+  return Math.max(
+    80,
+    100 +
+      modelBias +
+      Math.round(input.promptLength / 10) +
+      Math.round(input.answerLength / 14) -
+      confidenceDiscount,
+  );
+}
+
+function sumToolLatency(toolResults: LabSimToolResult[]) {
+  return toolResults.reduce((sum, result) => sum + result.record.latencyMs, 0);
 }
 
 function estimateUsage(systemPrompt: string, userPrompt: string, outputText: string) {

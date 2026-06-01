@@ -38,6 +38,8 @@ export type BenchmarkEvaluationInput = {
   toolCalls: EvalToolCallSummary[];
   runStatus: "succeeded" | "failed";
   verifier?: VerifierEvaluationMeta | null;
+  turnOutputs?: string[];
+  expectedTurns?: string[];
 };
 
 export type StructuredEvaluationScores = {
@@ -209,12 +211,27 @@ export function evaluateBenchmarkHeuristic(
   input: BenchmarkEvaluationInput,
 ): StructuredEvaluationScores {
   const outputLower = input.agentOutput.toLowerCase();
+  const turnOutputs = input.turnOutputs ?? [input.agentOutput];
+  const expectedTurns = input.expectedTurns ?? [];
   const criteria = input.rubric.successCriteria;
   const perCriterion =
     criteria.length === 0
       ? [0.65]
       : criteria.map((criterion) => criterionCoverage(outputLower, criterion));
-  const constraintSatisfactionScore = average(perCriterion);
+  const rubricConstraintScore = average(perCriterion);
+  const turnConstraintScores =
+    expectedTurns.length === 0
+      ? [rubricConstraintScore]
+      : expectedTurns.map((expectedTurn, index) => {
+          const output = (turnOutputs[index] ?? input.agentOutput).toLowerCase();
+          return criterionCoverage(output, expectedTurn);
+        });
+  const turnConsistencyScore = average(turnConstraintScores);
+  const constraintSatisfactionScore = clamp(
+    rubricConstraintScore * 0.7 + turnConsistencyScore * 0.3,
+    0,
+    1,
+  );
 
   const failPenalty = failureModePenalty(outputLower, input.rubric.failureModes);
   const toolTotal = input.toolCalls.length;

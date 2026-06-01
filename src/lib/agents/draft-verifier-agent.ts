@@ -6,6 +6,15 @@ import {
   type RunResult,
   type RunToolCallRecord,
 } from "@/lib/agents/baseline-agent";
+import {
+  buildFullHistoryContextPrompt,
+  buildWorkingMemoryContextPrompt,
+  type ConversationMessage,
+  countUserTurns,
+  type AgentTurnTrace,
+  normalizeConversation,
+  updateWorkingMemory,
+} from "@/lib/agents/conversation";
 import { runLabSimDraftVerifierAgent } from "@/lib/agents/lab-sim";
 import type { ApiProviderConfigInput } from "@/lib/ai/config";
 import { getAiProvider, getLanguageModel } from "@/lib/ai/provider";
@@ -32,6 +41,7 @@ const MAX_AGENT_STEPS = 6;
 const MAX_DRAFT_OUTPUT_TOKENS = 160;
 const MAX_VERIFIER_REVIEW_TOKENS = 64;
 const MAX_VERIFIER_OUTPUT_TOKENS = 260;
+const WORKING_MEMORY_RECENT_WINDOW = 1;
 
 const draftOutputSchema = z.object({
   draftAnswer: z.string().min(1),
@@ -52,6 +62,8 @@ const verifierSchemaHint = `{"decision":"accept|revise|reject","reason":"string"
 export type DraftVerifierAgentInput = {
   systemPrompt: string;
   userPrompt: string;
+  conversation?: ConversationMessage[];
+  workingMemory?: string | null;
   draftModel: string;
   verifierModel: string;
   enabledTools: EnabledToolName[];
@@ -82,7 +94,11 @@ export type DraftVerifierRunResult = RunResult & {
     draftAccepted: boolean;
     draftAcceptanceRate: number;
     confidenceScore: number;
+    verifierEscalated: boolean;
+    contextCompressionRatio: number | null;
+    workingMemoryChars: number;
   };
+  workingMemory: string | null;
 };
 
 export async function runDraftVerifierAgent(
@@ -95,6 +111,17 @@ export async function runDraftVerifierAgent(
   const startedAt = new Date();
   const toolCalls = new Map<string, RunToolCallRecord>();
   const activeTools = input.enabledTools.filter(isEnabledToolName);
+  const conversation = normalizeConversation({
+    userPrompt: input.userPrompt,
+    conversation: input.conversation,
+  });
+  const fullHistoryPrompt = buildFullHistoryContextPrompt(conversation);
+  const draftPromptState = buildWorkingMemoryContextPrompt({
+    conversation,
+    workingMemory: input.workingMemory,
+    recentMessageWindow: WORKING_MEMORY_RECENT_WINDOW,
+  });
+  const currentUserPrompt = draftPromptState.currentUserPrompt;
 
   let draftLatencyMs = 0;
   let verifierLatencyMs = 0;
@@ -109,6 +136,8 @@ export async function runDraftVerifierAgent(
   let totalInputTokens = 0;
   let totalOutputTokens = 0;
   let estimatedCostUsd = 0;
+  let verifierEscalated = false;
+  let nextWorkingMemory = input.workingMemory?.trim() ?? "";
 
   try {
     const draftStartedAt = Date.now();
@@ -121,7 +150,7 @@ export async function runDraftVerifierAgent(
       const draftResult = await generateStructuredObject({
         model: getLanguageModel(input.draftModel, input.providerConfig),
         system: buildDraftSystemPrompt(input.systemPrompt),
-        prompt: buildDraftPrompt(input.userPrompt, activeTools),
+        prompt: buildDraftPrompt(draftPromptState.prompt, activeTools),
         maxOutputTokens: MAX_DRAFT_OUTPUT_TOKENS,
         schema: draftOutputSchema,
         schemaName: "draft_agent_result",
@@ -137,7 +166,7 @@ export async function runDraftVerifierAgent(
       normalizedDraftUsage = normalizeUsage({
         inputTokens: draftResult.usage.inputTokens,
         outputTokens: draftResult.usage.outputTokens,
-        fallbackInputText: `${input.systemPrompt}\n${input.userPrompt}`,
+        fallbackInputText: `${input.systemPrompt}\n${draftPromptState.prompt}`,
         fallbackOutputText: JSON.stringify(draftResult.object),
       });
     } catch {
@@ -147,7 +176,7 @@ export async function runDraftVerifierAgent(
           buildDraftSystemPrompt(input.systemPrompt),
           "Return only the user-facing answer. Do not output JSON, markdown fences, or meta commentary.",
         ].join("\n\n"),
-        prompt: buildDraftPrompt(input.userPrompt, activeTools),
+        prompt: buildDraftPrompt(draftPromptState.prompt, activeTools),
         maxOutputTokens: MAX_DRAFT_OUTPUT_TOKENS,
       });
 
@@ -162,7 +191,7 @@ export async function runDraftVerifierAgent(
       normalizedDraftUsage = normalizeUsage({
         inputTokens: fallbackDraft.totalUsage.inputTokens,
         outputTokens: fallbackDraft.totalUsage.outputTokens,
-        fallbackInputText: `${input.systemPrompt}\n${input.userPrompt}`,
+        fallbackInputText: `${input.systemPrompt}\n${draftPromptState.prompt}`,
         fallbackOutputText: fallbackDraft.text,
       });
     }
@@ -177,6 +206,7 @@ export async function runDraftVerifierAgent(
         confidenceScore: draftConfidenceScore,
         draftAnswer,
         expectedToolCalls,
+        turnNumber: countUserTurns(conversation),
       })
     ) {
       decision = "accept";
@@ -184,9 +214,36 @@ export async function runDraftVerifierAgent(
         "Draft stage high-confidence fast path accepted the answer without running the verifier.";
       confidenceScore = draftConfidenceScore;
       finalAnswer = draftAnswer;
+      nextWorkingMemory = updateWorkingMemory({
+        previousWorkingMemory: input.workingMemory,
+        turnNumber: draftPromptState.context.turnNumber,
+        userPrompt: currentUserPrompt,
+        assistantResponse: finalAnswer,
+      });
 
       const finishedAt = new Date();
       const totalLatencyMs = finishedAt.getTime() - startedAt.getTime();
+      const context = draftPromptState.context;
+      const turnTrace: AgentTurnTrace = {
+        turnNumber: context.turnNumber,
+        userPrompt: currentUserPrompt,
+        assistantResponse: finalAnswer,
+        status: "succeeded",
+        latencyMs: totalLatencyMs,
+        toolCallCount: toolCalls.size,
+        toolErrorCount: [...toolCalls.values()].filter((call) => !call.success).length,
+        inputTokens: totalInputTokens,
+        outputTokens: totalOutputTokens,
+        totalTokens: totalInputTokens + totalOutputTokens,
+        estimatedCostUsd: roundCurrency(estimatedCostUsd),
+        draftAccepted: true,
+        verifierDecision: decision,
+        confidenceScore,
+        context: {
+          ...context,
+          workingMemory: nextWorkingMemory || null,
+        },
+      };
 
       return {
         status: "succeeded",
@@ -196,14 +253,21 @@ export async function runDraftVerifierAgent(
         draftModel: input.draftModel,
         verifierModel: input.verifierModel,
         systemPrompt: input.systemPrompt,
-        userPrompt: input.userPrompt,
+        userPrompt: currentUserPrompt,
+        conversation,
         outputText: finalAnswer,
         error: null,
         startedAt: startedAt.toISOString(),
         finishedAt: finishedAt.toISOString(),
-        latencyMs: totalLatencyMs,
-        toolCalls: [...toolCalls.values()],
-        draft: {
+      latencyMs: totalLatencyMs,
+      toolCalls: [...toolCalls.values()],
+      context: {
+        ...context,
+        workingMemory: nextWorkingMemory || null,
+      },
+      turnTrace,
+      turnTraces: [turnTrace],
+      draft: {
           draftAnswer,
           draftPlan,
           expectedToolCalls,
@@ -229,17 +293,22 @@ export async function runDraftVerifierAgent(
           draftAccepted: true,
           draftAcceptanceRate: 1,
           confidenceScore,
+          verifierEscalated: false,
+          contextCompressionRatio: context.compressionRatio,
+          workingMemoryChars: nextWorkingMemory.length,
         },
+        workingMemory: nextWorkingMemory || null,
       };
     }
 
     const verifierStartedAt = Date.now();
+    verifierEscalated = true;
     try {
       const verifierReview = await generateStructuredObject({
         model: getLanguageModel(input.verifierModel, input.providerConfig),
         system: buildVerifierSystemPrompt(input.systemPrompt),
         prompt: buildVerifierReviewPrompt({
-          userPrompt: input.userPrompt,
+          userPrompt: fullHistoryPrompt.prompt,
           draftAnswer,
           draftPlan,
           expectedToolCalls,
@@ -259,7 +328,7 @@ export async function runDraftVerifierAgent(
       const normalizedVerifierReviewUsage = normalizeUsage({
         inputTokens: verifierReview.usage.inputTokens,
         outputTokens: verifierReview.usage.outputTokens,
-        fallbackInputText: `${input.systemPrompt}\n${input.userPrompt}\n${draftAnswer}`,
+        fallbackInputText: `${input.systemPrompt}\n${fullHistoryPrompt.prompt}\n${draftAnswer}`,
         fallbackOutputText: JSON.stringify(verifierReview.object),
       });
       totalInputTokens += normalizedVerifierReviewUsage.inputTokens;
@@ -281,6 +350,7 @@ export async function runDraftVerifierAgent(
         confidenceScore,
         draftAnswer,
         expectedToolCalls,
+        turnNumber: countUserTurns(conversation),
       })
     ) {
       if (decision !== "accept") {
@@ -289,12 +359,18 @@ export async function runDraftVerifierAgent(
       }
       finalAnswer = draftAnswer;
       verifierLatencyMs = Date.now() - verifierStartedAt;
+      nextWorkingMemory = updateWorkingMemory({
+        previousWorkingMemory: input.workingMemory,
+        turnNumber: draftPromptState.context.turnNumber,
+        userPrompt: currentUserPrompt,
+        assistantResponse: finalAnswer,
+      });
     } else {
       const revisionResult = await generateText({
         model: getLanguageModel(input.verifierModel, input.providerConfig),
         system: buildVerifierSystemPrompt(input.systemPrompt),
         prompt: buildVerifierRevisionPrompt({
-          userPrompt: input.userPrompt,
+          userPrompt: fullHistoryPrompt.prompt,
           draftAnswer,
           draftPlan,
           expectedToolCalls,
@@ -329,7 +405,7 @@ export async function runDraftVerifierAgent(
       const normalizedRevisionUsage = normalizeUsage({
         inputTokens: revisionResult.totalUsage.inputTokens,
         outputTokens: revisionResult.totalUsage.outputTokens,
-        fallbackInputText: `${input.systemPrompt}\n${input.userPrompt}\n${draftAnswer}\n${reason}`,
+        fallbackInputText: `${input.systemPrompt}\n${fullHistoryPrompt.prompt}\n${draftAnswer}\n${reason}`,
         fallbackOutputText: revisionResult.text,
       });
       totalInputTokens += normalizedRevisionUsage.inputTokens;
@@ -338,10 +414,38 @@ export async function runDraftVerifierAgent(
         input.verifierModel,
         normalizedRevisionUsage,
       );
+      nextWorkingMemory = updateWorkingMemory({
+        previousWorkingMemory: input.workingMemory,
+        turnNumber: draftPromptState.context.turnNumber,
+        userPrompt: currentUserPrompt,
+        assistantResponse: finalAnswer,
+        toolNames: [...toolCalls.values()].map((call) => call.toolName),
+      });
     }
 
     const finishedAt = new Date();
     const totalLatencyMs = finishedAt.getTime() - startedAt.getTime();
+    const context = {
+      ...draftPromptState.context,
+      workingMemory: nextWorkingMemory || null,
+    };
+    const turnTrace: AgentTurnTrace = {
+      turnNumber: context.turnNumber,
+      userPrompt: currentUserPrompt,
+      assistantResponse: finalAnswer,
+      status: "succeeded",
+      latencyMs: totalLatencyMs,
+      toolCallCount: toolCalls.size,
+      toolErrorCount: [...toolCalls.values()].filter((call) => !call.success).length,
+      inputTokens: totalInputTokens,
+      outputTokens: totalOutputTokens,
+      totalTokens: totalInputTokens + totalOutputTokens,
+      estimatedCostUsd: roundCurrency(estimatedCostUsd),
+      draftAccepted: decision === "accept",
+      verifierDecision: decision,
+      confidenceScore,
+      context,
+    };
 
     return {
       status: "succeeded",
@@ -351,13 +455,17 @@ export async function runDraftVerifierAgent(
       draftModel: input.draftModel,
       verifierModel: input.verifierModel,
       systemPrompt: input.systemPrompt,
-      userPrompt: input.userPrompt,
+      userPrompt: currentUserPrompt,
+      conversation,
       outputText: finalAnswer,
       error: null,
       startedAt: startedAt.toISOString(),
       finishedAt: finishedAt.toISOString(),
       latencyMs: totalLatencyMs,
       toolCalls: [...toolCalls.values()],
+      context,
+      turnTrace,
+      turnTraces: [turnTrace],
       draft: {
         draftAnswer,
         draftPlan,
@@ -387,11 +495,36 @@ export async function runDraftVerifierAgent(
         draftAccepted: decision === "accept",
         draftAcceptanceRate: decision === "accept" ? 1 : 0,
         confidenceScore,
+        verifierEscalated,
+        contextCompressionRatio: context.compressionRatio,
+        workingMemoryChars: nextWorkingMemory.length,
       },
+      workingMemory: nextWorkingMemory || null,
     };
   } catch (error) {
     const finishedAt = new Date();
     const totalLatencyMs = finishedAt.getTime() - startedAt.getTime();
+    const context = {
+      ...draftPromptState.context,
+      workingMemory: input.workingMemory?.trim() || null,
+    };
+    const turnTrace: AgentTurnTrace = {
+      turnNumber: context.turnNumber,
+      userPrompt: currentUserPrompt,
+      assistantResponse: finalAnswer,
+      status: "failed",
+      latencyMs: totalLatencyMs,
+      toolCallCount: toolCalls.size,
+      toolErrorCount: [...toolCalls.values()].filter((call) => !call.success).length,
+      inputTokens: totalInputTokens,
+      outputTokens: totalOutputTokens,
+      totalTokens: totalInputTokens + totalOutputTokens,
+      estimatedCostUsd: roundCurrency(estimatedCostUsd),
+      draftAccepted: decision === "accept",
+      verifierDecision: decision,
+      confidenceScore,
+      context,
+    };
 
     return {
       status: "failed",
@@ -401,13 +534,17 @@ export async function runDraftVerifierAgent(
       draftModel: input.draftModel,
       verifierModel: input.verifierModel,
       systemPrompt: input.systemPrompt,
-      userPrompt: input.userPrompt,
+      userPrompt: currentUserPrompt,
+      conversation,
       outputText: finalAnswer,
       error: formatUnknownError(error),
       startedAt: startedAt.toISOString(),
       finishedAt: finishedAt.toISOString(),
       latencyMs: totalLatencyMs,
       toolCalls: [...toolCalls.values()],
+      context,
+      turnTrace,
+      turnTraces: [turnTrace],
       draft: {
         draftAnswer,
         draftPlan,
@@ -434,7 +571,11 @@ export async function runDraftVerifierAgent(
         draftAccepted: decision === "accept",
         draftAcceptanceRate: decision === "accept" ? 1 : 0,
         confidenceScore,
+        verifierEscalated,
+        contextCompressionRatio: context.compressionRatio,
+        workingMemoryChars: context.workingMemory?.length ?? 0,
       },
+      workingMemory: context.workingMemory,
     };
   }
 }
@@ -520,7 +661,7 @@ function extractJsonObject(text: string): unknown {
 
 function buildDraftPrompt(userPrompt: string, activeTools: EnabledToolName[]) {
   return [
-    `User request: ${userPrompt}`,
+    userPrompt,
     `Enabled tools: ${activeTools.length > 0 ? activeTools.join(", ") : "none"}`,
     "Return a direct, user-ready draft answer. Keep the internal plan terse.",
     "Prefer a strong answer that can be accepted as-is when the request is low risk and does not require tools.",
@@ -544,7 +685,7 @@ function buildVerifierReviewPrompt(input: {
   expectedToolCalls: string[];
 }) {
   return [
-    `User request: ${input.userPrompt}`,
+    input.userPrompt,
     `Draft answer: ${input.draftAnswer}`,
     `Draft plan: ${input.draftPlan.join(" | ")}`,
     `Expected tool calls: ${input.expectedToolCalls.join(", ") || "none"}`,
@@ -565,7 +706,7 @@ function buildVerifierRevisionPrompt(input: {
   reason: string;
 }) {
   return [
-    `User request: ${input.userPrompt}`,
+    input.userPrompt,
     `Draft answer: ${input.draftAnswer}`,
     `Draft plan: ${input.draftPlan.join(" | ")}`,
     `Expected tool calls from draft: ${input.expectedToolCalls.join(", ") || "none"}`,
@@ -649,6 +790,7 @@ function shouldFastAcceptDraft(input: {
   confidenceScore: number;
   draftAnswer: string;
   expectedToolCalls: string[];
+  turnNumber: number;
 }) {
   if (input.decision === "accept") {
     return true;
@@ -659,9 +801,10 @@ function shouldFastAcceptDraft(input: {
   }
 
   return (
-    input.confidenceScore >= 0.85 &&
-    input.expectedToolCalls.length === 0 &&
-    input.draftAnswer.trim().length >= 120
+    input.confidenceScore >= 0.82 &&
+    input.expectedToolCalls.length <= 1 &&
+    input.draftAnswer.trim().length >= 100 &&
+    input.turnNumber >= 2
   );
 }
 
@@ -669,10 +812,12 @@ function shouldSkipVerifier(input: {
   confidenceScore: number;
   draftAnswer: string;
   expectedToolCalls: string[];
+  turnNumber: number;
 }) {
   return (
-    input.confidenceScore >= 0.9 &&
+    input.confidenceScore >= 0.88 &&
     input.expectedToolCalls.length === 0 &&
-    input.draftAnswer.trim().length >= 140
+    input.draftAnswer.trim().length >= 120 &&
+    input.turnNumber >= 2
   );
 }

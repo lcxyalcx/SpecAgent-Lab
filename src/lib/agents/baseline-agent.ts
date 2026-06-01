@@ -1,6 +1,13 @@
 import { generateText, stepCountIs } from "ai";
 
 import type { ApiProviderConfigInput } from "@/lib/ai/config";
+import {
+  buildFullHistoryContextPrompt,
+  type AgentTurnTrace,
+  normalizeConversation,
+  type ConversationMessage,
+  type RuntimeContextSnapshot,
+} from "@/lib/agents/conversation";
 import { runLabSimBaselineAgent } from "@/lib/agents/lab-sim";
 import { getAiProvider } from "@/lib/ai/provider";
 import { getLanguageModel } from "@/lib/ai/provider";
@@ -31,6 +38,7 @@ export type EnabledToolName = keyof typeof specAgentTools;
 export type BaselineAgentInput = {
   systemPrompt: string;
   userPrompt: string;
+  conversation?: ConversationMessage[];
   model: string;
   enabledTools: EnabledToolName[];
   benchmarkTaskId?: string;
@@ -54,12 +62,16 @@ export type RunResult = {
   model: string;
   systemPrompt: string;
   userPrompt: string;
+  conversation: ConversationMessage[];
   outputText: string;
   error: string | null;
   startedAt: string;
   finishedAt: string;
   latencyMs: number;
   toolCalls: RunToolCallRecord[];
+  context: RuntimeContextSnapshot;
+  turnTrace: AgentTurnTrace;
+  turnTraces: AgentTurnTrace[];
   metrics: {
     toolCallCount: number;
     toolErrorCount: number;
@@ -80,12 +92,19 @@ export async function runBaselineAgent(
   const startedAt = new Date();
   const toolCalls = new Map<string, RunToolCallRecord>();
   const activeTools = input.enabledTools.filter(isEnabledToolName);
+  const conversation = normalizeConversation({
+    userPrompt: input.userPrompt,
+    conversation: input.conversation,
+  });
+  const promptState = buildFullHistoryContextPrompt(conversation);
+  const currentUserPrompt = promptState.currentUserPrompt;
+  const prompt = promptState.prompt;
 
   try {
     const result = await generateText({
       model: getLanguageModel(input.model, input.providerConfig),
       system: input.systemPrompt,
-      prompt: input.userPrompt,
+      prompt,
       maxOutputTokens: MAX_AGENT_OUTPUT_TOKENS,
       tools: specAgentTools,
       activeTools,
@@ -112,22 +131,44 @@ export async function runBaselineAgent(
     const usage = normalizeUsage({
       inputTokens: result.totalUsage.inputTokens,
       outputTokens: result.totalUsage.outputTokens,
-      fallbackInputText: `${input.systemPrompt}\n${input.userPrompt}`,
+      fallbackInputText: `${input.systemPrompt}\n${prompt}`,
       fallbackOutputText: result.text,
     });
+    const context = promptState.context;
+    const turnTrace: AgentTurnTrace = {
+      turnNumber: context.turnNumber,
+      userPrompt: currentUserPrompt,
+      assistantResponse: result.text,
+      status: "succeeded",
+      latencyMs: finishedAt.getTime() - startedAt.getTime(),
+      toolCallCount: toolCalls.size,
+      toolErrorCount: [...toolCalls.values()].filter((call) => !call.success).length,
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      totalTokens: usage.totalTokens,
+      estimatedCostUsd: estimateCostUsd(input.model, usage),
+      draftAccepted: null,
+      verifierDecision: null,
+      confidenceScore: null,
+      context,
+    };
 
     return {
       status: "succeeded",
       benchmarkTaskId: input.benchmarkTaskId ?? null,
       model: input.model,
       systemPrompt: input.systemPrompt,
-      userPrompt: input.userPrompt,
+      userPrompt: currentUserPrompt,
+      conversation,
       outputText: result.text,
       error: null,
       startedAt: startedAt.toISOString(),
       finishedAt: finishedAt.toISOString(),
       latencyMs: finishedAt.getTime() - startedAt.getTime(),
       toolCalls: [...toolCalls.values()],
+      context,
+      turnTrace,
+      turnTraces: [turnTrace],
       metrics: {
         // These metrics directly map to the product surface:
         // latency for responsiveness, tool counts/errors for reliability,
@@ -144,22 +185,44 @@ export async function runBaselineAgent(
   } catch (error) {
     const finishedAt = new Date();
     const usage = normalizeUsage({
-      fallbackInputText: `${input.systemPrompt}\n${input.userPrompt}`,
+      fallbackInputText: `${input.systemPrompt}\n${prompt}`,
       fallbackOutputText: "",
     });
+    const context = promptState.context;
+    const turnTrace: AgentTurnTrace = {
+      turnNumber: context.turnNumber,
+      userPrompt: currentUserPrompt,
+      assistantResponse: "",
+      status: "failed",
+      latencyMs: finishedAt.getTime() - startedAt.getTime(),
+      toolCallCount: toolCalls.size,
+      toolErrorCount: [...toolCalls.values()].filter((call) => !call.success).length,
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      totalTokens: usage.totalTokens,
+      estimatedCostUsd: estimateCostUsd(input.model, usage),
+      draftAccepted: null,
+      verifierDecision: null,
+      confidenceScore: null,
+      context,
+    };
 
     return {
       status: "failed",
       benchmarkTaskId: input.benchmarkTaskId ?? null,
       model: input.model,
       systemPrompt: input.systemPrompt,
-      userPrompt: input.userPrompt,
+      userPrompt: currentUserPrompt,
+      conversation,
       outputText: "",
       error: formatUnknownError(error),
       startedAt: startedAt.toISOString(),
       finishedAt: finishedAt.toISOString(),
       latencyMs: finishedAt.getTime() - startedAt.getTime(),
       toolCalls: [...toolCalls.values()],
+      context,
+      turnTrace,
+      turnTraces: [turnTrace],
       metrics: {
         toolCallCount: toolCalls.size,
         toolErrorCount: [...toolCalls.values()].filter((call) => !call.success)

@@ -124,10 +124,46 @@ corepack pnpm dev
 corepack pnpm build
 corepack pnpm run lint
 corepack pnpm run typecheck
+corepack pnpm run verify:spec-workflow
 corepack pnpm run db:push
 corepack pnpm run db:migrate
 corepack pnpm run db:seed
 ```
+
+## Spec Workflow 验证
+
+项目现在内置了一个可复现的 spec workflow 验证命令：
+
+```bash
+corepack pnpm run verify:spec-workflow
+```
+
+默认行为：
+
+- 使用 `lab_sim`
+- 跑 `travel-japan-family-rail`
+- 跑 `travel-pet-friendly-weekend`
+- 跑 `prd-self-service-returns`
+- 对比 `baseline` 和 `draft_verifier`
+- 输出总时延、每轮时延、每轮 tokens、压缩率、升级率，以及 `PASS / PARTIAL / FAIL`
+
+示例：在远端 provider 上做最小化验证
+
+```bash
+corepack pnpm run verify:spec-workflow -- --provider openai --tasks travel-pet-friendly-weekend --baseline-model gpt-4.1-mini --draft-model gpt-4.1-mini --verifier-model gpt-4.1-mini
+```
+
+判定口径：
+
+- `lab_sim` 的 `PASS` 代表多轮 benchmark、working memory 压缩和 verifier 升级路径都已生效，属于机制验证通过
+- 真实 provider 的 `PASS` 才能算更强的“真实工作流加速”证据
+- 如果远端运行失败，命令会直接返回 `FAIL`，不会把错误结果误报成加速成立
+
+注意：
+
+- `draft_verifier` 当前实现是 workflow 级的 draft + verifier + working memory 压缩，不是 token-level speculative decoding
+- 因此“推理加速”这里指的是产品工作流层面的时延优化，而不是底层解码器级 speculative decoding
+- `lab_sim` 适合证明机制和产品链路是否成立，不适合替代真实 provider 的最终性能结论
 
 ## 技术栈
 
