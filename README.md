@@ -55,16 +55,16 @@ Open the [Japan trip](http://localhost:3000/benchmark?task=travel-japan-family-r
 
 ### Pair a small model with a large one
 
-Choose a provider in [API settings](http://localhost:3000/#settings). In [Batch testing](http://localhost:3000/benchmark), expand **Models and scoring**. The online presets use the same model for drafting and verification, so **change the verifier explicitly**. Here is one configuration using the repository’s OpenAI model options.
+Choose **OpenAI** in [API settings](http://localhost:3000/#settings), then open **Models and scoring** in [Batch testing](http://localhost:3000/benchmark). The [OpenAI preset](src/lib/ai/catalog.ts) uses **Astra** for both the baseline and verification. That keeps the large model fixed while **Luna** takes the first pass and **Sol** scores both workflows.
 
-| Role | Example model | What it does |
+| Role | [OpenAI model ID](https://developers.openai.com/api/docs/models) | What it does |
 | --- | --- | --- |
-| Single agent | `gpt-5.4` | Answers every turn in the baseline. |
-| Draft model | `gpt-5.4-mini` | Proposes an answer, estimates confidence and identifies likely tools. |
-| Verifier | `gpt-5.4` | Reviews selected drafts and handles any rewrite or tool use. |
-| Judge | `gpt-4o-mini` | Scores final conversations from both groups with workflow and model names hidden. |
+| Single agent | `gpt-6.3-astra` | Answers every turn in the baseline. |
+| Draft model | `gpt-6-luna` | Proposes an answer, estimates confidence and identifies likely tools. |
+| Verifier | `gpt-6.3-astra` | Reviews selected drafts and handles any rewrite or tool use. |
+| Judge | `gpt-6.2-sol` | Scores final conversations from both groups with workflow and model names hidden. |
 
-Enable **Use an LLM judge**. Start with one task to check permissions and cost. Live calls may incur charges. The app stores credentials in browser `localStorage`, so use a trusted device.
+Enable **Use an LLM judge** and start with one task to check model access. Live calls may incur charges. The app uses fallback rates for these models, so check your provider’s usage report for actual costs. Use a trusted device because the app stores credentials in browser `localStorage`.
 
 ## 🔎 How to read a result
 
