@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 198" fill="none" stroke="#342e27" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+  <title>小谱用放大镜检查一段对话</title>
+  <style>
+    @media (prefers-reduced-motion:no-preference) {
+      .blink {transform-origin:130px 79px; animation: peek 4.5s ease-in-out 1}
+      @keyframes peek {0%,48%,54%,100%{transform:scaleY(1)} 51%{transform:scaleY(.09)}}
+      .clue {transform-origin:64px 65px; animation: found .55s cubic-bezier(.17,.8,.25,1.36) both}
+      @keyframes found {from{opacity:0;transform:scale(.3)}to{opacity:1;transform:scale(1)}}
+    }
+  </style>
+  <!-- Small variations in the strokes keep the silhouette hand-drawn. -->
+  <g class="clue" stroke="#c65f3f" stroke-width="4.4">
+    <path d="M39 68 24 62m28-7L41 35m27 13 2-14"/>
+  </g>
+  <g stroke-width="1.6" opacity=".77">
+    <path d="M31 182c24-5 47-2 63-3m-13 6c30-3 62-4 102-4m-32 5 38-1m11-5 40-1m-187 10 9-1"/>
+  </g>
+  <path d="M128 116c-5 26-23 39-40 48m78-47c4 23 16 36 26 46" stroke-width="6"/>
+  <path d="M99 158c-13-5-30 2-32 16 8 2 21 3 37 1zm87 2c9-6 29 0 34 14-7 3-26 3-39 2z" fill="#34302a"/>
+  <path d="M72 170q7-8 17-7m108 0 11 4" stroke="#fffdf7" stroke-width="1.8"/>
+  <path d="M186 100q40-2 45 30" stroke-width="4"/>
+  <path d="M224 132q3-10 14-5c6 3 7 13 1 16-3 1-7 1-10-3q-10 2-5-8Z" fill="#fffaf1"/>
+  <path d="m234 138 1 5m4-6 1 4" stroke-width="1.7"/>
+  <path d="M103 107q-2 31 16 32 21 5 55-1 15-3 14-37" fill="#fffdf7"/>
+  <path d="m164 117-6 19m13-18-5 17m12-19-4 18m9-18-2 10" stroke-width="1.8"/>
+  <g transform="rotate(-9 146 84)">
+    <path d="m152 37 13-18" stroke-width="4"/>
+    <circle cx="168" cy="15" r="7.5" fill="#d8714f"/>
+    <path d="M84 71q-14-1-13 11t14 13m120-27q17-1 16 13t-13 14" fill="#f1c6ac"/>
+    <path d="M82 62q0-24 23-25c22-1 61-2 82 0q22 1 23 24l-1 34q0 22-20 23c-24 2-55 1-85-1q-26 0-23-26Z" fill="#d87350"/>
+    <path d="M100 42q36-3 67-1m16 1h4" stroke="#f4aa82" stroke-width="2.6"/>
+    <path d="M90 69q0-17 14-17 45-2 73 1 13 1 13 17l-1 23q-1 14-15 14l-71-1q-16-2-14-18Z" fill="#fffaf0" stroke-width="3.2"/>
+    <g class="blink" fill="#302c26" stroke-width="2">
+      <ellipse cx="116" cy="77" rx="4" ry="8.4"/>
+      <ellipse cx="155" cy="76" rx="4" ry="8"/>
+    </g>
+    <path d="M127 89q8 9 17-1" stroke-width="3.2"/>
+    <path d="M103 87h6m54 0h7" stroke="#de8868" stroke-width="3.5"/>
+    <path d="M199 74v7m0 7v7" stroke-width="2.5"/>
+  </g>
+  <path d="M112 113Q96 157 63 139" stroke-width="5"/>
+  <g transform="rotate(-24 51 107)">
+    <path d="M45 132h12l2 45q-5 6-14 1Z" fill="#353029"/>
+    <circle cx="51" cy="104" r="31" fill="#e18661"/>
+    <circle cx="51" cy="104" r="24.8" fill="#fffdf7" stroke-width="2.6"/>
+    <path d="M34 102q3-13 14-15m-14 20v2" stroke-width="2.6"/>
+    <path d="M56 91q0 13 11 14-10 1-11 13-1-12-11-13 10-1 11-14" fill="#cd6340" stroke="#cd6340" stroke-width="1.8"/>
+    <path d="M48 144q-8 0-6 9 0 11 14 10 11 0 9-10-1-11-17-9Z" fill="#fffaf1"/>
+    <path d="M43 150h8m-7 6h7" stroke-width="2"/>
+  </g>
+</svg>

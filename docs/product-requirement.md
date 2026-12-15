@@ -1,83 +1,21 @@
-# Product Requirement
+# 商品选型 Agent 评测工作台
 
-## Overview
+## 使用者与决策
 
-SpecAgent Lab is a web application for evaluating multi-turn AI agents. It helps teams measure how well an agent completes tasks while balancing quality, latency, cost, and tool reliability.
+模型产品经理需要判断值得优先改进的能力，算法团队需要可回放的失败证据，评审需要互不提示的打分界面。第一版聚焦用户连续变更要求时的商品选型，帮助决定下一步应改检索、改约束追踪还是换模型。
 
-The product is designed as a lightweight evaluation lab rather than a general-purpose chat application. Its purpose is to make agent performance more visible, comparable, and easier to improve.
+## 核心任务
 
-## Target Users
+| 使用者 | 操作 | 验收 |
+| --- | --- | --- |
+| 出题与评测人员 | 选择开发集或内部留出集，按条件变化筛选 | 可核对四轮约束并单题发起实验 |
+| 产品经理 | 配置同模型两种工具、同工具两个模型或四组联测 | 执行前能看到题量与外部调用上限，回看可确认来源与版本 |
+| 质量负责人 | 比较配对胜负、严重错误与分项分母 | 能看到净改善背后的新增退化，单题可进入诊断 |
+| 研发人员 | 逐轮查看请求、候选、标准条件、实际回答 | 可在同一题切换不同组并定位首次失败 |
+| 人工评审 | 隐藏模型身份并依据工具证据独立评分 | 保留备注与复评，退出盲评后检查矩阵和误放 |
 
-- AI product managers who need clear product metrics for agent quality and efficiency
-- Agent developers who need repeatable benchmark workflows during iteration
-- AI infra teams who need visibility into latency, cost, and tool failure behavior
+## 范围
 
-## Core Problem
+系统采用固定四轮脚本与只读商品快照，评估工具调用的参数生成和依据候选作出决策。模型必须经过同一条检索流程，任务不测自主选工具、下单操作或开放式用户满意度。新实验保存到本地文件。旧版工作流和 PostgreSQL 仍可独立使用。
 
-Multi-turn agents are difficult to evaluate in a disciplined way. A team may know whether an answer looks good in a demo, but it is much harder to understand:
-
-- whether the agent succeeds consistently across tasks
-- how much latency is introduced by additional reasoning or verification steps
-- how much each task costs to run
-- how often tool calls fail or require recovery
-- whether a more advanced workflow improves outcomes enough to justify complexity
-
-SpecAgent Lab addresses this gap by turning agent evaluation into a product surface with clear metrics and side-by-side comparisons.
-
-## Product Goal
-
-The MVP goal is to provide a clean, demo-friendly environment where users can:
-
-- configure an agent workflow
-- run a benchmark suite of multi-turn tasks
-- compare a baseline agent against a draft-verifier workflow
-- inspect core product metrics in a single dashboard
-
-## MVP Features
-
-### Agent Playground
-
-A route for configuring the agent, prompt, and tool setup before running evaluations. The MVP version should focus on simple, understandable controls instead of deep workflow customization.
-
-### Benchmark Runner
-
-A route for viewing and running a benchmark set of deterministic multi-turn tasks. Early versions should prefer stable mock tasks and predictable tool contracts so metrics remain easy to explain.
-
-### Baseline vs Draft-Verifier Comparison
-
-A comparison workflow inspired by speculative decoding. The product should support evaluating:
-
-- a baseline single-agent flow
-- a draft-agent plus verifier-agent flow
-
-The comparison should make tradeoffs visible rather than assuming the more complex workflow is better.
-
-### Metrics Dashboard
-
-A dashboard that summarizes task quality and efficiency metrics across runs. The dashboard should be the primary surface for telling the product story in demos and interviews.
-
-## Non-Goals for MVP
-
-- full authentication and billing
-- broad production workflow automation
-- open-ended chat product behavior
-- complex benchmark authoring tools
-- real speculative decoding at launch
-
-## Product Principles
-
-- Treat agent evaluation as the core product, not a side feature.
-- Keep the MVP simple, deterministic, and easy to demo.
-- Make every major feature support a clear metric.
-- Prefer readable workflows over highly abstract infrastructure.
-- Optimize for product understanding as much as technical correctness.
-
-## Success Criteria
-
-The MVP is successful if a user can:
-
-1. open the app and understand what is being evaluated
-2. navigate between playground, benchmark, dashboard, and run detail pages
-3. compare baseline and draft-verifier results
-4. explain key metrics without reading implementation code
-5. use the app as a strong portfolio artifact for AI product and engineering conversations
+[评测集](dataset.md) · [指标定义](metric-design.md) · [复测报告](experiment-report.md) · [后续验证](roadmap.md)

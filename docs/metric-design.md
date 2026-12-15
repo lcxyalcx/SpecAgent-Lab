@@ -1,83 +1,39 @@
-# Metric Design
+# 指标与评审规范
 
-## Purpose
+## 评测单位
 
-SpecAgent Lab measures multi-turn agent performance across both product quality and system efficiency. The metric set is intentionally compact for the MVP so the dashboard remains understandable in demos and interviews.
+一个实验由题集版本、模型、工具版本、执行协议和判分器版本确定。每个情境在每个组执行一次。组间按同一批次内的题目 ID 配对。四轮用户要求预先固定，模型只能看到当前轮和此前已发生的对话。模型先生成结构化检索参数，再依据实际候选给出决策。远端每步最大输出 1024 token，超时 60 秒，SDK 自动重试为零。
 
-## Primary Metrics
+**主指标是会话通过率。** 分子为四轮均通过硬性规则的任务数，分母为该组全部任务数。格式异常或调用失败会终止当前会话并记为失败，未完成的后续轮次不记成功。每轮合格集合的构造与边界见[题集说明](dataset.md)。
 
-### Task Success Rate
+| 分项 | 分子 | 分母 |
+| --- | --- | --- |
+| 逐轮完成 | 通过的轮数 | 任务数 × 4 |
+| 工具参数 | 类别、预算和标签集合完全符合标注的轮数 | 有效输出轮数 |
+| 约束更新 | 正确应用本轮发生变化的字段 | 首轮之后的有效输出轮数 |
+| 证据支持 | 报价正确且存在相符候选记录、无证据错误的推荐 | 有效推荐轮数 |
+| 有解选对 | 通过硬性规则的有解轮次 | 有解且有效输出轮数 |
+| 无解处理 | 明确报告无解且通过规则 | 无解且有效输出轮数 |
 
-The percentage of benchmark tasks completed successfully according to a task-specific rubric.
+有效输出排除调用异常和无效结构。零分母用空值展示。检索参数错误时，若最终选择恰好正确，过程诊断保留错误，主指标依然以结果为准。证据支持只检查引用，商品有据可查也可能违反用户条件。文本规则检查能识别的错误范围有限，需结合人工复核。
 
-Why it matters:
-This is the most direct signal of whether the agent is useful.
+## 配对与决策
 
-### Average Latency
+- 计算候选通过标志减基线通过标志，差值为 −1、0 或 1。按情境有放回重采样 2,000 次，使用固定种子和 2.5%、97.5% 分位数。样本只有一题或没有差异变异时，不解释区间。重复运行与同题改写不增加独立情境数。
+- 未配齐或发生执行异常时，输出证据不足。候选在某题某轮新引入无解误荐时，优先标为阻断回归，双方都未通过该题时也会检查。
+- 其余样本净改善时建议扩大验证。若无净改善，保留基线。上线前仍需检查退化性质、成本约束和独立实测。模型与工具同时改变时无法分离贡献。
+- P50、P95 按完整执行会话的时延总和取最近秩分位数。计时包括规划、工具检索和最终回答，排除评委与写盘。含失败开销的任务总成本除以通过数得到每次成功成本。如果缺失用量、未填写单价或没有成功样本，成本留空。评委用量和费用单列。API 价格按用户输入估算，不处理折扣与缓存费率。
 
-The average end-to-end task completion time across a benchmark run.
+## 人工校准
 
-Why it matters:
-Multi-turn systems often improve quality by adding extra reasoning or verification, but that can introduce unacceptable delays.
+硬性检查之外，模型与人工按整段解释评 0、1、2 档。0 表示编造事实或误导，1 表示基本正确但关键取舍不清，2 表示依据充分且提出可行的下一步。评审需展开工具证据检查，尤其区分“目录未标注”与“商品不支持”。解释高分不能抵消硬性违规。
 
-### Estimated Cost per Task
+盲评界面隐藏实验组、机器分数和一致性矩阵，用不同评审代号独立评分。工作台面向可信内部复核，代号不承担身份认证。退出盲评后，矩阵按人工为行、评委为列，首位评审对比模型评委。首两名不同评审用于双人一致率。同一代号改分只更新原票。误放专指人工 0 分而评委给 2 分。没有模型评委的会话不进入人机指标。
 
-The average estimated token cost of completing one task.
+正式评审前先用开发集正反例统一口径，在独立题集按实验组随机抽样。审查分歧时保存样本 ID、判定依据和修订版本。额外挑选的难例单列。模拟评委仅用于操作演示，不代表已经得到人机一致率。
 
-Why it matters:
-Agent systems can become expensive quickly, especially when they call multiple models or repeat verification steps.
+## 对照实现
 
-### Tool Error Rate
+[判分器](../src/lib/assessment/grader.ts) · [执行协议](../src/lib/assessment/protocol.ts) · [统计](../src/lib/assessment/stats.ts) · [自动测试](../tests/assessment.test.ts)
 
-The percentage of tool calls that fail, return invalid results, or require recovery behavior.
-
-Why it matters:
-Tool reliability is often a hidden bottleneck in multi-turn agents. A high-performing model can still produce a poor user experience if tool calls are brittle.
-
-### Draft Acceptance Rate
-
-The percentage of draft-agent steps accepted by the verifier without revision.
-
-Why it matters:
-This is the core efficiency signal for the speculative workflow. A low acceptance rate suggests the draft path is not providing enough useful acceleration.
-
-### User Correction Rate
-
-The percentage of tasks that require a manual user correction, retry, or follow-up to reach an acceptable outcome.
-
-Why it matters:
-A system can appear successful in benchmark logs while still causing too much correction burden for users. This metric keeps the product view grounded in user effort.
-
-## Metric Relationships
-
-These metrics should be interpreted together rather than in isolation.
-
-- Higher Task Success Rate is valuable only if latency and cost stay within reasonable bounds.
-- Lower Average Latency is useful only if it does not reduce success quality.
-- Draft Acceptance Rate should correlate with lower latency or lower cost; otherwise the workflow may not justify its complexity.
-- Tool Error Rate and User Correction Rate help explain why quality drops even when model outputs look strong.
-
-## MVP Measurement Approach
-
-For the MVP, metric calculation may use deterministic mock data and estimated token costs. This is acceptable as long as the product communicates that the system is an evaluation scaffold rather than a production observability platform.
-
-The design goal is not perfect measurement on day one. The goal is to establish a credible product framework for reasoning about agent performance.
-
-## Dashboard Design Guidance
-
-The dashboard should emphasize:
-
-- benchmark-level summaries for fast scanning
-- task-level comparisons for deeper inspection
-- clear baseline versus draft-verifier deltas
-- simple labels that non-specialists can explain in an interview setting
-
-## Future Metric Extensions
-
-Potential future additions include:
-
-- p95 latency
-- verifier intervention rate
-- average tool calls per task
-- task abandonment rate
-- human rating or preference score
+旧版关键词启发式指标另见[旧版说明](legacy.md)。

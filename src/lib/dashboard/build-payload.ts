@@ -60,6 +60,9 @@ export function normalizeDbRun(row: {
   createdAt: Date;
   startedAt: Date | null;
   finishedAt: Date | null;
+  input?: unknown;
+  status?: string;
+  storage?: "database" | "file";
   metrics: unknown;
   summary: unknown;
   agentConfig: { mode: AgentMode };
@@ -74,6 +77,12 @@ export function normalizeDbRun(row: {
   const summary =
     row.summary && typeof row.summary === "object" ? (row.summary as Record<string, unknown>) : {};
 
+  const input = (row.input ?? {}) as Record<string, unknown>;
+  const config = input.providerConfig as { provider?: unknown } | undefined;
+  const batch = summary.benchmarkId ?? input.benchmarkId;
+  const provider = summary.provider ?? input.provider ?? config?.provider;
+  const taskId = summary.taskId ?? input.taskId;
+  const method = metrics.evaluationMethod ?? summary.evaluationMethod;
   const taskSuccessScore = firstNumber(
     metrics.taskSuccessScore,
     metrics.taskSuccessRate,
@@ -117,6 +126,17 @@ export function normalizeDbRun(row: {
 
   return {
     id: row.id,
+    benchmarkId: typeof batch === "string" ? batch : undefined,
+    taskId: typeof taskId === "string" ? taskId : undefined,
+    provider: typeof provider === "string" ? provider : undefined,
+    method: metrics.evaluationFallback ? "heuristic (fallback)" :
+      typeof method === "string" ? method : undefined,
+    storage: row.storage,
+    failed: row.status === "FAILED",
+    expectedRunCount: firstNumber(summary.expectedRunCount) ?? undefined,
+    toolCallCount: firstNumber(metrics.toolCallCount) ?? undefined,
+    toolErrorCount: firstNumber(metrics.toolErrorCount) ?? undefined,
+    turnCount: firstNumber(metrics.turnCount) ?? undefined,
     name: row.name,
     createdAt: row.createdAt.toISOString(),
     mode: workflowMode,
@@ -135,9 +155,26 @@ function clamp01(value: number) {
 }
 
 export function buildDashboardPayload(
-  runs: NormalizedRun[],
+  history: NormalizedRun[],
   source: DashboardPayload["source"],
 ): DashboardPayload {
+  const ordered = [...history].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const latest = ordered[0];
+  const demo = source === "mock" || source === "demo" || source === "unavailable";
+  const runs = demo ? ordered : ordered.filter(row =>
+    latest.benchmarkId && latest.provider
+      ? row.benchmarkId === latest.benchmarkId && row.provider === latest.provider
+      : row.id === latest.id);
+  const stores = new Set(runs.flatMap(row => row.storage ?? []));
+  if (!demo) source = stores.size > 1 ? "mixed" : latest?.storage ?? source;
+  const methods = new Set(runs.map(row => row.method ?? "未知评分"));
+  const batchLabel = demo ? "示例数据 · 未运行模型" : [
+    latest?.provider ?? "来源未知",
+    latest?.benchmarkId ?? "批次未知，单条展示",
+    [...methods].join(" / "),
+    `${runs.length} 条记录，${runs.filter(row => row.failed).length} 条失败`,
+    latest?.provider === "lab_sim" ? "时延、成本均为模拟值" : "",
+  ].filter(Boolean).join(" · ");
   const overview = computeOverview(runs);
   const comparison = computeComparison(runs);
   const hardTaskComparison = computeHardTaskComparison(runs);
@@ -196,11 +233,12 @@ export function buildDashboardPayload(
 
   const chartToolErrorByCategory = buildToolErrorByCategory(runs);
 
-  const recentRuns = [...runs]
+  const recentRuns = [...ordered]
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, 10)
     .map((run) => ({
       id: run.id,
+      provider: run.provider,
       name: run.name,
       mode: run.mode,
       createdAt: run.createdAt,
@@ -208,12 +246,20 @@ export function buildDashboardPayload(
       latencyMs: run.latencyMs,
     }));
 
-  const productInsight = buildProductInsight(comparison, hardTaskComparison);
+  const paired = runs.length > 0 && runs.length === latest?.expectedRunCount &&
+    runs.every(row => row.taskId && !row.failed &&
+      runs.filter(other => other.taskId === row.taskId && other.mode !== row.mode).length === 1);
+  const productInsight = demo || latest?.provider === "lab_sim"
+    ? "这些图表展示模拟数据，只适合检查流程与结果展示，无法用于判断真实模型速度或费用。"
+    : !paired || methods.size !== 1 || methods.has("heuristic (fallback)")
+      ? "当前样本未形成同一评分方法下的完整有效配对，仅描述各项指标。"
+      : buildProductInsight(comparison, hardTaskComparison);
 
   return {
     source,
+    batchLabel,
     databaseMessage: null,
-    storage: buildStorageInfo(source === "database" ? "database" : "file"),
+    storage: buildStorageInfo(source === "database" || source === "file" || source === "mixed" ? source : "none"),
     overview,
     comparison: {
       baseline: comparison.baseline,
@@ -239,6 +285,14 @@ function formatTrendLabel(iso: string, index: number) {
   return `${date.getMonth() + 1}/${date.getDate()}`;
 }
 
+function pooledToolErrorRate(runs: NormalizedRun[]) {
+  if (runs.some(row => row.toolCallCount == null || row.toolErrorCount == null)) {
+    return average(runs.map(row => row.toolErrorRate));
+  }
+  const calls = runs.reduce((total, row) => total + (row.toolCallCount ?? 0), 0);
+  return calls ? runs.reduce((total, row) => total + (row.toolErrorCount ?? 0), 0) / calls : 0;
+}
+
 function computeOverview(runs: NormalizedRun[]): DashboardOverview {
   if (runs.length === 0) {
     return {
@@ -251,17 +305,17 @@ function computeOverview(runs: NormalizedRun[]): DashboardOverview {
     };
   }
 
-  const draftRates = runs
-    .map((run) => run.draftAcceptanceRate)
-    .filter((value): value is number => value !== null);
+  const draftRuns = runs.filter(run => run.draftAcceptanceRate !== null);
+  const draftTurns = draftRuns.reduce((total, run) => total + (run.turnCount ?? 1), 0);
 
   return {
     totalRuns: runs.length,
     avgLatencyMs: Math.round(average(runs.map((run) => run.latencyMs))),
     avgCostUsd: average(runs.map((run) => run.costUsd)),
     avgTaskSuccessScore: average(runs.map((run) => run.taskSuccessScore)),
-    toolErrorRate: average(runs.map((run) => run.toolErrorRate)),
-    draftAcceptanceRate: draftRates.length === 0 ? null : average(draftRates),
+    toolErrorRate: pooledToolErrorRate(runs),
+    draftAcceptanceRate: draftTurns === 0 ? null : draftRuns.reduce((total, run) =>
+      total + (run.draftAcceptanceRate ?? 0) * (run.turnCount ?? 1), 0) / draftTurns,
   };
 }
 
@@ -338,8 +392,8 @@ function buildToolErrorByCategory(runs: NormalizedRun[]) {
 
     return {
       category: truncateCategory(category, 18),
-      baseline: baseline.length ? average(baseline.map((run) => run.toolErrorRate)) * 100 : 0,
-      draftVerifier: draft.length ? average(draft.map((run) => run.toolErrorRate)) * 100 : 0,
+      baseline: baseline.length ? pooledToolErrorRate(baseline) * 100 : 0,
+      draftVerifier: draft.length ? pooledToolErrorRate(draft) * 100 : 0,
     };
   });
 }
@@ -383,16 +437,16 @@ function buildProductInsight(
   if (latDeltaPct > 3) {
     latencyPhrase = `草稿加校验模式把平均耗时降低了约 ${Math.round(latDeltaPct)}%。`;
   } else if (latDeltaPct < -3) {
-    latencyPhrase = `单代理模式平均比草稿加校验快约 ${Math.round(-latDeltaPct)}%。`;
+    latencyPhrase = `草稿加校验的平均时延高出约 ${Math.round(-latDeltaPct)}%。`;
   } else {
     latencyPhrase = "两种模式的平均延迟接近。";
   }
 
   let successPhrase: string;
   if (succDeltaPct > 3) {
-    successPhrase = `同时，它的整体任务成功分也高约 ${Math.round(succDeltaPct)}%。`;
+    successPhrase = `同时，草稿加校验的整体任务成功分也高约 ${Math.round(succDeltaPct)}%。`;
   } else if (succDeltaPct < -3) {
-    successPhrase = `但它的整体任务成功分低约 ${Math.round(-succDeltaPct)}%，需要一起权衡质量与速度。`;
+    successPhrase = `但草稿加校验的整体任务成功分低约 ${Math.round(-succDeltaPct)}%，需要一起权衡质量与速度。`;
   } else {
     successPhrase = "两种模式的整体任务成功分接近。";
   }
@@ -439,6 +493,8 @@ export function buildMockDashboardPayload(): DashboardPayload {
       const toolErrorRate =
         baseline.toolCalls > 0 ? baseline.toolErrors / baseline.toolCalls : 0;
       normalized.push({
+        toolCallCount: baseline.toolCalls,
+        toolErrorCount: baseline.toolErrors,
         id: `mock-baseline-${task.id}`,
         name: `${task.title} · 单代理`,
         createdAt,
@@ -456,6 +512,8 @@ export function buildMockDashboardPayload(): DashboardPayload {
     if (draft) {
       const toolErrorRate = draft.toolCalls > 0 ? draft.toolErrors / draft.toolCalls : 0;
       normalized.push({
+        toolCallCount: draft.toolCalls,
+        toolErrorCount: draft.toolErrors,
         id: `mock-draft-${task.id}`,
         name: `${task.title} · 草稿 + 校验`,
         createdAt: new Date(new Date(createdAt).getTime() + 3_600_000).toISOString(),

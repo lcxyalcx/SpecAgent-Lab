@@ -1,64 +1,69 @@
-# Experiment Report
+# 严格筛选能否改善多轮商品选型？
 
-## Purpose
+2026-12-15 · 本地确定性回放 · 题集 `2.0-c41b76854411` · 判分 `rules-2.0` · 协议 `catalog-2.0`
 
-This document describes the intended experiment format for SpecAgent Lab. It is written as a template-style summary for discussing benchmark results in a portfolio or interview context.
+**建议保留两版工具继续对照，优先验证约束替换。** 在 30 个内部留出情境上，直接选择首个候选的策略使用严格检索后净增 1 个成功任务。它减少了无解误荐，同时放大了未清除旧要求带来的误拒。现有样本不足以支持全面替换，尤其需要真实模型复测。
 
-## Experiment Question
+![按完整任务配对，复核修复案例和新增退化](paired.png)
 
-Does a draft-verifier workflow improve multi-turn agent efficiency enough to justify its added system complexity compared with a baseline single-agent workflow?
+## 实验条件
 
-## Compared Workflows
+每个情境有四轮连续需求。开发集与内部留出集按商品品类拆分。每个实验组使用相同的题目、目录快照和判分器。所有结果来自 Lab Sim，独立于付费 API。没有真实用户数据、真人评分或线上转化指标。
 
-### Baseline
+- Fast 直接选择排序第一的商品。Balanced 检查所有查询标签后才选择。两者均通过可见用户文本和上一轮查询更新参数。
+- 原版检索根据类目、预算和标签相关性返回候选。改版要求商品满足查询中的每个标签。两版工具均看不到题目标注。
+- 评测端遍历完整商品目录，以当轮标注求出合格集合并检查决策。任何一个必检轮失败即记整段失败。解释评委不会修改硬性判分。
 
-A standard multi-turn agent that handles planning, tool use, and final responses in one flow.
+## 结果
 
-### Draft-Verifier
+| 数据分区 | Fast 原版 | Fast 改版 | Balanced 原版 | Balanced 改版 |
+| --- | ---: | ---: | ---: | ---: |
+| 开发集 | 7/12 | 12/12 | 12/12 | 12/12 |
+| 内部留出集 | 23/30 | 24/30 | 24/30 | 24/30 |
 
-A two-stage workflow in which:
+两套共运行 168 条模拟会话、672 轮，无执行异常。两分区包含不同品类，不能将两行直接相减解释为某种泛化损失。
 
-- a draft agent proposes an intermediate or provisional answer
-- a verifier agent accepts, revises, or rejects the draft
+### 检查同一道题的变化
 
-This setup is inspired by speculative decoding concepts, but applied at the agent workflow level rather than token generation.
+Fast 在留出集上有 20 题两版均通过，3 题均失败，4 题修复，3 题退化。会话通过率从 76.7% 升到 80.0%。按完整题目成对重采样 2,000 次，差值的 95% 百分位区间为 −13.3 至 +20.0 个百分点。该区间反映当前情境组成的波动，不代表部署后收益。
 
-## Evaluation Setup
+| Fast 诊断指标 | 原版 | 改版 |
+| --- | ---: | ---: |
+| 正确应用本轮变更 | 77/90 | 77/90 |
+| 工具参数完全正确 | 99/120 | 99/120 |
+| 无解处理正确 | 2/8 | 8/8 |
+| 有解选择正确 | 108/112 | 100/112 |
+| 全部轮次通过数 | 110/120 | 108/120 |
 
-- Benchmark tasks are multi-turn and deterministic for the MVP.
-- Tasks cover planning, retrieval, reasoning, and tool use.
-- Tool contracts are intentionally simple so the product can highlight metric behavior clearly.
-- Metrics are reported at both task level and run level.
+**为什么会话通过数上升，逐轮正确数反而下降？** 改版纠正的无解错误分布在多段会话中。一次旧条件残留会让同一段会话接连几轮没有候选。按整段计分时，同一任务的连续失败只记一次。两种分母应当一起看。
 
-## Key Metrics
+### 案例 A · 严格筛选阻止不合格推荐
 
-- Task Success Rate
-- Average Latency
-- Estimated Cost per Task
-- Tool Error Rate
-- Draft Acceptance Rate
-- User Correction Rate
+`holdout-22` 荒野长跑导航。最后一轮在原有要求上补充长续航。原版检索第一名 PacePilot 255 缺少地图标签。Fast 直接推荐该商品。改版没有返回满足全部要求的商品，回答明确报告无解。四个修复样本为 `holdout-17/20/22/23`。
 
-## Example Hypotheses
+### 案例 B · 过时条件被当成硬约束
 
-1. Draft-verifier improves Average Latency when Draft Acceptance Rate is high.
-2. Draft-verifier may reduce Estimated Cost per Task if the draft path is cheap and often accepted.
-3. Tool Error Rate remains an important constraint regardless of workflow choice.
-4. User Correction Rate may expose quality issues not captured by top-line task success alone.
+`holdout-08` 客服改为远程值班。第三轮用户表示“头戴式不限定了，换成支持会议。”模拟解析器保留了头戴式，同时加上会议。严格检索查不到候选，虽然有一款产品符合当前有效条件。此时应检查参数生成阶段，再决定是否调整排序。
 
-## How to Read Results
+`holdout-09` 和 `holdout-10` 同样发生旧标签未撤销的现象，分别涉及软件用途和净化器放置房间。这三例先留作回归证据。根据它们修复解析规则后，须另建未参与调试的新情境再验证。
 
-- If Task Success Rate improves with acceptable latency and cost, the draft-verifier workflow is promising.
-- If latency improves but User Correction Rate increases, the workflow may be over-optimizing for speed.
-- If Draft Acceptance Rate is low, the draft path is likely not mature enough to justify additional orchestration.
-- If Tool Error Rate is high, workflow-level conclusions may be confounded by tool instability.
+### 案例 C · 审核候选的策略
 
-## MVP Interpretation Guidance
+Balanced 在两版工具下均通过 24/30 题。它会在选择前自行核对所有查询标签，因此与直接采用首项的策略表现不同。这一现象来自规则模拟，真实模型是否自行完成复核仍需测量。
 
-At the MVP stage, results should be presented as directional evidence rather than production-grade truth. The value of the experiment is that it creates a structured way to discuss agent tradeoffs with product, engineering, and infra stakeholders.
+## 复现步骤
 
-## Portfolio Framing
+```sh
+corepack pnpm install --frozen-lockfile
+corepack pnpm run eval --split dev
+corepack pnpm run eval --split holdout --save
+corepack pnpm test
+```
 
-For interview use, the strongest takeaway is not only that the system can display metrics, but that it frames the right product question:
+在「实验记录」中打开同一批次，对比 Fast 的原版和改版，点击退化列表中的场景核对工具参数和目标约束。切换两组的位置，可检查退回原版时是否新增无解误荐。
 
-How should teams evaluate whether a more complex agent architecture actually creates user and business value?
+## 旧版评分偏差的复核
+
+在[原版本 2dda275](https://github.com/lcxyalcx/SpecAgent-Lab/tree/2dda275010eef291bfcb272d60f77134d2374628)上用原 60 题、两套工作流产生 120 条模拟记录。逐条重放原启发式评分函数，保留输出、工具状态与题目，仅移除传入的校验器置信度和接受信息。以百分制计，草稿校验相对单代理的平均分差从 +0.93 变为 −0.46。40 对四轮回答和工具输入输出状态相同的记录在移除该信号后都恢复同分。
+
+新版经典工作流加入了逐轮对齐、同答同分、未来追问隔离和业务工具错误测试。由于模拟回复与评分规则均已变化，旧版的启发式分数不可直接与当前版本或商品任务通过率比较。详见[经典工作流验证](legacy.md)和[回归测试](../tests/legacy.test.ts)。

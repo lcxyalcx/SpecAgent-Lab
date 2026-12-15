@@ -1,3 +1,5 @@
+import { benchmarkTaskLibrary } from "../src/lib/benchmark/tasks";
+import { aiProviderSchema } from "../src/lib/ai/config";
 import { runBenchmark, type BenchmarkMode, type BenchmarkModelProfile } from "../src/lib/benchmark/runner";
 import { getAiProvider } from "../src/lib/ai/provider";
 import type { ApiProviderConfigInput } from "../src/lib/ai/config";
@@ -35,11 +37,18 @@ async function main() {
     modelProfile: options.modelProfile,
   });
 
-  const verification = summarizeBenchmarkVerification({
-    provider,
-    aggregates: result.aggregates,
-    results: result.results,
-  });
+  const verification = summarizeBenchmarkVerification(result);
+  const executed = result.results.length;
+  const totalTurns = result.results.reduce((count, row) => count + row.turnCount, 0);
+  const expectedTurns = new Map(benchmarkTaskLibrary.map(task => [task.id, 1 + task.followUpTurns.length]));
+  const invalidRuns = result.results.filter(row =>
+    row.status !== "succeeded" || row.provider !== provider ||
+    row.turnCount !== expectedTurns.get(row.taskId) || row.turnTraces.length !== row.turnCount ||
+    row.turnTraces.some((turn, i) => turn.turnNumber !== i + 1 || !turn.assistantResponse.trim()) ||
+    !Number.isFinite(row.metrics.taskSuccessScore) ||
+    (!options.persistRuns && row.persisted));
+  console.log(`Executed ${executed} runs, ${totalTurns} turns, ${invalidRuns.length} invalid runs.`);
+  if (provider === "lab_sim") console.log("Simulated metrics only. No remote speed measurement.");
 
   console.log(`Verification: ${verification.status}`);
   console.log(verification.message);
@@ -69,6 +78,9 @@ async function main() {
         `- ${row.taskId}`,
         row.mode,
         `turns=${row.turnCount}`,
+        `method=${row.metrics.evaluationMethod}`,
+        `fallback=${row.metrics.evaluationFallback ?? "none"}`,
+        `workflowFallbacks=${row.metrics.workflowFallbacks.join(",") || "none"}`,
         `total=${row.metrics.latencyMs}ms`,
         `perTurn=${row.metrics.averageTurnLatencyMs}ms`,
         `compression=${formatPercent(row.metrics.averageCompressionRatio)}`,
@@ -84,7 +96,9 @@ async function main() {
     `Storage: ${result.storage.target}${result.persistenceIssue ? ` (${result.persistenceIssue})` : ""}`,
   );
 
-  if (verification.status === "FAIL") {
+  if (verification.status === "FAIL" || invalidRuns.length > 0 ||
+      executed !== options.taskIds.length * options.modes.length ||
+      (options.persistRuns ? !result.persisted : result.storage.target !== "none")) {
     process.exitCode = 1;
   }
 }
@@ -106,10 +120,15 @@ function parseArgs(argv: string[]): CliOptions {
     const arg = argv[index];
     const next = argv[index + 1];
 
+    if (arg === "--all") {
+      options.taskIds = benchmarkTaskLibrary.map(task => task.id);
+      continue;
+    }
+
     if (arg === "--provider" && next) {
       options.providerConfig = {
         ...options.providerConfig,
-        provider: next as NonNullable<ApiProviderConfigInput>["provider"],
+        provider: aiProviderSchema.parse(next),
       };
       index += 1;
       continue;
@@ -146,7 +165,10 @@ function parseArgs(argv: string[]): CliOptions {
       options.modes = next
         .split(",")
         .map((value) => value.trim())
-        .filter((value): value is BenchmarkMode => value === "baseline" || value === "draft_verifier");
+        .map(value => {
+          if (value !== "baseline" && value !== "draft_verifier") throw new Error("Unknown benchmark mode.");
+          return value;
+        });
       index += 1;
       continue;
     }
@@ -184,6 +206,7 @@ function parseArgs(argv: string[]): CliOptions {
       index += 1;
       continue;
     }
+    throw new Error("Unknown or incomplete argument.");
   }
 
   return options;

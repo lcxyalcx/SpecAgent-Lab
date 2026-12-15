@@ -1,6 +1,6 @@
 {
   "name": "specagent-lab",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "packageManager": "pnpm@10.33.0",
   "scripts": {
@@ -10,6 +10,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "eval": "tsx scripts/run-assessment.ts",
     "verify:spec-workflow": "tsx scripts/verify-spec-workflow.ts",
     "prisma:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

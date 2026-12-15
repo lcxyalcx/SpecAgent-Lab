@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { isKnownModelCompatibleWithProvider } from "@/lib/ai/catalog";
 import { apiProviderConfigSchema } from "@/lib/ai/config";
 import { getAiProvider, hasAiProviderCredentials } from "@/lib/ai/provider";
 import { runBenchmark } from "@/lib/benchmark/runner";
@@ -13,11 +14,12 @@ const benchmarkRunRequestSchema = z.object({
   taskIds: z
     .array(z.string().min(1))
     .min(1)
-    .max(10),
+    .max(10).refine(ids => new Set(ids).size === ids.length),
   modes: z
     .array(z.enum(["baseline", "draft_verifier"]))
     .min(1)
-    .max(2),
+    .max(2).refine(modes => new Set(modes).size === modes.length),
+  persistRuns: z.boolean().default(true),
   useLlmJudge: z.boolean().optional(),
   modelProfile: z
     .object({
@@ -59,7 +61,16 @@ export async function POST(request: Request) {
   const { taskIds, modes, useLlmJudge, modelProfile, providerConfig } = parsedRequest.data;
   const validTaskIds = new Set(benchmarkTaskLibrary.map((task) => task.id));
   const invalidTaskIds = taskIds.filter((taskId) => !validTaskIds.has(taskId));
-  const provider = getAiProvider(providerConfig);
+  let provider;
+  try {
+    provider = getAiProvider(providerConfig);
+  } catch {
+    return NextResponse.json({ error: "服务端模型提供商配置无效。" }, { status: 503 });
+  }
+  if (Object.values(modelProfile ?? {}).some(model =>
+    model && !isKnownModelCompatibleWithProvider(model, provider))) {
+    return NextResponse.json({ error: "模型与提供商不匹配。" }, { status: 400 });
+  }
 
   if (invalidTaskIds.length > 0) {
     return NextResponse.json(
@@ -88,14 +99,16 @@ export async function POST(request: Request) {
   }
 
   try {
-    let databaseState = await getDatabaseState();
+    const { persistRuns } = parsedRequest.data;
+    let databaseState = persistRuns ? await getDatabaseState() : null;
     const result = await runBenchmark({
       taskIds,
       modes,
       useLlmJudge,
       modelProfile,
       providerConfig,
-      persistRuns: databaseState.available,
+      persistRuns,
+      databaseAvailable: databaseState?.available,
     });
     let storage = result.storage;
 
@@ -105,11 +118,11 @@ export async function POST(request: Request) {
 
     if (
       (storage.target === "file" || storage.target === "mixed") &&
-      databaseState.message
+      databaseState?.configured && databaseState.message
     ) {
       storage = buildStorageInfo(
         storage.target,
-        `${buildStorageInfo(storage.target).message} 当前数据库状态：${databaseState.message}`,
+        `${storage.message} 当前数据库状态：${databaseState.message}`,
       );
     }
 

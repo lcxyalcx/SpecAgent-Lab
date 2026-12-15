@@ -1,4 +1,6 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+import { mkdir, readFile, rename, rmdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import {
@@ -156,13 +158,13 @@ async function ensureStoreDir() {
   await mkdir(getFileStoreDir(), { recursive: true });
 }
 
-async function readStore(): Promise<FileStore> {
+async function readStore(forUpdate = false): Promise<FileStore> {
   try {
     const raw = await readFile(getFileStorePath(), "utf8");
     const parsed = JSON.parse(raw) as Partial<FileStore>;
 
-    if (!Array.isArray(parsed.runs)) {
-      return emptyStore();
+    if (!Array.isArray(parsed.runs) || parsed.version !== FILE_STORE_VERSION) {
+      throw new Error("Invalid or unsupported run store.");
     }
 
     return {
@@ -186,6 +188,7 @@ async function readStore(): Promise<FileStore> {
       return emptyStore();
     }
 
+    if (forUpdate) throw error;
     console.error("Failed to read file-backed run store", {
       error: error instanceof Error ? error.message : "Unknown error",
     });
@@ -196,13 +199,37 @@ async function readStore(): Promise<FileStore> {
 async function writeStore(store: FileStore) {
   await ensureStoreDir();
   const targetPath = getFileStorePath();
-  const tempPath = `${targetPath}.tmp`;
-  await writeFile(tempPath, JSON.stringify(store, null, 2), "utf8");
-  await rename(tempPath, targetPath);
+  const tempPath = `${targetPath}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(tempPath, JSON.stringify(store), { encoding: "utf8", flag: "wx" });
+    await rename(tempPath, targetPath);
+  } finally {
+    await unlink(tempPath).catch(() => undefined);
+  }
 }
 
 async function withWriteLock<T>(work: () => Promise<T>): Promise<T> {
-  const pending = fileStoreWriteQueue.then(work, work);
+  // Next.js workers do not share module globals. Serialize read-modify-write
+  // across processes with an exclusive directory on the same filesystem.
+  const pending = fileStoreWriteQueue.then(async () => {
+    await ensureStoreDir();
+    const lockPath = getFileStorePath() + ".lock";
+    const deadline = Date.now() + 10_000;
+    for (;;) {
+      try {
+        await mkdir(lockPath);
+        break;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST" || Date.now() > deadline) throw error;
+        await delay(20 + Math.floor(Math.random() * 40));
+      }
+    }
+    try {
+      return await work();
+    } finally {
+      await rmdir(lockPath);
+    }
+  });
   fileStoreWriteQueue = pending.then(
     () => undefined,
     () => undefined,
@@ -283,7 +310,7 @@ export async function persistRunRecordToFile(
   const record = buildFileStoredRun(input);
 
   await withWriteLock(async () => {
-    const store = await readStore();
+    const store = await readStore(true);
     const remaining = store.runs.filter((run) => run.id !== record.id);
     store.runs = trimRuns([record, ...remaining]);
     store.updatedAt = new Date().toISOString();
@@ -321,6 +348,9 @@ function toNullableDate(value: string | null) {
 
 export function toDashboardRunRow(run: FileStoredRun) {
   return {
+    input: run.input,
+    status: run.status,
+    storage: "file" as const,
     id: run.id,
     name: run.name,
     createdAt: toDate(run.createdAt),

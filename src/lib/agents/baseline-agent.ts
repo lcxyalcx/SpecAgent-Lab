@@ -1,3 +1,4 @@
+import { toolOutcome } from "@/lib/agents/tool-outcome";
 import { generateText, stepCountIs } from "ai";
 
 import type { ApiProviderConfigInput } from "@/lib/ai/config";
@@ -47,6 +48,7 @@ export type BaselineAgentInput = {
 
 export type RunToolCallRecord = {
   toolCallId: string;
+  turnNumber?: number;
   toolName: string;
   stepNumber: number | null;
   input: unknown;
@@ -120,13 +122,15 @@ export async function runBaselineAgent(
           stepNumber: event.stepNumber ?? null,
           input: event.toolCall.input,
           output: event.success ? event.output : null,
-          success: event.success,
           latencyMs: Math.round(event.durationMs),
-          error: event.success ? null : formatUnknownError(event.error),
+          ...(event.success
+            ? toolOutcome(event.output)
+            : { success: false, error: formatUnknownError(event.error) }),
         });
       },
     });
 
+    if (!result.text.trim()) throw new Error("Empty baseline response.");
     const finishedAt = new Date();
     const usage = normalizeUsage({
       inputTokens: result.totalUsage.inputTokens,
