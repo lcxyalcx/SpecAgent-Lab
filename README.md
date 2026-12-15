@@ -41,21 +41,20 @@ A family is planning eight days in Japan. Watch what happens when a simple itine
 
 [Lab Sim](src/lib/agents/lab-sim.ts) uses deterministic rules. The [workflow check](docs/legacy.md) returned `PARTIAL`. The counts describe routing decisions. Live latency, token use and cost still need measurement.
 
-<details>
-<summary><strong>🎯 Six targets for the live comparison</strong></summary>
+### 📋 Acceptance criteria for the live comparison
 
-| Metric | Target | How to verify it |
+Product acceptance requires evidence for all six criteria. An automated [`PASS`](src/lib/benchmark/verification.ts) covers only part of this review. The first three metrics compare both workflows on the same tasks, using the single agent as the baseline.
+
+| Metric | Acceptance threshold | How to verify it |
 | --- | ---: | --- |
-| Mean end-to-end latency | 25% lower | Compare elapsed agent time per four-turn conversation. |
-| Mean inference cost per task | 35% lower | Use billed usage across all answering stages, excluding the judge. |
-| Context tokens per task | 40% fewer | Sum history and memory tokens across all model calls, including rewrites. |
+| Mean end-to-end latency | At least 25% lower | Compare elapsed agent time per four-turn conversation. |
+| Mean inference cost per task | At least 35% lower | Use billed usage across all answering stages, excluding the judge. |
+| Context tokens per task | At least 40% fewer | Sum history and memory tokens across all model calls, including rewrites. |
 | Verifier intervention rate | ≤ 50% | Divide reviewed turns by all turns in the draft-and-verify group. |
 | Mean task score | Drop ≤ 0.03 | Compare paired scores on the same 0–1 scale. |
 | Human–judge agreement | ≥ 85% | Count exact matches on independently scored examples using the same rating scale. |
 
-The first three targets compare draft and verify with the single-agent baseline. At the current sample size, a 50% review rate would mean reviewing **94 fewer turns**. Check the quality of those turns before changing the handoff rule.
-
-</details>
+At 480 turns, the 50% threshold allows up to 240 reviews. That’s **94 fewer** than the local replay recorded. Check whether the additional drafts that bypass review still meet the quality criterion.
 
 <a name="quick-start"></a>
 
