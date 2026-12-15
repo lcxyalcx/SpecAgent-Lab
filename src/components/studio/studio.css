@@ -699,11 +699,7 @@
 }
 .ev.ev-drawer {
   position: fixed;
-  top: 0;
-  left: 0;
   width: 260px;
-  translate: none;
-  transform: none;
   border-radius: 0;
 }
 .ev .ev-stack,

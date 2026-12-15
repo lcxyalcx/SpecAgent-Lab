@@ -238,7 +238,10 @@ export function Frame({
       </aside>
       {drawer && (
         <Dialog open onOpenChange={setDrawer}>
-          <DialogContent aria-describedby={undefined} className="ev ev-drawer">
+          <DialogContent
+            aria-describedby={undefined}
+            className="ev ev-drawer left-0 top-0 translate-x-0 translate-y-0"
+          >
             <DialogTitle className="sr-only">工作台导航</DialogTitle>
             <Sidebar section={section} close={() => setDrawer(false)} />
           </DialogContent>
