@@ -5,20 +5,25 @@ import { isKnownModelCompatibleWithProvider } from "@/lib/ai/catalog";
 import { apiProviderConfigSchema } from "@/lib/ai/config";
 import { getAiProvider, hasAiProviderCredentials } from "@/lib/ai/provider";
 import { runBenchmark } from "@/lib/benchmark/runner";
-import { benchmarkTaskLibrary } from "@/lib/benchmark/tasks";
+import { MAX_BENCHMARK_TASKS } from "@/lib/benchmark/task-categories";
+import { getBenchmarkTasks } from "@/lib/benchmark/tasks";
+import { translate } from "@/lib/locale";
 import { getDatabaseState } from "@/lib/db";
 import { buildDatabaseState } from "@/lib/database-state";
 import { buildStorageInfo } from "@/lib/persistence/state";
 
 const benchmarkRunRequestSchema = z.object({
+  locale: z.enum(["en", "zh"]).default("en"),
   taskIds: z
     .array(z.string().min(1))
     .min(1)
-    .max(10).refine(ids => new Set(ids).size === ids.length),
+    .max(MAX_BENCHMARK_TASKS)
+    .refine((ids) => new Set(ids).size === ids.length),
   modes: z
     .array(z.enum(["baseline", "draft_verifier"]))
     .min(1)
-    .max(2).refine(modes => new Set(modes).size === modes.length),
+    .max(2)
+    .refine((modes) => new Set(modes).size === modes.length),
   persistRuns: z.boolean().default(true),
   useLlmJudge: z.boolean().optional(),
   modelProfile: z
@@ -40,42 +45,72 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json(
       {
-        error: "请求体不是合法的 JSON。",
+        error: "The request body must be valid JSON.",
       },
       { status: 400 },
     );
   }
 
   const parsedRequest = benchmarkRunRequestSchema.safeParse(requestBody);
+  const t = translate(
+    requestBody &&
+      typeof requestBody === "object" &&
+      "locale" in requestBody &&
+      requestBody.locale === "zh"
+      ? "zh"
+      : "en",
+  );
 
   if (!parsedRequest.success) {
     return NextResponse.json(
       {
-        error: "批量测试请求参数不完整或格式不正确。",
+        error: t(
+          "Check the tasks, workflows and model settings.",
+          "请检查任务、工作流、语言和模型设置。",
+        ),
         details: parsedRequest.error.flatten(),
       },
       { status: 400 },
     );
   }
 
-  const { taskIds, modes, useLlmJudge, modelProfile, providerConfig } = parsedRequest.data;
-  const validTaskIds = new Set(benchmarkTaskLibrary.map((task) => task.id));
+  const { locale, taskIds, modes, useLlmJudge, modelProfile, providerConfig } = parsedRequest.data;
+  const validTaskIds = new Set(getBenchmarkTasks(locale).map((task) => task.id));
   const invalidTaskIds = taskIds.filter((taskId) => !validTaskIds.has(taskId));
   let provider;
   try {
     provider = getAiProvider(providerConfig);
   } catch {
-    return NextResponse.json({ error: "服务端模型提供商配置无效。" }, { status: 503 });
+    return NextResponse.json(
+      {
+        error: t(
+          "Check the model provider configured on the server.",
+          "请检查服务器上的模型服务配置。",
+        ),
+      },
+      { status: 503 },
+    );
   }
-  if (Object.values(modelProfile ?? {}).some(model =>
-    model && !isKnownModelCompatibleWithProvider(model, provider))) {
-    return NextResponse.json({ error: "模型与提供商不匹配。" }, { status: 400 });
+  if (
+    Object.values(modelProfile ?? {}).some(
+      (model) => model && !isKnownModelCompatibleWithProvider(model, provider),
+    )
+  ) {
+    return NextResponse.json(
+      {
+        error: t(
+          "The selected model is unavailable from this provider.",
+          "当前服务商不支持所选模型。",
+        ),
+      },
+      { status: 400 },
+    );
   }
 
   if (invalidTaskIds.length > 0) {
     return NextResponse.json(
       {
-        error: "存在无法识别的任务 ID。",
+        error: t("One or more task IDs are unknown.", "有任务 ID 无效，请重新选择。"),
         invalidTaskIds,
       },
       { status: 400 },
@@ -87,12 +122,15 @@ export async function POST(request: Request) {
       {
         error:
           provider === "siliconflow"
-            ? "当前未配置 SILICONFLOW_API_KEY。请在部署环境变量中填写，或先在首页保存浏览器侧 API 配置。"
-            : "当前未配置 OPENAI_API_KEY。请在部署环境变量中填写，或先在首页保存浏览器侧 API 配置。",
-        code:
-          provider === "siliconflow"
-            ? "SILICONFLOW_NOT_CONFIGURED"
-            : "OPENAI_NOT_CONFIGURED",
+            ? t(
+                "Save a key in API settings or set SILICONFLOW_API_KEY.",
+                "请在 API 设置中保存密钥，或配置 SILICONFLOW_API_KEY。",
+              )
+            : t(
+                "Save a key in API settings or set OPENAI_API_KEY.",
+                "请在 API 设置中保存密钥，或配置 OPENAI_API_KEY。",
+              ),
+        code: provider === "siliconflow" ? "SILICONFLOW_NOT_CONFIGURED" : "OPENAI_NOT_CONFIGURED",
       },
       { status: 503 },
     );
@@ -100,8 +138,9 @@ export async function POST(request: Request) {
 
   try {
     const { persistRuns } = parsedRequest.data;
-    let databaseState = persistRuns ? await getDatabaseState() : null;
+    let databaseState = persistRuns ? await getDatabaseState(locale) : null;
     const result = await runBenchmark({
+      locale,
       taskIds,
       modes,
       useLlmJudge,
@@ -113,16 +152,18 @@ export async function POST(request: Request) {
     let storage = result.storage;
 
     if (result.persistenceIssue) {
-      databaseState = buildDatabaseState("unavailable", result.persistenceIssue);
+      databaseState = buildDatabaseState("unavailable", result.persistenceIssue, locale);
     }
 
     if (
       (storage.target === "file" || storage.target === "mixed") &&
-      databaseState?.configured && databaseState.message
+      databaseState?.configured &&
+      databaseState.message
     ) {
       storage = buildStorageInfo(
         storage.target,
-        `${storage.message} 当前数据库状态：${databaseState.message}`,
+        `${storage.message} ${t("Database status", "数据库状态")} · ${databaseState.message}`,
+        locale,
       );
     }
 
@@ -138,7 +179,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       {
-        error: "无法启动当前批量测试。",
+        error: t("Could not start the batch.", "批量测试启动失败。"),
       },
       { status: 500 },
     );

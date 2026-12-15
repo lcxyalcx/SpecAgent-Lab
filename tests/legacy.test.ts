@@ -17,7 +17,8 @@ import {
   parseJudgeJson,
   type BenchmarkEvaluationInput,
 } from "../src/lib/benchmark/evaluator";
-import { runBenchmark } from "../src/lib/benchmark/runner";
+import { runBenchmark, type BenchmarkRunnerResult } from "../src/lib/benchmark/runner";
+import { benchmarkCategories } from "../src/lib/benchmark/task-categories";
 import { benchmarkTaskLibrary } from "../src/lib/benchmark/tasks";
 import { summarizeBenchmarkVerification } from "../src/lib/benchmark/verification";
 import { buildDashboardPayload, normalizeDbRun } from "../src/lib/dashboard/build-payload";
@@ -124,17 +125,72 @@ test("Lab Sim follows the latest visible budget while preserving the prior trip 
       systemPrompt: "",
       userPrompt,
       enabledTools: ["calculator"],
-      conversation: [{ role: "user", content: "行程 8 天，预算 24000 元" }],
+      conversation: [{ role: "user", content: "An 8-day trip with a budget of 24,000 CNY" }],
       model: "specagent/lab-sim-balanced",
     });
-  const a = await agent("预算改为 16000 元");
-  const b = await agent("预算改为 8000 元");
+  const a = await agent("Set the budget to 16,000 CNY");
+  const b = await agent("Set the budget to 8,000 CNY");
   assert.match(a.outputText, /2000\.0/);
   assert.match(b.outputText, /1000\.0/);
   assert.deepEqual(b.toolCalls[0].input, { expression: "8000/8" });
 });
 
-test("API enforces unique task/mode selections, a ten-task cap and explicit no-save", async () => {
+test("both workflows keep the same budget caps, trip lengths and evidence in English and Chinese", async () => {
+  for (const locale of ["en", "zh"] as const) {
+    const response = await POST(
+      new Request("http://localhost/api/benchmark/run", {
+        method: "POST",
+        body: JSON.stringify({
+          // Omitting locale must still run the English cases.
+          locale: locale === "zh" ? locale : undefined,
+          taskIds: [
+            "travel-japan-family-rail",
+            "recommend-laptop-hybrid-work",
+            "travel-greater-bay-business",
+          ],
+          modes: ["baseline", "draft_verifier"],
+          persistRuns: false,
+          providerConfig,
+        }),
+      }),
+    );
+    assert.equal(response.status, 200);
+    const data: BenchmarkRunnerResult = await response.json();
+    assert.equal(data.locale, locale);
+    assert.equal(data.results.length, 6);
+    for (const row of data.results) {
+      assert.equal(row.status, "succeeded");
+      assert.equal(row.locale, locale);
+      if (row.taskId === "recommend-laptop-hybrid-work") {
+        assert.match(row.outputText, locale === "zh" ? /预算上限为 10000/ : /Budget limit: 10000/);
+      } else if (row.taskId === "travel-greater-bay-business") {
+        // "The first two days" are one part of the four-day trip.
+        assert.match(row.outputText, locale === "zh" ? /行程共 4 天/ : /Allow 4 days/);
+      } else {
+        const calculator = row.toolCalls.find((call) => call.toolName === "calculator");
+        assert.equal(calculator?.turnNumber, 4);
+        assert.deepEqual(calculator?.input, { expression: "25000/8" });
+        assert.match(row.outputText, /3125\.0/);
+        assert.match(
+          row.outputText,
+          locale === "zh" ? /灵活安排行程/ : /Adaptive itinerary playbook/,
+        );
+      }
+      const searches = row.toolCalls.filter((call) => call.toolName === "mockSearch");
+      assert.ok(searches.length > 0);
+      for (const call of searches) {
+        const { results } = call.output as { results: Array<{ title: string; snippet: string }> };
+        assert.ok(results.length > 0);
+        for (const doc of results) {
+          assert.equal(/\p{Script=Han}/u.test(doc.title), locale === "zh");
+          assert.equal(/\p{Script=Han}/u.test(doc.snippet), locale === "zh");
+        }
+      }
+    }
+  }
+});
+
+test("API accepts a full category, caps batches at 12 and rejects duplicates", async () => {
   const request = (taskIds: string[], modes = ["baseline"]) =>
     POST(
       new Request("http://localhost/api/benchmark/run", {
@@ -143,14 +199,23 @@ test("API enforces unique task/mode selections, a ten-task cap and explicit no-s
       }),
     );
   assert.equal(
-    (await request(benchmarkTaskLibrary.slice(0, 11).map((task) => task.id))).status,
+    (await request(benchmarkTaskLibrary.slice(0, 13).map((task) => task.id))).status,
     400,
   );
   assert.equal((await request([first.id, first.id])).status, 400);
   assert.equal((await request([first.id], ["baseline", "baseline"])).status, 400);
-  const response = await request([first.id]);
+  const ids = benchmarkCategories
+    .find((group) => group.id === "data-analysis")!
+    .tasks.map((task) => task.id);
+  assert.equal(ids.length, 12);
+  const response = await request(ids, ["baseline", "draft_verifier"]);
   assert.equal(response.status, 200);
   const data = await response.json();
+  assert.equal(data.results.length, 24);
+  assert.deepEqual(
+    new Set(data.results.map((row: { taskId: string }) => row.taskId)),
+    new Set(ids),
+  );
   assert.equal(data.provider, "lab_sim");
   assert.equal(data.storage.target, "none");
 });
@@ -158,6 +223,12 @@ test("API enforces unique task/mode selections, a ten-task cap and explicit no-s
 test("all 60 tasks complete in matched pairs with no future leakage or speed PASS", async () => {
   const taskIds = benchmarkTaskLibrary.map((task) => task.id);
   assert.equal(taskIds.length, 60);
+  assert.equal(new Set(taskIds).size, 60);
+  assert.deepEqual(
+    benchmarkCategories.map((c) => c.tasks.length),
+    [12, 12, 12, 12, 12],
+  );
+  assert.doesNotMatch(JSON.stringify(benchmarkTaskLibrary), /\p{Script=Han}/u);
   const result = await runBenchmark({
     taskIds,
     modes: ["baseline", "draft_verifier"],
@@ -167,6 +238,7 @@ test("all 60 tasks complete in matched pairs with no future leakage or speed PAS
   assert.equal(result.results.length, 120);
   assert.equal(result.storage.target, "none");
   for (const row of result.results) {
+    assert.doesNotMatch(JSON.stringify(row), /\p{Script=Han}/u, row.taskId);
     const task = benchmarkTaskLibrary.find((task) => task.id === row.taskId)!;
     assert.equal(row.status, "succeeded");
     assert.equal(row.persisted, false);
@@ -178,7 +250,7 @@ test("all 60 tasks complete in matched pairs with no future leakage or speed PAS
       [task.initialPrompt, ...task.followUpTurns],
     );
     for (const [i, turn] of row.turnTraces.entries()) {
-      assert.ok(!turn.assistantResponse.includes(task.expectedOutcome.replace(/。$/, "")));
+      assert.ok(!turn.assistantResponse.includes(task.expectedOutcome.replace(/\.$/, "")));
       assert.ok(
         task.followUpTurns.slice(i).every((future) => !turn.assistantResponse.includes(future)),
       );
@@ -238,7 +310,7 @@ test("dashboard selects a single batch and provider, weighting errors by calls",
   assert.equal(data.overview.totalRuns, 2);
   assert.equal(data.overview.toolErrorRate, 2 / 7);
   assert.match(data.batchLabel, /lab_sim/);
-  assert.match(data.productInsight, /模拟/);
+  assert.match(data.productInsight, /Lab Sim/);
 });
 
 test("isolated file store preserves concurrent process writes and refuses corrupt JSON", async () => {

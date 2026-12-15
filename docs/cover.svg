@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 285" width="1200" height="285" role="img" aria-labelledby="brand">
-  <title id="brand">SpecAgent Lab · 中文多轮 Agent 评测与诊断工作台</title>
+  <title id="brand">SpecAgent Lab · Multi-turn Agent Evaluation</title>
   <rect width="1200" height="285" rx="19" fill="#f6f3ec"/>
-  <g font-family="Georgia, Times New Roman, Noto Serif SC, Songti SC, SimSun, serif" fill="#2e2a25">
+  <g font-family="Georgia, Times New Roman, serif" fill="#2e2a25">
     <text x="75" y="147" font-size="96" letter-spacing="-4">SpecAgent <tspan fill="#b65232" font-style="italic">Lab</tspan></text>
-    <text x="81" y="210" font-size="30" fill="#514b41" letter-spacing="1">中文多轮 Agent 评测与诊断工作台</text>
+    <text x="81" y="210" font-size="30" fill="#514b41" letter-spacing="1">Multi-turn Agent Evaluation</text>
   </g>
   <path d="M536 169q66-11 112-5m-90 8 64-2" fill="none" stroke="#cc7352" stroke-linecap="round" stroke-width="3"/>
   <svg x="822" y="28" width="310" height="224" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 198" fill="none" stroke="#342e27" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
-  <title>小谱用放大镜检查一段对话</title>
+  <title>Scout checks a conversation with a magnifying glass</title>
   <style>
     @media (prefers-reduced-motion:no-preference) {
       .blink {transform-origin:130px 79px; animation: peek 4.5s ease-in-out 1}

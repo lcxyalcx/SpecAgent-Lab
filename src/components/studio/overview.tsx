@@ -1,55 +1,46 @@
+import { useLocale } from "@/components/locale";
+import { studioLabels } from "./labels";
 import { useMemo, useState } from "react";
 import { ArrowRight, ArrowUpRight, GitCompareArrows, ChevronRight } from "lucide-react";
-import { compare, issueLabels, summarize } from "@/lib/assessment/stats";
+import { compare, summarize } from "@/lib/assessment/stats";
 import type { Arm, Experiment, Issue, Summary } from "@/lib/assessment/types";
-import {
-  armName,
-  date,
-  modelName,
-  pairFor,
-  pct,
-  pp,
-  primaryIssue,
-  splits,
-  strategies,
-  time,
-  usd,
-  type Pair,
-  type ViewData,
-} from "./labels";
+import { pairFor, pct, primaryIssue, time, usd, type Pair, type ViewData } from "./labels";
 import { Action, Panel, Pick, Tag } from "./ui";
 
 function Metrics({ summary, baseline }: { summary: Summary; baseline?: Summary }) {
+  const { locale } = useLocale();
+  const { countLabel, pp, tr } = studioLabels(locale);
+
   const items = [
     {
-      label: "会话通过率",
+      label: tr("Task pass rate", "任务通过率"),
       value: pct(summary.passRate),
       detail: baseline ? (
         <span className={summary.passRate >= baseline.passRate ? "ev-up" : "ev-down"}>
-          {pp(summary.passRate - baseline.passRate)} <span className="ev-muted">较基线</span>
+          {pp(summary.passRate - baseline.passRate)}{" "}
+          <span className="ev-muted">{tr("vs. baseline", "相比基线")}</span>
         </span>
       ) : (
-        summary.passed + " / " + summary.total + " 通过"
+        summary.passed + " / " + summary.total + " passed"
       ),
     },
     {
-      label: "失败案例",
+      label: tr("Failed runs", "失败次数"),
       value: summary.total - summary.passed,
       detail:
-        "共 " +
-        summary.total +
-        " 条会话" +
-        (summary.errors ? " · " + summary.errors + " 次异常" : ""),
+        tr("Out of ", "共 ") +
+        countLabel(summary.total, "run") +
+        (summary.errors ? " · " + countLabel(summary.errors, "error") : ""),
     },
     {
-      label: "P95 耗时",
+      label: tr("P95 latency", "P95 延迟"),
       value: time(summary.p95),
       detail: "P50  " + time(summary.p50),
     },
     {
-      label: "平均用量",
+      label: tr("Avg. tokens", "平均用量"),
       value: summary.avgTokens?.toLocaleString() ?? "—",
-      detail: "tokens / 会话",
+      detail: tr("per run", "每次运行的 token 数"),
     },
   ];
   return (
@@ -66,6 +57,9 @@ function Metrics({ summary, baseline }: { summary: Summary; baseline?: Summary }
 }
 
 function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
+  const { locale } = useLocale();
+  const { strategies, armName, turnLabel, tr } = studioLabels(locale);
+
   const [mode, setMode] = useState("cumulative");
   const [hover, setHover] = useState<number | null>(null);
   const rounds = [0, 1, 2, 3];
@@ -91,11 +85,15 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
   const y = (value: number) => ((1 - value) / (4 * step)) * 100;
   return (
     <Panel
-      title="分轮通过率"
+      title={tr("Pass rate by turn", "各轮通过率")}
       actions={
-        <Pick aria-label="分轮统计方式" value={mode} onPick={setMode}>
-          <option value="cumulative">累计通过</option>
-          <option value="round">当轮通过</option>
+        <Pick
+          aria-label={tr("Pass rate calculation", "通过率统计方式")}
+          value={mode}
+          onPick={setMode}
+        >
+          <option value="cumulative">{tr("Cumulative", "累计")}</option>
+          <option value="round">{tr("Per turn", "单轮")}</option>
         </Pick>
       }
     >
@@ -103,8 +101,12 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
         {series.map(({ arm, candidate }) => (
           <span key={arm.id} title={armName(arm)}>
             <i className={candidate ? "ev-candidate" : ""} />
-            {pair.base ? (candidate ? "候选" : "基线") : "当前组"} ·{" "}
-            {pair.base?.model !== pair.candidate.model ? armName(arm) : strategies[arm.strategy]}
+            {pair.base
+              ? candidate
+                ? tr("Candidate", "候选组")
+                : tr("Baseline", "基线组")
+              : tr("Selected", "当前组")}{" "}
+            · {pair.base?.model !== pair.candidate.model ? armName(arm) : strategies[arm.strategy]}
           </span>
         ))}
       </div>
@@ -148,10 +150,12 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
             onBlur={() => setHover(null)}
             onClick={() => setHover(i)}
             aria-label={
-              `第${i + 1}轮 ` + series.map((s) => armName(s.arm) + pct(s.values[i])).join("，")
+              turnLabel(i + 1) +
+              " " +
+              series.map((s) => armName(s.arm) + pct(s.values[i])).join(", ")
             }
           >
-            <span>第 {i + 1} 轮</span>
+            <span>{turnLabel(i + 1)}</span>
             {series.map((s) => (
               <i
                 key={s.arm.id}
@@ -163,7 +167,12 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
               <span className="ev-tooltip">
                 {series.map((s) => (
                   <span key={s.arm.id}>
-                    {pair.base ? (s.candidate ? "候选" : "基线") : "当前组"}　{pct(s.values[i])}
+                    {pair.base
+                      ? s.candidate
+                        ? tr("Candidate", "候选组")
+                        : tr("Baseline", "基线组")
+                      : tr("Selected", "当前组")}{" "}
+                    {pct(s.values[i])}
                   </span>
                 ))}
               </span>
@@ -187,6 +196,9 @@ const palette = [
   "#aea9a0",
 ];
 function Errors({ exp, inspect }: Pick<ViewData, "exp" | "inspect">) {
+  const { locale } = useLocale();
+  const { issueLabels, tr } = studioLabels(locale);
+
   const [focus, setFocus] = useState<Issue | null>(null);
   const counts = new Map<Issue, number>();
   for (const trial of exp.trials.filter((t) => !t.pass)) {
@@ -202,15 +214,17 @@ function Errors({ exp, inspect }: Pick<ViewData, "exp" | "inspect">) {
   });
   return (
     <Panel
-      title="失败原因分布"
+      title={tr("Why runs failed", "失败原因")}
       actions={
         <Action quiet onClick={() => inspect({})}>
-          查看案例
+          {tr("Review cases", "查看案例")}
           <ArrowRight size={14} />
         </Action>
       }
     >
-      <div className="ev-sub">全部实验组 · 按首次失败主因统计</div>
+      <div className="ev-sub">
+        {tr("First failure in each run, across all groups.", "汇总所有组，每次运行只计首次失败。")}
+      </div>
       <div className="ev-breakdown">
         <div
           className="ev-ring"
@@ -218,7 +232,7 @@ function Errors({ exp, inspect }: Pick<ViewData, "exp" | "inspect">) {
         >
           <div>
             <b>{focus && total ? pct((counts.get(focus) ?? 0) / total) : total}</b>
-            {focus ? issueLabels[focus] : "失败会话"}
+            {focus ? issueLabels[focus] : tr("Failed runs", "失败次数")}
           </div>
         </div>
         <div className="ev-causes">
@@ -236,7 +250,7 @@ function Errors({ exp, inspect }: Pick<ViewData, "exp" | "inspect">) {
               <b>{n}</b>
             </button>
           ))}
-          {!total && <span>所有会话均通过</span>}
+          {!total && <span>{tr("Every run passed", "全部通过")}</span>}
         </div>
       </div>
     </Panel>
@@ -248,6 +262,9 @@ function Scout({
   pair: { candidate, base },
   inspect,
 }: Pick<ViewData, "exp" | "pair" | "inspect">) {
+  const { locale } = useLocale();
+  const { countLabel, tr } = studioLabels(locale);
+
   const comparison = useMemo(
     () => (base ? compare(exp, base.id, candidate.id) : null),
     [exp, base, candidate],
@@ -255,16 +272,16 @@ function Scout({
   const trials = exp.trials.filter((t) => t.armId === candidate.id);
   const failure = trials.find((t) => !t.pass);
   const eligible = comparison?.regressed ?? [];
-  const regression = eligible.length > 0 && comparison?.decision !== "证据不足";
+  const regression = eligible.length > 0 && comparison?.total === exp.caseIds.length;
   const label = regression
-    ? `发现 ${eligible.length} 道退化题`
+    ? countLabel(eligible.length, "regression")
     : failure
-      ? "查看首个失败"
-      : "回看通过案例";
+      ? tr("Review first failure", "查看首个失败")
+      : tr("Review a pass", "查看通过案例");
   return (
     <button
       className="ev-scout"
-      aria-label={`小谱 · ${label}`}
+      aria-label={tr("Scout", "小谱") + " · " + label}
       type="button"
       onClick={() =>
         inspect({
@@ -284,6 +301,9 @@ function Scout({
 }
 
 export function Overview({ exp, pair, setPair, inspect }: ViewData) {
+  const { locale } = useLocale();
+  const { splits, strategies, modelName, armName, date, countLabel, tr } = studioLabels(locale);
+
   const { candidate, base } = pair;
   const summary = summarize(exp, candidate.id);
   return (
@@ -291,9 +311,12 @@ export function Overview({ exp, pair, setPair, inspect }: ViewData) {
       <section className="ev-intro">
         <div className="ev-intro-copy">
           <div className="ev-kicker">
-            <span>{exp.provider === "lab_sim" ? "本地模拟" : "真实调用"}</span>
-            {splits[exp.split]} · {exp.caseIds.length} 道题 · {exp.arms.length} 组
-            {exp.id !== "demo" && <time dateTime={exp.createdAt}>{date(exp.createdAt)}</time>}
+            <span>{exp.provider === "lab_sim" ? "Lab Sim" : tr("Live API", "在线模型")}</span>
+            {splits[exp.split]} · {countLabel(exp.caseIds.length, "task")} ·{" "}
+            {countLabel(exp.arms.length, "group")}
+            {!exp.id.startsWith("demo") && (
+              <time dateTime={exp.createdAt}>{date(exp.createdAt)}</time>
+            )}
           </div>
           <h1>
             {exp.name.split(" · ").map((part, i) => (
@@ -304,7 +327,7 @@ export function Overview({ exp, pair, setPair, inspect }: ViewData) {
             ))}
           </h1>
           <Pick
-            aria-label="候选组"
+            aria-label={tr("Candidate group", "候选组")}
             value={candidate.id}
             onPick={(id) => setPair(pairFor(exp, exp.arms.find((a) => a.id === id)!))}
           >
@@ -323,12 +346,12 @@ export function Overview({ exp, pair, setPair, inspect }: ViewData) {
         <Errors key={exp.id} exp={exp} inspect={inspect} />
       </div>
       <Panel
-        title="实验组表现"
+        title={tr("Results by group", "各组结果")}
         actions={
           base && (
             <a className="ev-btn ev-quiet" href="#compare">
               <GitCompareArrows size={15} />
-              配对比较
+              {tr("Compare", "对比分析")}
               <ArrowRight size={14} />
             </a>
           )
@@ -338,13 +361,17 @@ export function Overview({ exp, pair, setPair, inspect }: ViewData) {
           <table>
             <thead>
               <tr>
-                <th>模型</th>
-                <th>工具版本</th>
-                <th>通过率</th>
-                <th>通过 / 总数</th>
-                <th>P95 耗时</th>
-                <th>{exp.provider === "lab_sim" ? "平均 tokens" : "每次成功成本"}</th>
-                <th>失败案例</th>
+                <th>{tr("Model", "模型")}</th>
+                <th>{tr("Tool", "检索策略")}</th>
+                <th>{tr("Pass rate", "通过率")}</th>
+                <th>{tr("Passed / total", "通过 / 总数")}</th>
+                <th>{tr("P95 latency", "P95 延迟")}</th>
+                <th>
+                  {exp.provider === "lab_sim"
+                    ? tr("Avg. tokens", "平均用量")
+                    : tr("Cost per pass", "每次通过成本")}
+                </th>
+                <th>{tr("Failures", "失败")}</th>
               </tr>
             </thead>
             <tbody>
@@ -357,9 +384,11 @@ export function Overview({ exp, pair, setPair, inspect }: ViewData) {
                         {modelName(arm.model)}
                       </button>
                       {arm.id === candidate.id ? (
-                        <Tag tone="good">{base ? "候选" : "当前组"}</Tag>
+                        <Tag tone="good">
+                          {base ? tr("Candidate", "候选组") : tr("Selected", "当前组")}
+                        </Tag>
                       ) : (
-                        arm.id === base?.id && <Tag tone="blue">基线</Tag>
+                        arm.id === base?.id && <Tag tone="blue">{tr("Baseline", "基线组")}</Tag>
                       )}
                     </td>
                     <td>{strategies[arm.strategy]}</td>
@@ -380,7 +409,7 @@ export function Overview({ exp, pair, setPair, inspect }: ViewData) {
                     </td>
                     <td>
                       <button className="ev-link" onClick={() => inspect({ armId: arm.id })}>
-                        {s.total - s.passed} 条 <ChevronRight size={13} />
+                        {s.total - s.passed} <ChevronRight size={13} />
                       </button>
                     </td>
                   </tr>
@@ -391,11 +420,18 @@ export function Overview({ exp, pair, setPair, inspect }: ViewData) {
         </div>
         <div className="ev-foot">
           {exp.provider === "lab_sim"
-            ? "本地模拟只验证评测流程，耗时与用量均为估算，不产生模型费用。"
-            : "每次成功成本不含评委费用，未计价或无成功会话时显示 —。"}
-          P50 和 P95 仅统计完整执行的会话。
+            ? tr(
+                "Local runs use estimated time and token counts. ",
+                "本地运行的耗时和用量为估算值。",
+              )
+            : tr(
+                "Cost excludes judging. A dash means pricing or successful runs are missing. ",
+                "费用不含评审，缺少单价或没有通过任务时显示横线。",
+              )}
+          {tr("P50 and P95 cover completed runs only.", "P50 和 P95 仅统计已完成的运行。")}
           <br />
-          数据集 {exp.datasetVersion} · 评分器 {exp.graderVersion}
+          {tr("Dataset", "数据版本")} {exp.datasetVersion} · {tr("Grader", "判分规则")}{" "}
+          {exp.graderVersion}
         </div>
       </Panel>
     </>

@@ -1,40 +1,58 @@
-import { evalCases } from "@/lib/assessment/cases";
+import { casesFor } from "@/lib/assessment/cases";
 import { runRequest } from "@/lib/assessment/protocol";
-import { runExperiment, selectTasks } from "@/lib/assessment/run";
+import { demoId, runExperiment, selectTasks } from "@/lib/assessment/run";
 import { experimentStore } from "@/lib/assessment/store";
 import type { RunEvent } from "@/lib/assessment/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-const store = experimentStore();
 const headers = { "Cache-Control": "no-store" };
 
 export async function GET(request: Request) {
-  const id = new URL(request.url).searchParams.get("id");
+  const params = new URL(request.url).searchParams;
+  const id = params.get("id");
+  const locale = params.get("locale") ?? "en";
+  if (locale !== "en" && locale !== "zh")
+    return Response.json({ message: "Choose en or zh." }, { status: 400 });
+  const store = experimentStore();
   try {
     if (id !== null) {
       const exp = await store.get(id);
       return exp
         ? Response.json(exp, { headers })
-        : Response.json({ message: "未找到该批次。" }, { status: 404 });
+        : Response.json(
+            { message: locale === "zh" ? "未找到此实验。" : "Experiment not found." },
+            { status: 404 },
+          );
     }
-    const [demo, history] = await Promise.all([store.get("demo"), store.history()]);
-    return Response.json({ cases: evalCases, demo, history }, { headers });
+    const [demo, history] = await Promise.all([store.get(demoId(locale)), store.history(locale)]);
+    return Response.json({ cases: casesFor(locale), demo, history }, { headers });
   } catch {
-    return Response.json({ message: "无法读取实验记录，请检查本地数据目录。" }, { status: 500 });
+    return Response.json(
+      {
+        message:
+          locale === "zh"
+            ? "无法加载实验，请检查数据目录。"
+            : "Could not load experiments. Check the data directory.",
+      },
+      { status: 500 },
+    );
   }
 }
 
 export async function POST(request: Request) {
-  const parsed = runRequest.safeParse(await request.json().catch(() => null));
+  const body = await request.json().catch(() => null);
+  const zh = body?.locale === "zh";
+  const parsed = runRequest.safeParse(body);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     return Response.json(
       {
-        message:
-          issue.code === "custom" && issue.message !== "Invalid input"
+        message: zh
+          ? "请检查实验名称、任务、模型与 API 设置。"
+          : issue.code === "custom" && issue.message !== "Invalid input"
             ? issue.message
-            : "请检查实验名、任务集、模型、供应商和凭证。",
+            : "Check the experiment name, tasks, models and API settings.",
       },
       { status: 400 },
     );
@@ -42,7 +60,10 @@ export async function POST(request: Request) {
   try {
     selectTasks(parsed.data);
   } catch {
-    return Response.json({ message: "所选任务不在当前题集中。" }, { status: 400 });
+    return Response.json(
+      { message: zh ? "请选择当前题集中的任务。" : "Choose tasks from the selected split." },
+      { status: 400 },
+    );
   }
   const abort = new AbortController();
   const signal = AbortSignal.any([request.signal, abort.signal]);
@@ -55,10 +76,15 @@ export async function POST(request: Request) {
       try {
         const experiment = await runExperiment(parsed.data, { signal, onProgress: write });
         signal.throwIfAborted();
-        await store.save(experiment);
+        await experimentStore().save(experiment);
         write({ type: "complete", experiment });
       } catch {
-        write({ type: "error", message: "实验未完整保存，请检查存储目录或重新运行。" });
+        write({
+          type: "error",
+          message: zh
+            ? "无法保存实验，请检查数据目录后重试。"
+            : "The run could not be saved. Check the data directory before retrying.",
+        });
       } finally {
         if (!abort.signal.aborted) controller.close();
       }

@@ -1,3 +1,5 @@
+import { useLocale } from "@/components/locale";
+import { studioLabels } from "./labels";
 import {
   useState,
   type ButtonHTMLAttributes,
@@ -10,7 +12,7 @@ import {
   CheckCheck,
   ChevronDown,
   ChevronRight,
-  Database,
+  LayoutGrid,
   Download,
   FlaskConical,
   GitCompareArrows,
@@ -24,22 +26,25 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
-import { legacyLinks } from "@/components/app/top-nav";
+import { LanguageSwitch } from "@/components/locale";
+import { translate } from "@/lib/locale";
+import { getLegacyLinks } from "@/components/app/top-nav";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
-export const sections = {
-  overview: { title: "评测总览", icon: LayoutDashboard },
-  dataset: { title: "评测集", icon: Database },
-  history: { title: "实验记录", icon: FlaskConical },
-  compare: { title: "配对比较", icon: GitCompareArrows },
-  cases: { title: "案例诊断", icon: ScanSearch },
-  review: { title: "人工盲评", icon: CheckCheck },
-  settings: { title: "API 配置", icon: KeyRound },
-};
+const makeSections = (tr: ReturnType<typeof translate>) => ({
+  overview: { title: tr("Overview", "概览"), icon: LayoutDashboard },
+  dataset: { title: tr("Task library", "任务库"), icon: LayoutGrid },
+  history: { title: tr("Experiment history", "实验记录"), icon: FlaskConical },
+  compare: { title: tr("Compare", "对比分析"), icon: GitCompareArrows },
+  cases: { title: tr("Case review", "案例诊断"), icon: ScanSearch },
+  review: { title: tr("Blind review", "盲评"), icon: CheckCheck },
+  settings: { title: tr("API settings", "API 设置"), icon: KeyRound },
+});
+export const sections = makeSections(translate("en"));
 export type Section = keyof typeof sections;
-export function readSection(): Section {
-  const key = window.location.hash.slice(1);
-  return Object.hasOwn(sections, key) ? (key as Section) : "overview";
+export function readSection(path: string): Section {
+  const key = path.split("/")[0];
+  return Object.hasOwn(sections, key) ? (key as Section) : "dataset";
 }
 
 export function Action({
@@ -165,6 +170,10 @@ export function Failure({ children }: { children: ReactNode }) {
 }
 
 function Sidebar({ section, close }: { section: Section; close?: () => void }) {
+  const { locale } = useLocale();
+  const { tr } = studioLabels(locale);
+
+  const sections = makeSections(tr);
   const item = (key: Section) => {
     const { title, icon: Icon } = sections[key];
     return (
@@ -181,17 +190,17 @@ function Sidebar({ section, close }: { section: Section; close?: () => void }) {
   };
   return (
     <>
-      <a className="ev-brand" href="#overview" onClick={close}>
+      <a className="ev-brand" href="#dataset" onClick={close}>
         <span>
           SpecAgent <em>Lab</em>
         </span>
       </a>
-      <nav className="ev-nav" aria-label="评测工作台">
-        <span>工作空间</span>
-        {item("overview")}
+      <nav className="ev-nav" aria-label={tr("Workspace", "工作区")}>
+        <span>{tr("Workspace", "工作区")}</span>
         {item("dataset")}
         {item("history")}
-        <span>分析与复核</span>
+        <span>{tr("Product evaluations", "商品选型评测")}</span>
+        {item("overview")}
         {item("compare")}
         {item("cases")}
         {item("review")}
@@ -199,11 +208,11 @@ function Sidebar({ section, close }: { section: Section; close?: () => void }) {
       <details className="ev-archive">
         <summary>
           <Library size={17} />
-          经典工具
+          {tr("Scenario tools", "场景工具")}
           <ChevronDown size={14} />
         </summary>
-        <nav className="ev-nav ev-legacy" aria-label="经典工具">
-          {legacyLinks.map(({ href, label }) => (
+        <nav className="ev-nav ev-legacy" aria-label={tr("Scenario tools", "场景工具")}>
+          {getLegacyLinks(locale).map(({ href, label }) => (
             <Link href={href} key={href} prefetch={false}>
               {label}
               <ArrowUpRight size={14} />
@@ -219,16 +228,21 @@ function Sidebar({ section, close }: { section: Section; close?: () => void }) {
 export function Frame({
   section,
   create,
+  toolbar,
   download,
   children,
   busy,
 }: {
   section: Section;
+  toolbar?: ReactNode;
   create: () => void;
   download?: () => void;
   children: ReactNode;
   busy: boolean;
 }) {
+  const { locale } = useLocale();
+  const { tr } = studioLabels(locale);
+
   const [drawer, setDrawer] = useState(false);
   const [compact, setCompact] = useState(false);
   return (
@@ -242,7 +256,9 @@ export function Frame({
             aria-describedby={undefined}
             className="ev ev-drawer left-0 top-0 translate-x-0 translate-y-0"
           >
-            <DialogTitle className="sr-only">工作台导航</DialogTitle>
+            <DialogTitle className="sr-only">
+              {tr("Workspace navigation", "工作区导航")}
+            </DialogTitle>
             <Sidebar section={section} close={() => setDrawer(false)} />
           </DialogContent>
         </Dialog>
@@ -250,40 +266,58 @@ export function Frame({
       <div className="ev-work">
         <header className="ev-toolbar">
           <div className="ev-row">
-            <Action quiet className="ev-menu" aria-label="打开导航" onClick={() => setDrawer(true)}>
+            <Action
+              quiet
+              className="ev-menu"
+              aria-label={tr("Open navigation", "打开导航")}
+              onClick={() => setDrawer(true)}
+            >
               <Menu size={19} />
             </Action>
             <Action
               quiet
               className="ev-collapse"
               aria-expanded={!compact}
-              aria-label={compact ? "展开侧栏" : "收起侧栏"}
+              aria-label={compact ? tr("Show sidebar", "展开侧栏") : tr("Hide sidebar", "收起侧栏")}
               onClick={() => setCompact(!compact)}
             >
               <PanelLeft size={18} />
             </Action>
             <span className="ev-crumb">
-              Agent 评测
+              {section === "dataset" || section === "history"
+                ? tr("Workspace", "工作区")
+                : section === "settings"
+                  ? tr("Settings", "设置")
+                  : tr("Product evaluations", "商品选型评测")}
               <ChevronRight size={13} />
             </span>
-            <strong>{sections[section].title}</strong>
+            <strong>{makeSections(tr)[section].title}</strong>
           </div>
-          <div className="ev-row">
-            <Action
-              quiet
-              className="ev-export"
-              disabled={!download}
-              aria-label="导出实验"
-              title="导出实验"
-              onClick={download}
-            >
-              <Download size={15} />
-              <span className="ev-export-label">导出</span>
-            </Action>
-            <Action primary onClick={create} disabled={!download || busy}>
-              <Plus size={16} />
-              {busy ? "运行中" : "新建实验"}
-            </Action>
+          <div className="ev-end">
+            <LanguageSwitch />
+            {section === "dataset"
+              ? toolbar
+              : section !== "settings" && (
+                  <div className="ev-row">
+                    {section !== "history" && section !== "review" && (
+                      <Action
+                        quiet
+                        className="ev-export"
+                        disabled={!download}
+                        aria-label={tr("Export experiment", "导出实验")}
+                        title={tr("Export experiment", "导出实验")}
+                        onClick={download}
+                      >
+                        <Download size={15} />
+                        <span className="ev-export-label">{tr("Export", "导出")}</span>
+                      </Action>
+                    )}
+                    <Action primary onClick={create} disabled={!download || busy}>
+                      <Plus size={16} />
+                      {busy ? tr("Loading…", "加载中…") : tr("New experiment", "新建实验")}
+                    </Action>
+                  </div>
+                )}
           </div>
         </header>
         <div className="ev-body">{children}</div>

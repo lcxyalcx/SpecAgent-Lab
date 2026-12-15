@@ -22,9 +22,10 @@ import {
 } from "@/lib/agents/draft-verifier-agent";
 import { evaluateBenchmarkRun, type BenchmarkEvaluationResult } from "@/lib/benchmark/evaluator";
 import {
-  benchmarkTaskLibrary,
+  getBenchmarkTasks,
   type BenchmarkTaskDefinition,
 } from "@/lib/benchmark/tasks";
+import { translate, type Locale } from "@/lib/locale";
 import { sanitizeApiProviderConfig } from "@/lib/ai/config";
 import type { ApiProviderConfigInput } from "@/lib/ai/config";
 import { isKnownModelCompatibleWithProvider, type AiProvider } from "@/lib/ai/catalog";
@@ -50,6 +51,7 @@ export type BenchmarkModelProfile = {
 };
 
 export type BenchmarkRunnerInput = {
+  locale?: Locale;
   taskIds: string[];
   modes: BenchmarkMode[];
   /** When set, scores also come from an LLM judge (requires a configured model provider). */
@@ -81,6 +83,7 @@ export type BenchmarkRunMetrics = {
 };
 
 export type BenchmarkRunRow = {
+  locale: Locale;
   provider: AiProvider;
   benchmarkId: string;
   runId: string;
@@ -122,6 +125,7 @@ export type BenchmarkAggregateRow = {
 };
 
 export type BenchmarkRunnerResult = {
+  locale: Locale;
   provider: AiProvider;
   benchmarkId: string;
   persisted: boolean;
@@ -135,24 +139,26 @@ export type BenchmarkRunnerResult = {
 export async function runBenchmark(
   input: BenchmarkRunnerInput,
 ): Promise<BenchmarkRunnerResult> {
+  const locale = input.locale ?? "en";
+  const t = translate(locale);
   const provider = getAiProvider(input.providerConfig);
-  if (!hasAiProviderCredentials(input.providerConfig)) throw new Error("Missing provider credentials.");
+  if (!hasAiProviderCredentials(input.providerConfig)) throw new Error(t("Missing provider credentials.", "请先配置模型服务密钥。"));
   const useLlmJudge = input.useLlmJudge === true;
   const modelProfile = resolveBenchmarkModelProfile(
     input.providerConfig,
     input.modelProfile,
   );
   const benchmarkId = `bench_${randomUUID()}`;
-  const tasks = benchmarkTaskLibrary.filter((task) => input.taskIds.includes(task.id));
+  const tasks = getBenchmarkTasks(locale).filter((task) => input.taskIds.includes(task.id));
   if (!tasks.length || tasks.length !== input.taskIds.length) {
-    throw new Error("Expected a non-empty list of unique, known task IDs.");
+    throw new Error(t("Expected a non-empty list of unique, known task IDs.", "请选择至少一个有效任务，任务不能重复。"));
   }
   if (!input.modes.length || new Set(input.modes).size !== input.modes.length ||
       input.modes.some(mode => mode !== "baseline" && mode !== "draft_verifier")) {
-    throw new Error("Expected unique, valid benchmark modes.");
+    throw new Error(t("Expected unique, valid benchmark modes.", "请选择有效且不重复的工作流。"));
   }
   if (Object.values(modelProfile).some(id => !isKnownModelCompatibleWithProvider(id, provider))) {
-    throw new Error("Model and provider are incompatible.");
+    throw new Error(t("Model and provider are incompatible.", "模型与服务商不匹配。"));
   }
   let persistenceIssue: string | null = null;
   const storageTargets = new Set<"database" | "file">();
@@ -169,11 +175,12 @@ export async function runBenchmark(
           prisma,
           input.modes,
           modelProfile,
+          locale,
         ),
       );
       persistenceContext = { prisma, modeConfigs };
     } catch (error) {
-      persistenceIssue = formatDatabaseError(error);
+      persistenceIssue = formatDatabaseError(error, locale);
       console.error("Benchmark persistence unavailable", {
         error: error instanceof Error ? error.message : "Unknown error",
       });
@@ -191,10 +198,11 @@ export async function runBenchmark(
           ensureBenchmarkTaskRecord(
             persistenceContext.prisma,
             task,
+            locale,
           ),
         );
       } catch (error) {
-        persistenceIssue = formatDatabaseError(error);
+        persistenceIssue = formatDatabaseError(error, locale);
         console.error("Benchmark task persistence failed", {
           taskId: task.id,
           error: error instanceof Error ? error.message : "Unknown error",
@@ -208,6 +216,7 @@ export async function runBenchmark(
         task,
         mode,
         modelProfile,
+        locale,
         input.providerConfig,
       );
 
@@ -217,10 +226,12 @@ export async function runBenchmark(
         runResult,
         useLlmJudge,
         modelProfile,
+        locale,
         input.providerConfig,
       );
-      const runName = `${benchmarkId} · ${getModeLabel(mode)} · ${getTaskDisplayTitle(task.id, task.title)}`;
+      const runName = `${benchmarkId} · ${getModeLabel(mode, locale)} · ${task.title}`;
       const serializedInput = {
+        locale,
         benchmarkId,
         provider,
         mode,
@@ -228,7 +239,7 @@ export async function runBenchmark(
         taskTitle: task.title,
         category: task.category,
         difficulty: task.difficulty,
-        systemPrompt: buildBenchmarkSystemPrompt(task, mode),
+        systemPrompt: buildBenchmarkSystemPrompt(task, mode, locale),
         userPrompt: task.initialPrompt,
         conversation: buildBenchmarkConversation(task),
         enabledTools: defaultEnabledToolsForTask(task),
@@ -241,6 +252,7 @@ export async function runBenchmark(
         toolCallTurns: runResult.toolCalls.map(call => call.turnNumber),
       };
       const serializedSummary = {
+        locale,
         benchmarkId,
         provider,
         taskId: task.id,
@@ -306,7 +318,7 @@ export async function runBenchmark(
           persisted = true;
           storageTargets.add("database");
         } catch (error) {
-          persistenceIssue = formatDatabaseError(error);
+          persistenceIssue = formatDatabaseError(error, locale);
           console.error("Benchmark run persistence failed", {
             benchmarkId,
             mode,
@@ -333,10 +345,7 @@ export async function runBenchmark(
             startedAt: new Date(runResult.startedAt),
             finishedAt: new Date(runResult.finishedAt),
             agentConfig: {
-              name:
-                mode === "baseline"
-                  ? "批量测试单代理"
-                  : "批量测试草稿校验",
+              name: batchName(mode, locale),
               mode:
                 mode === "baseline"
                   ? AgentMode.BASELINE
@@ -345,20 +354,18 @@ export async function runBenchmark(
                 mode === "baseline"
                   ? modelProfile.baseline
                   : `${modelProfile.draft} -> ${modelProfile.verifier}`,
-              systemPrompt:
-                mode === "baseline"
-                  ? "用于批量测试的单代理默认配置。"
-                  : "用于批量测试的草稿加校验默认配置。",
+              systemPrompt: batchDescription(mode, locale),
               enabledTools: ["calculator", "mockSearch", "productDb", "calendar"],
               toolConfig: {
                 source: "benchmark-runner",
+                locale,
                 mode,
                 providerConfig: sanitizeApiProviderConfig(input.providerConfig),
               },
             },
             benchmarkTask: {
-              slug: task.id,
-              title: getTaskDisplayTitle(task.id, task.title),
+              slug: taskStorageSlug(task, locale),
+              title: task.title,
               description: task.expectedOutcome,
               category: task.category,
               difficulty: difficultyWeight(task.difficulty),
@@ -367,6 +374,7 @@ export async function runBenchmark(
               expectedTools: defaultEnabledToolsForTask(task),
               toolConfig: {
                 source: "benchmark-library",
+                locale,
                 deterministic: true,
               },
             },
@@ -386,7 +394,7 @@ export async function runBenchmark(
           persisted = true;
           storageTargets.add("file");
         } catch (error) {
-          persistenceIssue = [persistenceIssue, "File persistence failed."].filter(Boolean).join(" ");
+          persistenceIssue = [persistenceIssue, t("File persistence failed.", "未能将结果写入本地文件。")].filter(Boolean).join(" ");
           console.error("Benchmark file persistence failed", {
             benchmarkId,
             mode,
@@ -397,6 +405,7 @@ export async function runBenchmark(
       }
 
       results.push({
+        locale,
         provider,
         benchmarkId,
         runId,
@@ -425,13 +434,14 @@ export async function runBenchmark(
   }
 
   return {
+    locale,
     provider,
     benchmarkId,
     persisted: results.length > 0 && results.every((result) => result.persisted),
     persistenceIssue,
     storage: input.persistRuns === true
-      ? buildResultStorageInfo(storageTargets, results)
-      : buildStorageInfo("none", "本次已关闭持久化。"),
+      ? buildResultStorageInfo(storageTargets, results, locale)
+      : buildStorageInfo("none", t("Run history was off for this batch.", "本批次未启用历史记录。"), locale),
     modelProfile,
     results,
     aggregates: buildAggregates(results),
@@ -461,28 +471,24 @@ async function createModeConfigs(
   prisma: ReturnType<typeof getPrisma>,
   modes: BenchmarkMode[],
   modelProfile: BenchmarkModelProfile,
+  locale: Locale,
 ) {
   const configs = new Map<BenchmarkMode, AgentConfig>();
 
   for (const mode of modes) {
     const config = await prisma.agentConfig.create({
       data: {
-        name:
-          mode === "baseline"
-            ? `批量测试单代理 ${Date.now()}`
-            : `批量测试草稿校验 ${Date.now()}`,
+        name: `${batchName(mode, locale)} ${Date.now()}`,
         mode: mode === "baseline" ? AgentMode.BASELINE : AgentMode.DRAFT_VERIFIER,
         model:
           mode === "baseline"
             ? modelProfile.baseline
             : `${modelProfile.draft} -> ${modelProfile.verifier}`,
-        systemPrompt:
-          mode === "baseline"
-            ? "用于批量测试的单代理默认配置。"
-            : "用于批量测试的草稿加校验默认配置。",
+        systemPrompt: batchDescription(mode, locale),
         enabledTools: toJsonValue(["calculator", "mockSearch", "productDb", "calendar"]),
         toolConfig: toJsonValue({
           source: "benchmark-runner",
+          locale,
           mode,
           modelProfile,
         }),
@@ -495,33 +501,36 @@ async function createModeConfigs(
   return configs;
 }
 
-function getModeLabel(mode: BenchmarkMode) {
-  return mode === "baseline" ? "单代理" : "草稿 + 校验";
+function getModeLabel(mode: BenchmarkMode, locale: Locale) {
+  const t = translate(locale);
+  return mode === "baseline" ? t("Single agent", "单代理") : t("Draft and verify", "草稿加校验");
 }
 
-function getTaskDisplayTitle(taskId: string, fallback: string) {
-  const labels: Record<string, string> = {
-    "travel-europe-family-itinerary": "预算内的欧洲亲子行程规划",
-    "support-refund-escalation": "处理带政策边界的退款请求",
-    "prd-clarification-for-ai-feature": "澄清模糊的 AI 功能需求",
-    "sales-dataset-diagnosis": "诊断销售漏斗转化下滑",
-    "codebase-bug-fix-guidance": "排查 Web 应用中的异步疑难问题",
-    "executive-meeting-synthesis": "整理混乱的管理层会议记录",
-    "laptop-recommendation-tradeoffs": "在需求变化下推荐合适笔记本",
-    "quarterly-team-budget-plan": "规划季度团队预算",
-    "vendor-selection-under-constraints": "在多重约束下选择供应商",
-    "agent-self-correction-after-misread": "在误解需求后完成自我纠偏",
-  };
+function batchName(mode: BenchmarkMode, locale: Locale) {
+  const label = getModeLabel(mode, locale);
+  return locale === "zh" ? `${label}批量测试` : `${label} batch`;
+}
 
-  return labels[taskId] ?? fallback;
+function batchDescription(mode: BenchmarkMode, locale: Locale) {
+  const t = translate(locale);
+  return mode === "baseline"
+    ? t("Default single agent settings for batch tests.", "批量测试的单代理默认配置。")
+    : t("Default draft and verifier settings for batch tests.", "批量测试的草稿加校验默认配置。");
+}
+
+// A stored rubric belongs to one language. Keep old unsuffixed records intact.
+function taskStorageSlug(task: BenchmarkTaskDefinition, locale: Locale) {
+  return `${task.id}-${locale}`;
 }
 
 async function ensureBenchmarkTaskRecord(
   prisma: ReturnType<typeof getPrisma>,
   task: BenchmarkTaskDefinition,
+  locale: Locale,
 ) {
+  const slug = taskStorageSlug(task, locale);
   const existing = await prisma.benchmarkTask.findUnique({
-    where: { slug: task.id },
+    where: { slug },
   });
 
   if (existing) {
@@ -530,8 +539,8 @@ async function ensureBenchmarkTaskRecord(
 
   return prisma.benchmarkTask.create({
     data: {
-      slug: task.id,
-      title: getTaskDisplayTitle(task.id, task.title),
+      slug,
+      title: task.title,
       description: task.expectedOutcome,
       category: task.category,
       difficulty: difficultyWeight(task.difficulty),
@@ -540,6 +549,7 @@ async function ensureBenchmarkTaskRecord(
       expectedTools: defaultEnabledToolsForTask(task),
       toolConfig: toJsonValue({
         source: "benchmark-library",
+        locale,
         deterministic: true,
       }),
     },
@@ -557,7 +567,19 @@ function createTransientBenchmarkRunId(
 function buildBenchmarkSystemPrompt(
   task: BenchmarkTaskDefinition,
   mode: BenchmarkMode,
+  locale: Locale,
 ) {
+  if (locale === "zh") {
+    return [
+      "你正在参加一项预设对话内容的多轮任务评测，请用中文回答。",
+      mode === "baseline"
+        ? "直接解决任务。只有在有助于提高准确性时才调用工具。"
+        : "你参与的是先起草再校验的工作流。在保证回答质量的同时控制时延与成本。",
+      `任务类别：${task.category}。`,
+      `难度：${task.difficulty}。`,
+      "收到新的约束时，请及时调整方案。",
+    ].join("\n\n");
+  }
   return [
     "You are being evaluated on a deterministic multi-turn benchmark task.",
     mode === "baseline"
@@ -600,6 +622,7 @@ async function buildBenchmarkMetrics(
   runResult: RunResult | DraftVerifierRunResult,
   useLlmJudge: boolean,
   modelProfile: BenchmarkModelProfile,
+  locale: Locale,
   providerConfig?: ApiProviderConfigInput,
 ): Promise<BenchmarkRunMetrics> {
   const evaluation = await evaluateBenchmarkRun(
@@ -613,7 +636,7 @@ async function buildBenchmarkMetrics(
       expectedTurns: buildBenchmarkConversation(task),
       expectedOutcome: task.expectedOutcome,
     },
-    { useLlmJudge, judgeModel: modelProfile.judge, providerConfig },
+    { useLlmJudge, judgeModel: modelProfile.judge, providerConfig, locale },
   );
 
   const toolErrorRate =
@@ -734,9 +757,11 @@ function buildAggregates(results: BenchmarkRunRow[]) {
 function buildResultStorageInfo(
   storageTargets: Set<"database" | "file">,
   results: BenchmarkRunRow[],
+  locale: Locale,
 ) {
+  const t = translate(locale);
   if (results.length === 0 || results.every((result) => !result.persisted)) {
-    return buildStorageInfo("none");
+    return buildStorageInfo("none", undefined, locale);
   }
 
   const fullyPersisted = results.every((result) => result.persisted);
@@ -745,32 +770,35 @@ function buildResultStorageInfo(
     if (storageTargets.has("database") && storageTargets.has("file")) {
       return buildStorageInfo(
         "mixed",
-        "本次只有部分结果完成持久化；已保存的行可以打开详情，未保存的行不会生成可用链接。",
+        t("Only some runs were saved. Details are available for saved runs.", "仅部分运行已保存，可查看这些记录的详情。"),
+        locale,
       );
     }
 
     if (storageTargets.has("database")) {
       return buildStorageInfo(
         "database",
-        "本次只有部分结果成功写入数据库；未保存的行不会生成可用的详情链接。",
+        t("Only some runs reached the database. Details are available for saved runs.", "仅部分运行写入数据库，可查看这些记录的详情。"),
+        locale,
       );
     }
 
     return buildStorageInfo(
       "file",
-      "本次只有部分结果成功写入文件回退存储；未保存的行不会生成可用的详情链接。",
+      t("Only some runs reached local storage. Details are available for saved runs.", "仅部分运行写入本地文件，可查看这些记录的详情。"),
+      locale,
     );
   }
 
   if (storageTargets.has("database") && storageTargets.has("file")) {
-    return buildStorageInfo("mixed");
+    return buildStorageInfo("mixed", undefined, locale);
   }
 
   if (storageTargets.has("database")) {
-    return buildStorageInfo("database");
+    return buildStorageInfo("database", undefined, locale);
   }
 
-  return buildStorageInfo("file");
+  return buildStorageInfo("file", undefined, locale);
 }
 
 function buildRunOutput(runResult: RunResult | DraftVerifierRunResult) {
@@ -837,10 +865,11 @@ async function runBenchmarkTaskMultiTurn(
   task: BenchmarkTaskDefinition,
   mode: BenchmarkMode,
   modelProfile: BenchmarkModelProfile,
+  locale: Locale,
   providerConfig?: ApiProviderConfigInput,
 ): Promise<RunResult | DraftVerifierRunResult> {
   const turns = buildBenchmarkConversation(task);
-  const systemPrompt = buildBenchmarkSystemPrompt(task, mode);
+  const systemPrompt = buildBenchmarkSystemPrompt(task, mode, locale);
   const enabledTools = defaultEnabledToolsForTask(task);
   const transcript: ConversationMessage[] = [];
   const turnResults: Array<RunResult | DraftVerifierRunResult> = [];
@@ -858,6 +887,7 @@ async function runBenchmarkTaskMultiTurn(
             model: modelProfile.baseline,
             enabledTools,
             benchmarkTaskId: task.id,
+            locale,
             providerConfig,
           })
         : await runDraftVerifierAgent({
@@ -869,6 +899,7 @@ async function runBenchmarkTaskMultiTurn(
             verifierModel: modelProfile.verifier,
             enabledTools,
             benchmarkTaskId: task.id,
+            locale,
             providerConfig,
           });
 

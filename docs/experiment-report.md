@@ -1,57 +1,68 @@
-# 严格筛选能否改善多轮商品选型？
+# Does stricter search help a shopping assistant?
 
-2026-12-15 · 本地确定性回放 · 题集 `2.0-c41b76854411` · 判分 `rules-2.0` · 协议 `catalog-2.0`
+[简体中文](zh/experiment-report.md) · [Project home](../README.md)
 
-**建议保留两版工具继续对照，优先验证约束替换。** 在 30 个内部留出情境上，直接选择首个候选的策略使用严格检索后净增 1 个成功任务。它减少了无解误荐，同时放大了未清除旧要求带来的误拒。现有样本不足以支持全面替换，尤其需要真实模型复测。
+**Keep both search strategies and test how the assistant handles changed requirements.** On 30 holdout tasks, Fast passed 23 with Original search and 24 with Strict. Strict prevented six recommendations when nothing qualified. It also missed eight valid choices because the query included extra requirements.
 
-![按完整任务配对，复核修复案例和新增退化](paired.png)
+15 December 2026 · Dataset `3.0-en-215adc04bc3a` · Grader `rules-3.0-en` · Protocol `catalog-3.0-en`
 
-## 实验条件
+![Paired task outcomes with fixes and regressions available for review](paired.png)
 
-每个情境有四轮连续需求。开发集与内部留出集按商品品类拆分。每个实验组使用相同的题目、目录快照和判分器。所有结果来自 Lab Sim，独立于付费 API。没有真实用户数据、真人评分或线上转化指标。
+## What changed
 
-- Fast 直接选择排序第一的商品。Balanced 检查所有查询标签后才选择。两者均通过可见用户文本和上一轮查询更新参数。
-- 原版检索根据类目、预算和标签相关性返回候选。改版要求商品满足查询中的每个标签。两版工具均看不到题目标注。
-- 评测端遍历完整商品目录，以当轮标注求出合格集合并检查决策。任何一个必检轮失败即记整段失败。解释评委不会修改硬性判分。
+Each shopper sends four messages. Two deterministic [local policies](../src/lib/assessment/sim.ts) update the query from the latest message and the previous query. **Fast** takes the first result. **Balanced** checks that a result has every tag in the query before choosing it.
 
-## 结果
+Each policy ran with both [search strategies](../src/lib/assessment/catalog.ts). **Original** ranks products by relevance and allows partial matches. **Strict** requires every tag in the submitted query. Both enforce category and budget. The catalog, prompts and grader stayed fixed.
 
-| 数据分区 | Fast 原版 | Fast 改版 | Balanced 原版 | Balanced 改版 |
+The [grader](../src/lib/assessment/grader.ts) checks each answer against every product in the catalog using the shopper’s annotated requirements. A task passes only if all four turns pass. A separate review of the explanations has no effect on that outcome.
+
+## Results
+
+| Split | Fast / Original | Fast / Strict | Balanced / Original | Balanced / Strict |
 | --- | ---: | ---: | ---: | ---: |
-| 开发集 | 7/12 | 12/12 | 12/12 | 12/12 |
-| 内部留出集 | 23/30 | 24/30 | 24/30 | 24/30 |
+| Development | 7/12 | 12/12 | 12/12 | 12/12 |
+| Holdout | 23/30 | 24/30 | 24/30 | 24/30 |
 
-两套共运行 168 条模拟会话、672 轮，无执行异常。两分区包含不同品类，不能将两行直接相减解释为某种泛化损失。
+All 168 English conversations completed without execution errors, covering 672 turns. The [two splits](dataset.md) use different product categories. Compare strategies within each row. The experiment measures how these policies interact with search. Performance on live model requests and customer traffic remains untested.
 
-### 检查同一道题的变化
+### Fast gained one task and lost two turns
 
-Fast 在留出集上有 20 题两版均通过，3 题均失败，4 题修复，3 题退化。会话通过率从 76.7% 升到 80.0%。按完整题目成对重采样 2,000 次，差值的 95% 百分位区间为 −13.3 至 +20.0 个百分点。该区间反映当前情境组成的波动，不代表部署后收益。
+On the holdout, both strategies passed 20 tasks and failed three. Strict fixed four tasks and regressed on three. The pass rate rose from **76.7% to 80.0%**, a gain of 3.3 percentage points. The 95% paired bootstrap interval spans **−13.3 to +20.0 percentage points**. Resampling the 30 whole tasks 2,000 times shows how sensitive the conclusion is to which scenarios appear in the sample.
 
-| Fast 诊断指标 | 原版 | 改版 |
+| Fast on the holdout | Original | Strict |
 | --- | ---: | ---: |
-| 正确应用本轮变更 | 77/90 | 77/90 |
-| 工具参数完全正确 | 99/120 | 99/120 |
-| 无解处理正确 | 2/8 | 8/8 |
-| 有解选择正确 | 108/112 | 100/112 |
-| 全部轮次通过数 | 110/120 | 108/120 |
+| Turn pass rate | 110/120 | 108/120 |
+| Tool parameters | 99/120 | 99/120 |
+| Constraint updates | 77/90 | 77/90 |
+| Evidence | 116/116 | 100/100 |
+| Valid choices | 108/112 | 100/112 |
+| No-match handling | 2/8 | 8/8 |
 
-**为什么会话通过数上升，逐轮正确数反而下降？** 改版纠正的无解错误分布在多段会话中。一次旧条件残留会让同一段会话接连几轮没有候选。按整段计分时，同一任务的连续失败只记一次。两种分母应当一起看。
+Six corrected turns rescued four tasks. Two others, `holdout-13` and `holdout-24`, still failed elsewhere. Strict also missed valid items twice in each of four tasks. Three became new failures. In `holdout-24`, which already failed under Original, the parser mistook “office floor” for a required product feature. The [task and turn metrics](metric-design.md) count repeated errors differently.
 
-### 案例 A · 严格筛选阻止不合格推荐
+### Where Strict helped
 
-`holdout-22` 荒野长跑导航。最后一轮在原有要求上补充长续航。原版检索第一名 PacePilot 255 缺少地图标签。Fast 直接推荐该商品。改版没有返回满足全部要求的商品，回答明确报告无解。四个修复样本为 `holdout-17/20/22/23`。
+In `holdout-22`, the shopper needed a watch with maps for up to ¥600. The last message added a requirement.
 
-### 案例 B · 过时条件被当成硬约束
+> We can't charge it on the trail. Long battery life is essential too.
 
-`holdout-08` 客服改为远程值班。第三轮用户表示“头戴式不限定了，换成支持会议。”模拟解析器保留了头戴式，同时加上会议。严格检索查不到候选，虽然有一款产品符合当前有效条件。此时应检查参数生成阶段，再决定是否调整排序。
+Original ranked the ¥299 PacePilot 255 first. The listing confirms long battery life but says nothing about maps. Fast recommended it anyway. Strict returned no candidates, and Fast correctly said that nothing matched. The other fixes were `holdout-17`, `holdout-20` and `holdout-23`.
 
-`holdout-09` 和 `holdout-10` 同样发生旧标签未撤销的现象，分别涉及软件用途和净化器放置房间。这三例先留作回归证据。根据它们修复解析规则后，须另建未参与调试的新情境再验证。
+### Where Strict missed a valid product
 
-### 案例 C · 审核候选的策略
+On turn three of `holdout-08`, a shopper looking for comfortable headphones changed the brief.
 
-Balanced 在两版工具下均通过 24/30 题。它会在选择前自行核对所有查询标签，因此与直接采用首项的策略表现不同。这一现象来自规则模拟，真实模型是否自行完成复核仍需测量。
+> They don’t have to be over-ear anymore. I need them for meetings instead.
 
-## 复现步骤
+The query added `meetings` and kept `over-ear`. The ¥199 OfficeTone NC met the shopper’s current requirements within the ¥330 budget. Original surfaced it, while Strict excluded it on this turn and the next. The same pattern affected software in `holdout-09` and an air purifier in `holdout-10`. All three regressions involved replacing a requirement.
+
+Balanced passed the same 24 tasks under both strategies. Its own tag check already filtered out partial matches. Both policies rely on the same query parser, so neither can reliably recover a requirement it misunderstood.
+
+## Next experiment
+
+Keep these three regressions as test cases. Improve how the planner removes old requirements, then freeze the planner and compare both search strategies on fresh tasks with a remote model. Review newly missed products alongside recommendations made when nothing qualifies. Check latency and cost before deciding whether to switch.
+
+## Reproduce the comparison
 
 ```sh
 corepack pnpm install --frozen-lockfile
@@ -60,10 +71,12 @@ corepack pnpm run eval --split holdout --save
 corepack pnpm test
 ```
 
-在「实验记录」中打开同一批次，对比 Fast 的原版和改版，点击退化列表中的场景核对工具参数和目标约束。切换两组的位置，可检查退回原版时是否新增无解误荐。
+For the Chinese edition, run `corepack pnpm run eval --locale zh --split holdout --save`. It uses the same underlying tasks with Chinese prompts, responses and grading rules. Keep the two languages separate when counting independent tasks.
 
-## 旧版评分偏差的复核
+Open the saved holdout run and compare Fast / Original against Fast / Strict. Select a regression and compare the submitted query with the active requirements at the first failed turn. Reverse the comparison to see which invalid recommendations would return.
 
-在[原版本 2dda275](https://github.com/lcxyalcx/SpecAgent-Lab/tree/2dda275010eef291bfcb272d60f77134d2374628)上用原 60 题、两套工作流产生 120 条模拟记录。逐条重放原启发式评分函数，保留输出、工具状态与题目，仅移除传入的校验器置信度和接受信息。以百分制计，草稿校验相对单代理的平均分差从 +0.93 变为 −0.46。40 对四轮回答和工具输入输出状态相同的记录在移除该信号后都恢复同分。
+## Earlier scoring audit
 
-新版经典工作流加入了逐轮对齐、同答同分、未来追问隔离和业务工具错误测试。由于模拟回复与评分规则均已变化，旧版的启发式分数不可直接与当前版本或商品任务通过率比较。详见[经典工作流验证](legacy.md)和[回归测试](../tests/legacy.test.ts)。
+The [original workflow](https://github.com/lcxyalcx/SpecAgent-Lab/tree/2dda275010eef291bfcb272d60f77134d2374628) produced 120 records from 60 tasks and two workflows. Replaying its heuristic grader with the same answers, tool state and tasks isolated the effect of verifier confidence and acceptance metadata. Removing those fields changed the draft-and-verify workflow’s mean advantage over a single agent from +0.93 to −0.46 points on a 100-point scale. All 40 pairs with identical answers and tool activity across four turns then received identical scores.
+
+The [legacy regression tests](../tests/legacy.test.ts) cover turn alignment, equal scores for identical answers, isolation of future prompts and tool failures. The [legacy workflow](legacy.md) uses different answers and scoring rules, so its point scores cannot be compared directly with the task pass rates above.

@@ -61,6 +61,7 @@ const draftSchemaHint = `{"draftAnswer":"string","draftPlan":["string"],"expecte
 const verifierSchemaHint = `{"decision":"accept|revise|reject","reason":"string","confidenceScore":0.0}`;
 
 export type DraftVerifierAgentInput = {
+ locale?: import("@/lib/locale").Locale;
   systemPrompt: string;
   userPrompt: string;
   conversation?: ConversationMessage[];

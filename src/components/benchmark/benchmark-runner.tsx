@@ -10,7 +10,6 @@ import {
   Gauge,
   GitBranch,
   Layers,
-  ListChecks,
   LoaderCircle,
   ShieldCheck,
   Sparkles,
@@ -18,17 +17,13 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
-import { PageHeader } from "@/components/app/page-header";
+import styles from "./benchmark-runner.module.css";
+import { useLocale } from "@/components/locale";
+import { translate, type Locale } from "@/lib/locale";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -47,12 +42,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  benchmarkTaskLibrary,
+  getBenchmarkCategories,
+  formatCategory,
+  MAX_BENCHMARK_TASKS,
+} from "@/lib/benchmark/task-categories";
+import {
+  formatBenchmarkTag,
+  getBenchmarkTasks,
   type BenchmarkTaskDefinition,
 } from "@/lib/benchmark/tasks";
-import {
-  summarizeBenchmarkVerification,
-} from "@/lib/benchmark/verification";
+import { summarizeBenchmarkVerification } from "@/lib/benchmark/verification";
 import { useLocalApiConfig } from "@/hooks/use-local-api-config";
 import {
   getDefaultModelsForProvider,
@@ -61,7 +60,6 @@ import {
   type AiProvider,
 } from "@/lib/ai/catalog";
 import type { BenchmarkRunnerResult } from "@/lib/benchmark/runner";
-import { cn } from "@/lib/utils";
 
 type BenchmarkMode = "baseline" | "draft_verifier";
 
@@ -74,26 +72,41 @@ type BenchmarkModelFormState = {
 
 type BenchmarkRunResponse = BenchmarkRunnerResult;
 
-const compactCurrency = new Intl.NumberFormat("zh-CN", {
+const compactCurrency = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
   minimumFractionDigits: 3,
   maximumFractionDigits: 3,
 });
 
-const modeCards = [
-  {
-    value: "baseline" as const,
-    title: "单代理",
-    description: "由单个模型完成整个多轮任务，作为质量、时延与成本基线。",
-  },
-  {
-    value: "draft_verifier" as const,
-    title: "Spec Workflow",
-    description:
-      "先由更快的草稿阶段起草，再按需升级给 verifier 审校，用于验证是否真的带来推理加速。",
-  },
-];
+const chineseCounts = {
+  task: "道题",
+  workflow: "个工作流",
+  run: "次运行",
+  turn: "轮对话",
+  tool: "个工具",
+  "tool call": "次工具调用",
+  "judge fallback": "次裁判回退",
+};
+
+function getModeCards(locale: Locale) {
+  const t = translate(locale);
+  return [
+    {
+      value: "baseline" as const,
+      title: t("Single agent", "单代理"),
+      description: t("One model handles every turn.", "由同一个模型完成所有轮次。"),
+    },
+    {
+      value: "draft_verifier" as const,
+      title: t("Draft and verify", "草稿加校验"),
+      description: t(
+        "A second model reviews drafts when needed.",
+        "先起草回答，必要时交给校验模型复核。",
+      ),
+    },
+  ];
+}
 
 type ExperimentPack = {
   id: string;
@@ -103,42 +116,51 @@ type ExperimentPack = {
   modes: BenchmarkMode[];
 };
 
-const experimentPacks: ExperimentPack[] = [
-  {
-    id: "starter",
-    label: "入门包",
-    description: "覆盖推荐、客服和分析任务，适合快速看多轮对比效果。",
-    taskIds: [
-      "recommend-laptop-hybrid-work",
-      "support-delay-refund-giftcard",
-      "analysis-conversion-drop-new-channel",
-    ],
-    modes: ["baseline", "draft_verifier"],
-  },
-  {
-    id: "spec-core",
-    label: "Spec 核心包",
-    description: "优先覆盖最能体现多轮规划与压缩收益的任务。",
-    taskIds: [
-      "travel-japan-family-rail",
-      "travel-pet-friendly-weekend",
-      "prd-self-service-returns",
-    ],
-    modes: ["baseline", "draft_verifier"],
-  },
-  {
-    id: "stress",
-    label: "高难度包",
-    description: "抽取高难任务，检验复杂约束下的稳定性与升级率。",
-    taskIds: benchmarkTaskLibrary
-      .filter((task) => task.difficulty === "hard")
-      .slice(0, 4)
-      .map((task) => task.id),
-    modes: ["baseline", "draft_verifier"],
-  },
-];
+function getExperimentPacks(locale: Locale): ExperimentPack[] {
+  const t = translate(locale);
+  return [
+    {
+      id: "starter",
+      label: t("Starter", "入门"),
+      description: t(
+        "One recommendation, one support case and one analysis task.",
+        "商品推荐、客户服务和数据分析各一道。",
+      ),
+      taskIds: [
+        "recommend-laptop-hybrid-work",
+        "support-delay-refund-giftcard",
+        "analysis-conversion-drop-new-channel",
+      ],
+      modes: ["baseline", "draft_verifier"],
+    },
+    {
+      id: "spec-core",
+      label: t("Core", "核心"),
+      description: t(
+        "Two travel plans and one product requirements task.",
+        "两道旅行规划题，一道产品需求题。",
+      ),
+      taskIds: [
+        "travel-japan-family-rail",
+        "travel-pet-friendly-weekend",
+        "prd-self-service-returns",
+      ],
+      modes: ["baseline", "draft_verifier"],
+    },
+    {
+      id: "stress",
+      label: t("Challenge", "挑战"),
+      description: t("Four tasks with complex constraints.", "四道包含复杂限制条件的高难度任务。"),
+      taskIds: getBenchmarkTasks()
+        .filter((task) => task.difficulty === "hard")
+        .slice(0, 4)
+        .map((task) => task.id),
+      modes: ["baseline", "draft_verifier"],
+    },
+  ];
+}
 
-const defaultExperimentPack = experimentPacks[1];
+const defaultExperimentPack = getExperimentPacks("en")[1];
 
 function buildDefaultModelFormState(provider: AiProvider): BenchmarkModelFormState {
   return getDefaultModelsForProvider(provider);
@@ -161,19 +183,52 @@ function normalizeModelFormState(
   };
 }
 
-type BenchmarkRunnerProps = {
-  defaultProvider: AiProvider;
+type TaskSelection = {
+  category: string;
+  tag: string;
+  ids: string[];
+  pack?: string;
+  warning?: "task" | "category";
 };
 
-export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
-  const [selectedTag, setSelectedTag] = useState<string>("全部");
-  const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>(
-    defaultExperimentPack.taskIds,
-  );
-  const [selectedModes, setSelectedModes] = useState<BenchmarkMode[]>(
-    defaultExperimentPack.modes,
-  );
-  const [activePackId, setActivePackId] = useState<string>(defaultExperimentPack.id);
+function initialSelection(taskId?: string, category?: string): TaskSelection {
+  const empty = { category: "", tag: "", ids: [] };
+  if (taskId !== undefined) {
+    const task = getBenchmarkTasks().find((item) => item.id === taskId);
+    return task
+      ? { ...empty, category: task.category, ids: [task.id] }
+      : { ...empty, warning: "task" };
+  }
+  if (category !== undefined) {
+    const group = getBenchmarkCategories().find((item) => item.id === category);
+    return group
+      ? { ...empty, category: group.id, ids: group.tasks.map((task) => task.id) }
+      : { ...empty, warning: "category" };
+  }
+  return { ...empty, ids: defaultExperimentPack.taskIds, pack: defaultExperimentPack.id };
+}
+
+type BenchmarkRunnerProps = {
+  defaultProvider: AiProvider;
+  initialTask?: string;
+  initialCategory?: string;
+};
+
+export function BenchmarkRunner({
+  defaultProvider,
+  initialTask,
+  initialCategory,
+}: BenchmarkRunnerProps) {
+  const { locale, t } = useLocale();
+  const benchmarkTaskLibrary = getBenchmarkTasks(locale);
+  const benchmarkCategories = getBenchmarkCategories(locale);
+  const modeCards = getModeCards(locale);
+  const experimentPacks = getExperimentPacks(locale);
+  function countLabel(count: number, label: keyof typeof chineseCounts) {
+    return t(`${count} ${label}${count === 1 ? "" : "s"}`, `${count} ${chineseCounts[label]}`);
+  }
+  const [selection, setSelection] = useState(() => initialSelection(initialTask, initialCategory));
+  const [selectedModes, setSelectedModes] = useState<BenchmarkMode[]>(defaultExperimentPack.modes);
   const [result, setResult] = useState<BenchmarkRunResponse | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -182,8 +237,7 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
   const [rawModelFormState, setModelFormState] = useState<BenchmarkModelFormState>(() =>
     buildDefaultModelFormState(defaultProvider),
   );
-  const { providerConfig, isConfigured, isReady, isLocalSimulation } =
-    useLocalApiConfig();
+  const { providerConfig, isReady } = useLocalApiConfig();
   const activeProvider = providerConfig?.provider ?? defaultProvider;
   const availableModels = useMemo(
     () => getModelOptionsForProvider(activeProvider),
@@ -194,40 +248,64 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
     [rawModelFormState, activeProvider],
   );
 
-  const selectedTasks = useMemo(
-    () => benchmarkTaskLibrary.filter((task) => selectedTaskIds.includes(task.id)),
-    [selectedTaskIds],
+  const group = benchmarkCategories.find((item) => item.id === selection.category);
+  const tasks = group?.tasks ?? benchmarkTaskLibrary;
+  // Store the English tag as the stable filter key across language switches.
+  const availableTags = [
+    ...new Set(
+      getBenchmarkTasks()
+        .filter((task) => !group || task.category === group.id)
+        .flatMap((task) => task.tags),
+    ),
+  ];
+  const visibleTasks = tasks.filter(
+    (task) => !selection.tag || task.tags.includes(formatBenchmarkTag(selection.tag, locale)),
   );
+  // A deep-linked task should be visible without scrolling to the end of a category.
+  if (initialTask && group) {
+    visibleTasks.sort((a, b) => Number(b.id === initialTask) - Number(a.id === initialTask));
+  }
+  const selectedTasks = visibleTasks.filter((task) => selection.ids.includes(task.id));
+  const selectedCount = selectedTasks.length;
+  const runCount = selectedCount * selectedModes.length;
+  const activePack = experimentPacks.find((pack) => pack.id === selection.pack);
+  const selectionSummary = benchmarkCategories
+    .map(({ id, label }) => {
+      const count = selectedTasks.filter((task) => task.category === id).length;
+      return count ? `${label} (${count})` : null;
+    })
+    .filter(Boolean)
+    .join(" · ");
+  const canRun = isReady && !isSubmitting && runCount > 0 && selectedCount <= MAX_BENCHMARK_TASKS;
 
-  const availableTags = useMemo(() => {
-    const tags = new Set<string>(["全部"]);
-    for (const task of benchmarkTaskLibrary) {
-      for (const tag of task.tags) {
-        tags.add(tag);
-      }
-    }
-    return Array.from(tags);
-  }, []);
-
-  const visibleTasks = useMemo(
-    () =>
-      selectedTag === "全部"
-        ? benchmarkTaskLibrary
-        : benchmarkTaskLibrary.filter((task) => task.tags.includes(selectedTag)),
-    [selectedTag],
-  );
-
-  function applyExperimentPack(pack: ExperimentPack) {
-    setActivePackId(pack.id);
-    setSelectedTag("全部");
-    setSelectedTaskIds(pack.taskIds);
-    setSelectedModes(pack.modes);
-    setUseLlmJudge(false);
+  function updateSelection(next: TaskSelection) {
+    setSelection(next);
     setResult(null);
     setErrorMessage(null);
   }
 
+  function pickTasks(ids: string[]) {
+    updateSelection({ category: selection.category, tag: selection.tag, ids });
+  }
+
+  function setFilter(category: string, tag: string) {
+    // Keep the request aligned with the visible checkboxes, even after removing a filter.
+    const retained = selectedTasks.filter(
+      (task) =>
+        (!category || task.category === category) &&
+        (!tag || task.tags.includes(formatBenchmarkTag(tag, locale))),
+    );
+    updateSelection({ category, tag, ids: retained.map((task) => task.id) });
+  }
+
+  function applyExperimentPack(pack: ExperimentPack) {
+    updateSelection({ category: "", tag: "", ids: pack.taskIds, pack: pack.id });
+    setSelectedModes(pack.modes);
+    setUseLlmJudge(false);
+  }
+
   async function handleRunBenchmark() {
+    if (!canRun) return;
     setIsSubmitting(true);
     setResult(null);
     setErrorMessage(null);
@@ -239,7 +317,8 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          taskIds: selectedTaskIds,
+          locale,
+          taskIds: selectedTasks.map((task) => task.id),
           persistRuns,
           modes: selectedModes,
           useLlmJudge: activeProvider === "lab_sim" ? false : useLlmJudge,
@@ -255,13 +334,20 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
 
       if (!response.ok) {
         const suffix = payload.code ? ` [${payload.code}]` : "";
-        setErrorMessage(`${payload.error ?? "无法开始这次批量测试。"}${suffix}`);
+        setErrorMessage(
+          `${payload.error ?? t("Could not start the batch.", "批量测试启动失败。")}${suffix}`,
+        );
         return;
       }
 
       setResult(payload);
     } catch {
-      setErrorMessage("启动批量测试时发生网络错误。");
+      setErrorMessage(
+        t(
+          "Connection lost. Check your run history before retrying.",
+          "连接中断。重试前请先检查运行记录。",
+        ),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -269,74 +355,47 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
 
   const summaryStats = buildSummaryStats(result);
   const failedRuns = result?.results.filter((row) => row.status === "failed") ?? [];
-  const headToHead = useMemo(() => buildHeadToHeadSummary(result), [result]);
+  const judgedRuns =
+    result?.results.filter((row) => row.metrics.evaluationMethod === "llm_judge").length ?? 0;
+  const ruleScoredRuns =
+    result?.results.filter((row) => row.metrics.evaluationMethod === "heuristic").length ?? 0;
+  const judgeFallbacks =
+    result?.results.filter((row) => row.metrics.evaluationFallback).length ?? 0;
+  const headToHead = useMemo(() => buildHeadToHeadSummary(result, locale), [result, locale]);
   const verificationSummary = useMemo(
-    () => result ? summarizeBenchmarkVerification(result) : null,
-    [result],
+    () => (result ? summarizeBenchmarkVerification(result, locale) : null),
+    [result, locale],
   );
 
   return (
-    <div className="flex flex-col gap-8">
-      <PageHeader
-        eyebrow="批量测试"
-        title="多轮任务 Benchmark"
-        description="选择任务，批量运行 baseline 与 spec workflow，对比质量、速度、成本和上下文压缩收益。"
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="rounded-md px-2.5 py-1">
-              已选 {selectedTasks.length} 个任务
-            </Badge>
-            <Badge variant="outline" className="rounded-md px-2.5 py-1">
-              {selectedModes.length} 种模式
-            </Badge>
-          </div>
-        }
-      />
+    <div className={styles.runner}>
+      <header className={styles.heading}>
+        <h1>{t("Batch testing", "批量测试")}</h1>
+        <span>
+          {t(
+            `${benchmarkCategories.length} categories · ${benchmarkTaskLibrary.length} multi-turn tasks`,
+            `${benchmarkCategories.length} 个类别 · ${benchmarkTaskLibrary.length} 道多轮任务`,
+          )}
+        </span>
+      </header>
 
       {errorMessage ? (
         <Alert variant="destructive">
           <TriangleAlert className="size-4" aria-hidden="true" />
-          <AlertTitle>批量测试失败</AlertTitle>
+          <AlertTitle>{t("Batch failed", "批量测试失败")}</AlertTitle>
           <AlertDescription>{errorMessage}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {isReady ? (
-        <Alert>
-          <Sparkles className="size-4" aria-hidden="true" />
-          <AlertTitle>
-            {isConfigured
-              ? "检测到浏览器侧运行配置"
-              : activeProvider === "lab_sim"
-                ? "当前将使用 Lab Sim 运行"
-                : "当前未检测到浏览器侧 API 配置"}
-          </AlertTitle>
-          <AlertDescription>
-            {isConfigured
-              ? providerConfig?.provider === "lab_sim"
-                ? "本次会使用浏览器保存的 Lab Sim，适合验证多轮链路、持久化和前端展示。"
-                : `本次会优先使用 ${getProviderLabel(providerConfig?.provider ?? defaultProvider)} 运行所选任务。`
-              : activeProvider === "lab_sim"
-                ? "当前没有检测到远程模型凭证，因此会直接使用内置 Lab Sim。"
-                : `当前会回退使用部署环境中的 ${getProviderLabel(defaultProvider)} 配置。`}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      {activeProvider === "lab_sim" || isLocalSimulation ? (
-        <Alert>
-          <Sparkles className="size-4" aria-hidden="true" />
-          <AlertTitle>当前处于本地模拟模式</AlertTitle>
-          <AlertDescription>
-            Lab Sim 用于检查多轮对话与工具记录。时延、用量和费用均为模拟值，不能用来判断真实加速。
-          </AlertDescription>
         </Alert>
       ) : null}
 
       {result ? (
         <Alert>
           <Sparkles className="size-4" aria-hidden="true" />
-          <AlertTitle>本次存储 · {result.storage.label}{!result.persisted && result.storage.target !== "none" ? "（部分记录未保存）" : ""}</AlertTitle>
+          <AlertTitle>
+            {t("Storage", "保存位置")} · {result.storage.label}
+            {!result.persisted && result.storage.target !== "none"
+              ? t(" (partially saved)", "（部分保存）")
+              : ""}
+          </AlertTitle>
           <AlertDescription>{result.storage.message}</AlertDescription>
         </Alert>
       ) : null}
@@ -344,388 +403,424 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
       {failedRuns.length > 0 ? (
         <Alert variant="destructive">
           <TriangleAlert className="size-4" aria-hidden="true" />
-          <AlertTitle>部分任务执行失败</AlertTitle>
+          <AlertTitle>{t("Run errors", "运行出错")}</AlertTitle>
           <AlertDescription>
-            当前有 {failedRuns.length} 条运行失败。你可以在下方结果表查看具体错误。
+            {t(
+              `${countLabel(failedRuns.length, "run")} failed. See the task results below.`,
+              `${failedRuns.length} 次运行失败。请在下方任务结果中查看原因。`,
+            )}
           </AlertDescription>
         </Alert>
       ) : null}
 
-      <section className="grid gap-5 xl:grid-cols-[24rem_1fr]">
-        <aside className="grid gap-5">
-          <Card className="bg-card/85 shadow-sm">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <FlaskConical className="size-4 text-primary" aria-hidden="true" />
-                实验包
-              </CardTitle>
-              <CardDescription>一键载入一组任务与模式。</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-3">
-              {experimentPacks.map((pack) => {
-                const active = activePackId === pack.id;
-                return (
-                  <button
-                    key={pack.id}
-                    type="button"
-                    onClick={() => applyExperimentPack(pack)}
-                    className={cn(
-                      "grid gap-2 rounded-lg border px-3 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45",
-                      active
-                        ? "border-primary/35 bg-primary/6"
-                        : "border-border bg-background hover:bg-muted/40",
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="font-medium">{pack.label}</span>
-                      <Badge variant={active ? "default" : "outline"}>
-                        {pack.taskIds.length} 任务
-                      </Badge>
-                    </div>
-                    <p className="text-sm leading-6 text-muted-foreground">
-                      {pack.description}
-                    </p>
-                  </button>
-                );
-              })}
-            </CardContent>
-          </Card>
-
-          <Card className="bg-card/85 shadow-sm">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <ListChecks className="size-4 text-primary" aria-hidden="true" />
-                任务选择
-              </CardTitle>
-              <CardDescription>
-                当前任务库覆盖多轮规划、客服、需求澄清、分析和推荐场景。
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-3">
-              <div className="flex flex-wrap gap-2">
-                {availableTags.map((tag) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => setSelectedTag(tag)}
-                    className={cn(
-                      "rounded-full border px-3 py-1 text-xs transition-colors",
-                      selectedTag === tag
-                        ? "border-primary/40 bg-primary/8 text-primary"
-                        : "border-border bg-background text-muted-foreground hover:bg-muted/40",
-                    )}
-                  >
-                    {tag}
-                  </button>
-                ))}
-              </div>
-              <div className="text-xs text-muted-foreground">
-                当前显示 {visibleTasks.length} 个任务 · 已选 {selectedTaskIds.length}/10
-              </div>
-              {visibleTasks.map((task) => {
-                const isSelected = selectedTaskIds.includes(task.id);
-                return (
-                  <button
-                    key={task.id}
-                    type="button"
-                    disabled={!isSelected && selectedTaskIds.length >= 10}
-                    aria-pressed={isSelected}
-                    onClick={() =>
-                      setSelectedTaskIds((current) =>
-                        current.includes(task.id)
-                          ? current.filter((value) => value !== task.id)
-                          : [...current, task.id].slice(0, 10),
-                      )
-                    }
-                    className={cn(
-                      "grid gap-2 rounded-lg border px-3 py-3 text-left transition-colors",
-                      isSelected
-                        ? "border-primary/35 bg-primary/6"
-                        : "border-border bg-background hover:bg-muted/40",
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="font-medium">
-                          {formatTaskTitle(task.id, task.title)}
-                        </div>
-                        <div className="mt-1 text-sm leading-6 text-muted-foreground">
-                          {task.userGoal}
-                        </div>
-                      </div>
-                      <Badge
-                        variant={isSelected ? "default" : "outline"}
-                        className="capitalize"
-                      >
-                        {formatDifficulty(task.difficulty)}
-                      </Badge>
-                    </div>
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <Badge variant="secondary" className="capitalize">
-                        {formatCategory(task.category)}
-                      </Badge>
-                      <Badge variant="outline">{task.followUpTurns.length + 1} 轮</Badge>
-                      <Badge variant="outline">{task.suggestedTools.length} 工具</Badge>
-                    </div>
-                  </button>
-                );
-              })}
-            </CardContent>
-          </Card>
-
-          <Card className="bg-card/85 shadow-sm">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Sparkles className="size-4 text-primary" aria-hidden="true" />
-                运行模式
-              </CardTitle>
-              <CardDescription>选择本次要对比的工作流。</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-3">
-              {modeCards.map((mode) => {
-                const isSelected = selectedModes.includes(mode.value);
-                return (
-                  <button
-                    key={mode.value}
-                    type="button"
-                    onClick={() =>
-                      setSelectedModes((current) =>
-                        current.includes(mode.value)
-                          ? current.filter((value) => value !== mode.value)
-                          : [...current, mode.value],
-                      )
-                    }
-                    className={cn(
-                      "grid gap-2 rounded-lg border px-3 py-3 text-left transition-colors",
-                      isSelected
-                        ? "border-primary/35 bg-primary/6"
-                        : "border-border bg-background hover:bg-muted/40",
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="font-medium">{mode.title}</span>
-                      <Badge variant={isSelected ? "default" : "outline"}>
-                        {isSelected ? "已纳入" : "关闭"}
-                      </Badge>
-                    </div>
-                    <p className="text-sm leading-6 text-muted-foreground">
-                      {mode.description}
-                    </p>
-                  </button>
-                );
-              })}
-
-              <div className="rounded-lg border border-border bg-muted/30 p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-sm font-medium">本次批量运行</div>
-                    <p className="text-sm text-muted-foreground">
-                      {selectedTaskIds.length} 个任务 × {selectedModes.length} 种模式
-                    </p>
-                  </div>
-                  <div className="flex size-10 items-center justify-center rounded-lg border border-primary/15 bg-primary/8 text-primary">
-                    <FlaskConical className="size-4" aria-hidden="true" />
-                  </div>
-                </div>
-
-                <div className="mt-4 flex items-start gap-3 rounded-lg border border-border bg-background/80 px-3 py-3">
-                  <input
-                    id="use-llm-judge"
-                    type="checkbox"
-                    checked={activeProvider === "lab_sim" ? false : useLlmJudge}
-                    onChange={(event) => setUseLlmJudge(event.target.checked)}
-                    disabled={activeProvider === "lab_sim"}
-                    className="mt-1 size-4 rounded border-input"
-                  />
-                  <div className="grid gap-1">
-                    <Label htmlFor="use-llm-judge" className="text-sm font-medium">
-                      启用 LLM Judge
-                    </Label>
-                    <p className="text-xs leading-5 text-muted-foreground">
-                      {activeProvider === "lab_sim"
-                        ? "Lab Sim 下固定使用启发式评分。切换到远程 provider 后才能额外启用模型裁判。"
-                        : "可额外使用模型裁判补充评分；如果 judge 不可用，会自动回退到启发式评分。"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-4 grid gap-4 rounded-lg border border-border bg-background/80 px-3 py-3 md:grid-cols-2">
-                  <div className="grid gap-2 md:col-span-2">
-                    <Label htmlFor="benchmark-baseline-model">Baseline 模型</Label>
-                    <Select
-                      value={modelFormState.baseline}
-                      onValueChange={(value) =>
-                        setModelFormState((current) => ({ ...current, baseline: value }))
-                      }
-                    >
-                      <SelectTrigger id="benchmark-baseline-model" className="w-full">
-                        <SelectValue placeholder="选择 baseline 模型" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {availableModels.map((model) => (
-                          <SelectItem key={`baseline-${model}`} value={model}>
-                            {model}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="grid gap-2">
-                    <Label htmlFor="benchmark-draft-model">Spec 草稿模型</Label>
-                    <Select
-                      value={modelFormState.draft}
-                      onValueChange={(value) =>
-                        setModelFormState((current) => ({ ...current, draft: value }))
-                      }
-                    >
-                      <SelectTrigger id="benchmark-draft-model" className="w-full">
-                        <SelectValue placeholder="选择草稿模型" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {availableModels.map((model) => (
-                          <SelectItem key={`draft-${model}`} value={model}>
-                            {model}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="grid gap-2">
-                    <Label htmlFor="benchmark-verifier-model">Spec 校验模型</Label>
-                    <Select
-                      value={modelFormState.verifier}
-                      onValueChange={(value) =>
-                        setModelFormState((current) => ({ ...current, verifier: value }))
-                      }
-                    >
-                      <SelectTrigger id="benchmark-verifier-model" className="w-full">
-                        <SelectValue placeholder="选择校验模型" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {availableModels.map((model) => (
-                          <SelectItem key={`verifier-${model}`} value={model}>
-                            {model}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="grid gap-2 md:col-span-2">
-                    <Label htmlFor="benchmark-judge-model">Judge 模型</Label>
-                    <Select
-                      value={modelFormState.judge}
-                      onValueChange={(value) =>
-                        setModelFormState((current) => ({ ...current, judge: value }))
-                      }
-                    >
-                      <SelectTrigger id="benchmark-judge-model" className="w-full">
-                        <SelectValue placeholder="选择 judge 模型" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {availableModels.map((model) => (
-                          <SelectItem key={`judge-${model}`} value={model}>
-                            {model}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <label className="mt-4 flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={persistRuns}
-                    onChange={event => setPersistRuns(event.target.checked)} />
-                  保存本次运行记录
-                </label>
-                <Button
-                  className="mt-4 w-full"
-                  size="lg"
-                  disabled={
-                    isSubmitting ||
-                    !isReady ||
-                    selectedTaskIds.length === 0 ||
-                    selectedTaskIds.length > 10 ||
-                    selectedModes.length === 0
-                  }
-                  onClick={handleRunBenchmark}
+      <fieldset className={styles.setup} disabled={isSubmitting}>
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("Choose tasks", "选择任务")}</CardTitle>
+            <CardDescription>
+              {t(
+                `Select up to ${MAX_BENCHMARK_TASKS} tasks. Changing filters clears any tasks hidden by the new filter.`,
+                `最多选择 ${MAX_BENCHMARK_TASKS} 道题。更改筛选条件后，会取消选择不再显示的题目。`,
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className={`${styles.taskPicker} grid min-w-0 gap-3`}>
+            <div
+              className={styles.categories}
+              role="group"
+              aria-label={t("Task categories", "任务类别")}
+            >
+              {[
+                { id: "", label: t("All tasks", "全部任务"), tasks: benchmarkTaskLibrary },
+                ...benchmarkCategories,
+              ].map(({ id, label, tasks: items }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={selection.category === id}
+                  onClick={() => setFilter(id, "")}
                 >
-                  {isSubmitting ? (
-                    <>
-                      <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                      正在运行
-                    </>
-                  ) : !isReady ? (
-                    <>
-                      <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                      正在读取配置
-                    </>
-                  ) : (
-                    <>
-                      <Gauge className="size-4" aria-hidden="true" />
-                      开始批量测试
-                    </>
-                  )}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </aside>
+                  <span>{label}</span>
+                  <small>{items.length}</small>
+                </button>
+              ))}
+            </div>
 
-        <div className="grid gap-5">
+            <div className={styles.filters}>
+              <select
+                aria-label={t("Filter tasks by tag", "按标签筛选")}
+                value={selection.tag}
+                onChange={(event) => setFilter(selection.category, event.target.value)}
+              >
+                <option value="">{t("All tags", "全部标签")}</option>
+                {availableTags.map((tag) => (
+                  <option key={tag} value={tag}>
+                    {formatBenchmarkTag(tag, locale)}
+                  </option>
+                ))}
+              </select>
+              <span aria-live="polite">
+                {t(
+                  `${selectedCount} of ${visibleTasks.length} selected`,
+                  `已选 ${selectedCount} / ${visibleTasks.length} 题`,
+                )}
+              </span>
+              {visibleTasks.length <= MAX_BENCHMARK_TASKS && (
+                <button
+                  type="button"
+                  disabled={selectedCount === visibleTasks.length}
+                  onClick={() => pickTasks(visibleTasks.map((task) => task.id))}
+                >
+                  {selection.tag
+                    ? t("Select visible", "全选当前结果")
+                    : t("Select category", "全选本类")}
+                </button>
+              )}
+              <button type="button" disabled={!selectedCount} onClick={() => pickTasks([])}>
+                {t("Clear", "清空")}
+              </button>
+            </div>
+            {selection.warning && (
+              <p role="alert" className="text-destructive">
+                {selection.warning === "task"
+                  ? t(
+                      "This task link is invalid. Choose a task below.",
+                      "任务链接无效，请在下方重新选择。",
+                    )
+                  : t(
+                      "This category link is invalid. Choose a category above.",
+                      "分类链接无效，请在上方重新选择。",
+                    )}
+              </p>
+            )}
+            <div
+              key={JSON.stringify([selection.category, selection.tag])}
+              className={styles.tasks}
+              role="group"
+              aria-label={t("Task list", "任务列表")}
+            >
+              {visibleTasks.map((task) => {
+                const selected = selection.ids.includes(task.id);
+                return (
+                  <label key={task.id}>
+                    <input
+                      type="checkbox"
+                      checked={selected}
+                      aria-label={task.title}
+                      disabled={!selected && selectedCount >= MAX_BENCHMARK_TASKS}
+                      onChange={() =>
+                        pickTasks(
+                          selected
+                            ? selection.ids.filter((id) => id !== task.id)
+                            : [...selection.ids, task.id],
+                        )
+                      }
+                    />
+                    <span className="grid min-w-0 gap-1">
+                      <strong>{task.title}</strong>
+                      <span>{task.userGoal}</span>
+                      <small>
+                        {formatCategory(task.category, locale)} ·{" "}
+                        {formatDifficulty(task.difficulty, locale)} ·{" "}
+                        {countLabel(task.followUpTurns.length + 1, "turn")} ·{" "}
+                        {countLabel(task.suggestedTools.length, "tool")}
+                      </small>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("Run settings", "运行设置")}</CardTitle>
+            <CardDescription>
+              {t(
+                "Run one workflow or compare both on the same tasks.",
+                "可单独运行，也可用相同任务比较两种工作流。",
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid min-w-0 gap-3">
+            <div className={styles.packs}>
+              <label htmlFor="experiment-pack">{t("Preset", "任务包")}</label>
+              <select
+                id="experiment-pack"
+                value={selection.pack ?? ""}
+                onChange={(event) => {
+                  const pack = experimentPacks.find((item) => item.id === event.target.value);
+                  if (pack) applyExperimentPack(pack);
+                  else pickTasks(selection.ids);
+                }}
+              >
+                <option value="">{t("Custom selection", "自选任务")}</option>
+                {experimentPacks.map((pack) => (
+                  <option key={pack.id} value={pack.id}>
+                    {pack.label} · {countLabel(pack.taskIds.length, "task")}
+                  </option>
+                ))}
+              </select>
+              <p>
+                {activePack?.description ??
+                  t(
+                    "A preset replaces the current tasks and workflows.",
+                    "选择任务包会替换当前任务和工作流。",
+                  )}
+              </p>
+            </div>
+            <div className={styles.modes} role="group" aria-label={t("Workflows", "工作流")}>
+              {modeCards.map((mode) => (
+                <button
+                  type="button"
+                  key={mode.value}
+                  aria-pressed={selectedModes.includes(mode.value)}
+                  onClick={() => {
+                    setSelectedModes((current) =>
+                      current.includes(mode.value)
+                        ? current.filter((value) => value !== mode.value)
+                        : [...current, mode.value],
+                    );
+                    setResult(null);
+                    setErrorMessage(null);
+                  }}
+                >
+                  <span>{mode.title}</span>
+                  <small>{mode.description}</small>
+                </button>
+              ))}
+            </div>
+            <details className={styles.advanced}>
+              <summary>{t("Models and scoring", "模型与评分")}</summary>
+              <label className="my-3 flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={activeProvider !== "lab_sim" && useLlmJudge}
+                  onChange={(event) => setUseLlmJudge(event.target.checked)}
+                  disabled={activeProvider === "lab_sim"}
+                />
+                {t("Use an LLM judge", "使用模型裁判")}
+              </label>
+              <p className="text-xs leading-5 text-muted-foreground">
+                {activeProvider === "lab_sim"
+                  ? t(
+                      "Lab Sim uses rule-based scoring. An LLM judge requires a model provider.",
+                      "Lab Sim 按规则评分。使用模型裁判需先配置远程服务。",
+                    )
+                  : t(
+                      "Judging adds model costs. If the judge fails, scoring falls back to rules.",
+                      "模型裁判会产生额外费用。若调用失败，将改用规则评分。",
+                    )}
+              </p>
+              <div className={styles.models}>
+                <div className="grid min-w-0 gap-2">
+                  <Label htmlFor="benchmark-baseline-model">{t("Single agent", "单代理")}</Label>
+                  <Select
+                    disabled={isSubmitting}
+                    value={modelFormState.baseline}
+                    onValueChange={(value) =>
+                      setModelFormState((current) => ({ ...current, baseline: value }))
+                    }
+                  >
+                    <SelectTrigger id="benchmark-baseline-model" className="w-full">
+                      <SelectValue placeholder={t("Select a model", "选择模型")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableModels.map((model) => (
+                        <SelectItem key={`baseline-${model}`} value={model}>
+                          {model}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid min-w-0 gap-2">
+                  <Label htmlFor="benchmark-draft-model">{t("Draft model", "草稿模型")}</Label>
+                  <Select
+                    disabled={isSubmitting}
+                    value={modelFormState.draft}
+                    onValueChange={(value) =>
+                      setModelFormState((current) => ({ ...current, draft: value }))
+                    }
+                  >
+                    <SelectTrigger id="benchmark-draft-model" className="w-full">
+                      <SelectValue placeholder={t("Select a draft model", "选择草稿模型")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableModels.map((model) => (
+                        <SelectItem key={`draft-${model}`} value={model}>
+                          {model}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid min-w-0 gap-2">
+                  <Label htmlFor="benchmark-verifier-model">{t("Verifier", "校验模型")}</Label>
+                  <Select
+                    disabled={isSubmitting}
+                    value={modelFormState.verifier}
+                    onValueChange={(value) =>
+                      setModelFormState((current) => ({ ...current, verifier: value }))
+                    }
+                  >
+                    <SelectTrigger id="benchmark-verifier-model" className="w-full">
+                      <SelectValue placeholder={t("Select a verifier", "选择校验模型")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableModels.map((model) => (
+                        <SelectItem key={`verifier-${model}`} value={model}>
+                          {model}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid min-w-0 gap-2">
+                  <Label htmlFor="benchmark-judge-model">{t("Judge", "裁判模型")}</Label>
+                  <Select
+                    disabled={isSubmitting}
+                    value={modelFormState.judge}
+                    onValueChange={(value) =>
+                      setModelFormState((current) => ({ ...current, judge: value }))
+                    }
+                  >
+                    <SelectTrigger id="benchmark-judge-model" className="w-full">
+                      <SelectValue placeholder={t("Select a judge", "选择裁判模型")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableModels.map((model) => (
+                        <SelectItem key={`judge-${model}`} value={model}>
+                          {model}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </details>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={persistRuns}
+                onChange={(event) => setPersistRuns(event.target.checked)}
+              />
+              {t("Save run history", "保存运行记录")}
+            </label>
+            <div className={styles.summary} aria-live="polite">
+              <strong>
+                {countLabel(selectedCount, "task")} × {countLabel(selectedModes.length, "workflow")}{" "}
+                · {countLabel(runCount, "run")}
+              </strong>
+              {selectedCount ? (
+                <details>
+                  <summary>
+                    {selectionSummary} · {t("View tasks", "查看题目")}
+                  </summary>
+                  <ol>
+                    {selectedTasks.map((task) => (
+                      <li key={task.id}>{task.title}</li>
+                    ))}
+                  </ol>
+                </details>
+              ) : (
+                <span>{t("Choose at least one task.", "请至少选择一道题。")}</span>
+              )}
+              {!selectedModes.length && (
+                <span>{t("Choose at least one workflow.", "请至少选择一种工作流。")}</span>
+              )}
+              {isReady && (
+                <span>
+                  {activeProvider === "lab_sim"
+                    ? t("Lab Sim · No API charges", "Lab Sim · 不产生 API 费用")
+                    : t(
+                        `${getProviderLabel(activeProvider)} bills for model usage. Each run makes multiple calls.`,
+                        `${getProviderLabel(activeProvider)} 按用量收费，每次运行会多次调用模型。`,
+                      )}
+                </span>
+              )}
+            </div>
+            <Button size="lg" disabled={!canRun} onClick={handleRunBenchmark}>
+              {isSubmitting || !isReady ? (
+                <>
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                  {isSubmitting ? t("Running…", "运行中…") : t("Loading settings…", "加载设置中…")}
+                </>
+              ) : (
+                <>
+                  <FlaskConical className="size-4" aria-hidden="true" />
+                  {t("Run batch", "开始批量测试")}
+                </>
+              )}
+            </Button>
+          </CardContent>
+        </Card>
+      </fieldset>
+
+      {(result || isSubmitting) && (
+        <section className="grid min-w-0 gap-5" aria-label={t("Batch results", "批量测试结果")}>
           {result ? (
             <div className="break-all text-sm text-muted-foreground">
-              {getProviderLabel(result.provider)} · {result.benchmarkId} · {result.provider === "lab_sim"
-                ? "本地模拟时延、用量和成本"
-                : "远程运行时延，成本为估算值"} · 不含评分调用
+              {getProviderLabel(result.provider)} ·{" "}
+              {result.locale === "zh" ? t("Chinese", "中文") : t("English", "英文")} ·{" "}
+              {result.benchmarkId} ·{" "}
+              {result.provider === "lab_sim"
+                ? t("Timing, usage and cost are estimates", "时延、用量与费用均为估算值")
+                : t("Measured latency and estimated cost", "实测时延与估算费用")}{" "}
+              · {t("Excludes scoring calls", "不含评分调用")}
             </div>
           ) : null}
           <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
             <MetricCard
               icon={CheckCircle2}
-              label="平均成功分"
+              label={t("Mean score", "平均得分")}
               value={summaryStats.averageSuccess}
-              hint="任务成功评分"
+              hint={t("Across runs", "按运行次数计算")}
             />
             <MetricCard
               icon={Timer}
-              label="平均端到端时延"
+              label={t("Mean latency", "平均时延")}
               value={summaryStats.averageLatency}
-              hint="按单次运行计算"
+              hint={t("First to last turn", "首轮至末轮")}
             />
             <MetricCard
               icon={CircleDollarSign}
-              label="平均成本"
+              label={t("Mean cost", "平均费用")}
               value={summaryStats.averageCost}
-              hint="估算值"
+              hint={t("Estimated per run", "每次运行的估算费用")}
             />
             <MetricCard
               icon={ShieldCheck}
-              label="草稿接受率"
+              label={t("Draft acceptance", "草稿采纳率")}
               value={summaryStats.draftAcceptance}
-              hint="仅 Spec Workflow"
+              hint={t("Draft and verify only", "仅统计草稿加校验")}
             />
             <MetricCard
               icon={Layers}
-              label="草稿上下文占比"
+              label={t("Draft context", "草稿上下文占比")}
               value={summaryStats.averageCompression}
-              hint="相对完整历史，可能超过 100%"
+              hint={t("Share of full history. Can exceed 100%.", "相对完整历史，可能超过 100%。")}
             />
             <MetricCard
               icon={GitBranch}
-              label="平均升级率"
+              label={t("Verifier use", "校验介入率")}
               value={summaryStats.averageEscalation}
-              hint="越低代表 verifier 介入越少"
+              hint={t("Share of turns sent for review", "进入校验的轮次占比")}
             />
           </section>
 
           <Card className="bg-card/85 shadow-sm">
             <CardHeader>
-              <CardTitle>汇总结果</CardTitle>
+              <CardTitle>{t("Workflow comparison", "工作流对比")}</CardTitle>
               <CardDescription>
-                按模式查看质量、时延、成本与多轮特征指标。
+                {t(
+                  "Compare scores, latency and costs across workflows.",
+                  "对比不同工作流的得分、时延和费用。",
+                )}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -744,18 +839,37 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                       </div>
                     </div>
                   ) : null}
-                  <div className="font-medium">本次模型组合</div>
-                  <div className="text-muted-foreground">
-                    Baseline: <span className="font-mono">{result.modelProfile.baseline}</span>
-                  </div>
-                  <div className="text-muted-foreground">
-                    Spec Workflow: <span className="font-mono">{result.modelProfile.draft}</span>{" "}
-                    → <span className="font-mono">{result.modelProfile.verifier}</span>
-                  </div>
-                  <div className="text-muted-foreground">
-                    评分 · {result.results.filter(row => row.metrics.evaluationMethod === "llm_judge").length} 条模型裁判
-                    （{result.modelProfile.judge}） · {result.results.filter(row => row.metrics.evaluationMethod === "heuristic").length} 条启发式评分
-                    · 其中 {result.results.filter(row => row.metrics.evaluationFallback).length} 条裁判回退
+                  <div className="font-medium">{t("Models", "模型")}</div>
+                  {result.aggregates.map(({ mode }) => (
+                    <div key={mode} className="text-muted-foreground">
+                      {mode === "baseline"
+                        ? t("Single agent", "单代理")
+                        : t("Draft and verify", "草稿加校验")}{" "}
+                      ·{" "}
+                      <span className="break-all font-mono">
+                        {mode === "baseline"
+                          ? result.modelProfile.baseline
+                          : `${result.modelProfile.draft} → ${result.modelProfile.verifier}`}
+                      </span>
+                    </div>
+                  ))}
+                  <div className="text-muted-foreground [overflow-wrap:anywhere]">
+                    {t("Scoring", "评分")} ·{" "}
+                    {[
+                      judgedRuns > 0 &&
+                        t(
+                          `${countLabel(judgedRuns, "run")} scored by ${result.modelProfile.judge}`,
+                          `${judgedRuns} 次由 ${result.modelProfile.judge} 评分`,
+                        ),
+                      ruleScoredRuns > 0 &&
+                        t(
+                          `${countLabel(ruleScoredRuns, "run")} scored by rules`,
+                          `${ruleScoredRuns} 次按规则评分`,
+                        ),
+                      judgeFallbacks > 0 && countLabel(judgeFallbacks, "judge fallback"),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </div>
                   {headToHead ? (
                     <div className="rounded-lg border border-primary/15 bg-background px-3 py-3 text-foreground">
@@ -767,53 +881,49 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
 
               {isSubmitting && !result ? <AggregateLoading /> : null}
 
-              {!isSubmitting && !result ? (
-                <div className="rounded-lg border border-dashed border-border bg-muted/30 p-6 text-sm leading-6 text-muted-foreground">
-                  先从 2 到 3 个任务开始，观察不同模式在真实多轮任务上的表现差异。
-                </div>
-              ) : null}
-
               {result ? (
                 <div className="grid gap-4 md:grid-cols-2">
                   {result.aggregates.map((aggregate) => (
                     <Card key={aggregate.mode} size="sm" className="bg-muted/20">
                       <CardHeader>
                         <CardTitle className="text-sm">
-                          {aggregate.mode === "baseline" ? "单代理" : "Spec Workflow"}
+                          {aggregate.mode === "baseline"
+                            ? t("Single agent", "单代理")
+                            : t("Draft and verify", "草稿加校验")}
                         </CardTitle>
-                        <CardDescription>{aggregate.runCount} 次运行</CardDescription>
+                        <CardDescription>{countLabel(aggregate.runCount, "run")}</CardDescription>
                       </CardHeader>
                       <CardContent className="grid gap-3 text-sm">
                         <AggregateRow
-                          label="任务成功分"
+                          label={t("Mean score", "平均得分")}
                           value={formatPercent(aggregate.averageTaskSuccessScore)}
                         />
                         <AggregateRow
-                          label="推理质量"
+                          label={t("Reasoning", "推理质量")}
                           value={formatPercent(aggregate.averageReasoningQualityScore)}
                         />
                         <AggregateRow
-                          label="约束满足"
+                          label={t("Constraints met", "约束满足度")}
                           value={formatPercent(aggregate.averageConstraintSatisfactionScore)}
                         />
                         <AggregateRow
-                          label="工具评分"
+                          label={t("Tool use", "工具使用")}
                           value={formatPercent(aggregate.averageToolUseScore)}
                         />
                         <AggregateRow
-                          label="端到端时延"
+                          label={t("End-to-end latency", "总时延")}
                           value={formatMs(aggregate.averageLatencyMs)}
                         />
                         <AggregateRow
-                          label="每轮时延"
+                          label={t("Latency per turn", "每轮时延")}
                           value={formatMs(aggregate.averageTurnLatencyMs)}
                         />
                         <AggregateRow
-                          label="每轮 Tokens"
+                          label={t("Tokens per turn", "每轮 Token 数")}
                           value={`${aggregate.averageTurnTokens}`}
                         />
                         <AggregateRow
-                          label="上下文占比"
+                          label={t("Context ratio", "上下文占比")}
                           value={
                             aggregate.averageCompressionRatio == null
                               ? "-"
@@ -821,7 +931,7 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                           }
                         />
                         <AggregateRow
-                          label="升级率"
+                          label={t("Verifier use", "校验介入率")}
                           value={
                             aggregate.verifierEscalationRate == null
                               ? "-"
@@ -829,7 +939,7 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                           }
                         />
                         <AggregateRow
-                          label="草稿接受率"
+                          label={t("Draft acceptance", "草稿采纳率")}
                           value={
                             aggregate.draftAcceptanceRate == null
                               ? "-"
@@ -837,7 +947,7 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                           }
                         />
                         <AggregateRow
-                          label="平均置信度"
+                          label={t("Mean confidence", "平均置信度")}
                           value={
                             aggregate.averageConfidenceScore == null
                               ? "-"
@@ -854,9 +964,12 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
 
           <Card className="bg-card/85 shadow-sm">
             <CardHeader>
-              <CardTitle>单项结果</CardTitle>
+              <CardTitle>{t("Task results", "任务结果")}</CardTitle>
               <CardDescription>
-                展开逐轮记录可检查提示、回答与工具结果。保存后还可打开独立详情页。
+                {t(
+                  "Expand a conversation to inspect prompts, responses and tool outputs.",
+                  "展开对话可查看各轮提问、回答和工具输出。",
+                )}
               </CardDescription>
             </CardHeader>
             <CardContent className="overflow-x-auto">
@@ -866,51 +979,75 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>任务</TableHead>
-                      <TableHead>模式</TableHead>
-                      <TableHead>成功分</TableHead>
-                      <TableHead>推理</TableHead>
-                      <TableHead>约束</TableHead>
-                      <TableHead>工具</TableHead>
-                      <TableHead>轮次</TableHead>
-                      <TableHead>总时延</TableHead>
-                      <TableHead>每轮时延</TableHead>
-                      <TableHead>上下文占比</TableHead>
-                      <TableHead>升级率</TableHead>
-                      <TableHead>详情</TableHead>
+                      <TableHead>{t("Task", "任务")}</TableHead>
+                      <TableHead>{t("Workflow", "工作流")}</TableHead>
+                      <TableHead>{t("Score", "得分")}</TableHead>
+                      <TableHead>{t("Reasoning", "推理质量")}</TableHead>
+                      <TableHead>{t("Constraints", "约束")}</TableHead>
+                      <TableHead>{t("Tools", "工具")}</TableHead>
+                      <TableHead>{t("Turns", "轮次")}</TableHead>
+                      <TableHead>{t("Latency", "时延")}</TableHead>
+                      <TableHead>{t("Time per turn", "每轮时延")}</TableHead>
+                      <TableHead>{t("Context ratio", "上下文占比")}</TableHead>
+                      <TableHead>{t("Verifier use", "校验介入率")}</TableHead>
+                      <TableHead>{t("Details", "详情")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {result.results.map((row) => (
                       <TableRow key={row.runId}>
-                        <TableCell className="min-w-80">
-                          <div className="font-medium">
-                            {formatTaskTitle(row.taskId, row.taskTitle)}
+                        <TableCell className="min-w-72 max-w-md whitespace-normal [overflow-wrap:anywhere]">
+                          <div className="font-medium" lang={row.locale}>
+                            {row.taskTitle}
                           </div>
-                          <div className="mt-1 flex items-center gap-2">
-                            <Badge variant="outline" className="capitalize">
-                              {formatCategory(row.category)}
-                            </Badge>
-                            <Badge variant="secondary" className="capitalize">
-                              {formatDifficulty(row.difficulty)}
+                          <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <Badge variant="outline">{formatCategory(row.category, locale)}</Badge>
+                            <Badge variant="secondary">
+                              {formatDifficulty(row.difficulty, locale)}
                             </Badge>
                           </div>
                           <details className="mt-2 max-w-md whitespace-normal text-xs leading-5">
                             <summary className="cursor-pointer">
-                              逐轮记录 · {row.toolCallCount} 次工具调用，{row.toolErrorCount} 次失败
+                              {t(
+                                `Conversation · ${countLabel(row.toolCallCount, "tool call")}, ${row.toolErrorCount} failed`,
+                                `对话详情 · 调用工具 ${row.toolCallCount} 次，失败 ${row.toolErrorCount} 次`,
+                              )}
                             </summary>
-                            {row.turnTraces.map(turn => (
+                            {row.turnTraces.map((turn) => (
                               <div key={turn.turnNumber} className="mt-3 space-y-2 border-t pt-2">
-                                <p className="font-medium">第 {turn.turnNumber} 轮 · {turn.userPrompt}</p>
-                                <p className="whitespace-pre-wrap break-words">{turn.assistantResponse || "未返回回答"}</p>
-                                {row.toolCalls.filter(call => call.turnNumber === turn.turnNumber).map((call, index) => (
-                                  <details key={index}>
-                                    <summary className="cursor-pointer">{call.toolName} · {call.success ? "成功" : "失败"}</summary>
-                                    <pre className="whitespace-pre-wrap break-all">{JSON.stringify({
-                                      input: call.input, output: call.output, error: call.error,
-                                    }, null, 2)}</pre>
-                                  </details>
-                                ))}
+                                <p className="font-medium">
+                                  {t(`Turn ${turn.turnNumber}`, `第 ${turn.turnNumber} 轮`)} ·{" "}
+                                  <span lang={row.locale}>{turn.userPrompt}</span>
+                                </p>
+                                <p
+                                  lang={turn.assistantResponse ? row.locale : locale}
+                                  className="whitespace-pre-wrap break-words"
+                                >
+                                  {turn.assistantResponse || t("No response", "无回答")}
+                                </p>
+                                {row.toolCalls
+                                  .filter((call) => call.turnNumber === turn.turnNumber)
+                                  .map((call, index) => (
+                                    <details key={index}>
+                                      <summary className="cursor-pointer">
+                                        {call.toolName} ·{" "}
+                                        {call.success
+                                          ? t("Succeeded", "成功")
+                                          : t("Failed", "失败")}
+                                      </summary>
+                                      <pre className="whitespace-pre-wrap break-all">
+                                        {JSON.stringify(
+                                          {
+                                            input: call.input,
+                                            output: call.output,
+                                            error: call.error,
+                                          },
+                                          null,
+                                          2,
+                                        )}
+                                      </pre>
+                                    </details>
+                                  ))}
                               </div>
                             ))}
                           </details>
@@ -921,14 +1058,19 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                           ) : null}
                           {row.metrics.evaluationExplanation ? (
                             <div className="mt-2 text-xs leading-5 text-muted-foreground">
-                              <Badge variant="outline" className="mb-1 mr-2 capitalize">
-                                {row.metrics.evaluationMethod.replaceAll("_", " ")}
+                              <Badge variant="outline" className="mb-1 mr-2">
+                                {row.metrics.evaluationMethod === "llm_judge"
+                                  ? t("LLM judge", "模型裁判")
+                                  : t("Rules", "规则评分")}
                               </Badge>
-                              {row.metrics.evaluationExplanation}
+                              <span lang={row.locale}>{row.metrics.evaluationExplanation}</span>
                             </div>
                           ) : null}
                           {row.metrics.workflowFallbacks.length ? (
-                            <p>工作流回退 · {row.metrics.workflowFallbacks.join(", ")}</p>
+                            <p>
+                              {t("Workflow fallback", "工作流回退")} ·{" "}
+                              {row.metrics.workflowFallbacks.join(", ")}
+                            </p>
                           ) : null}
                           {row.error ? (
                             <div className="mt-2 rounded-md border border-destructive/20 bg-destructive/5 px-2.5 py-2 text-xs leading-5 text-destructive">
@@ -938,7 +1080,9 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                         </TableCell>
                         <TableCell>
                           <Badge variant="outline">
-                            {row.mode === "baseline" ? "单代理" : "Spec Workflow"}
+                            {row.mode === "baseline"
+                              ? t("Single agent", "单代理")
+                              : t("Draft and verify", "草稿加校验")}
                           </Badge>
                         </TableCell>
                         <TableCell>{formatPercent(row.metrics.taskSuccessScore)}</TableCell>
@@ -964,12 +1108,14 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                           {row.persisted ? (
                             <Button asChild size="sm" variant="outline">
                               <Link href={`/runs/${encodeURIComponent(row.runId)}`}>
-                                打开
+                                {t("Open", "查看")}
                                 <ArrowRight className="size-4" aria-hidden="true" />
                               </Link>
                             </Button>
                           ) : (
-                            <span className="text-sm text-muted-foreground">未保存</span>
+                            <span className="text-sm text-muted-foreground">
+                              {t("Unsaved", "未保存")}
+                            </span>
                           )}
                         </TableCell>
                       </TableRow>
@@ -979,8 +1125,8 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
               ) : null}
             </CardContent>
           </Card>
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 }
@@ -1060,74 +1206,91 @@ function buildSummaryStats(result: BenchmarkRunResponse | null) {
     result.results.reduce((sum, row) => sum + row.metrics.taskSuccessScore, 0) /
     result.results.length;
   const averageLatency =
-    result.results.reduce((sum, row) => sum + row.metrics.latencyMs, 0) /
-    result.results.length;
+    result.results.reduce((sum, row) => sum + row.metrics.latencyMs, 0) / result.results.length;
   const averageCost =
     result.results.reduce((sum, row) => sum + row.metrics.estimatedCostUsd, 0) /
     result.results.length;
-  const spec = result.aggregates.find(row => row.mode === "draft_verifier");
+  const spec = result.aggregates.find((row) => row.mode === "draft_verifier");
   return {
     averageSuccess: formatPercent(averageSuccess),
     averageLatency: formatMs(Math.round(averageLatency)),
     averageCost: compactCurrency.format(averageCost),
-    draftAcceptance: spec?.draftAcceptanceRate == null ? "-" : formatPercent(spec.draftAcceptanceRate),
-    averageCompression: spec?.averageCompressionRatio == null ? "-" : formatPercent(spec.averageCompressionRatio),
-    averageEscalation: spec?.verifierEscalationRate == null ? "-" : formatPercent(spec.verifierEscalationRate),
+    draftAcceptance:
+      spec?.draftAcceptanceRate == null ? "-" : formatPercent(spec.draftAcceptanceRate),
+    averageCompression:
+      spec?.averageCompressionRatio == null ? "-" : formatPercent(spec.averageCompressionRatio),
+    averageEscalation:
+      spec?.verifierEscalationRate == null ? "-" : formatPercent(spec.verifierEscalationRate),
   };
 }
 
-function buildHeadToHeadSummary(result: BenchmarkRunResponse | null) {
+function buildHeadToHeadSummary(result: BenchmarkRunResponse | null, locale: Locale) {
+  const t = translate(locale);
   if (!result) {
     return null;
   }
 
   const baseline = result.aggregates.find((aggregate) => aggregate.mode === "baseline");
-  const spec = result.aggregates.find(
-    (aggregate) => aggregate.mode === "draft_verifier",
-  );
+  const spec = result.aggregates.find((aggregate) => aggregate.mode === "draft_verifier");
 
-  if (!baseline || !spec || result.provider === "lab_sim" ||
-      result.results.some(row => row.status !== "succeeded" || row.metrics.evaluationFallback)) {
+  if (
+    !baseline ||
+    !spec ||
+    result.provider === "lab_sim" ||
+    result.results.some((row) => row.status !== "succeeded" || row.metrics.evaluationFallback)
+  ) {
     return null;
   }
 
-  const latencyDelta = relativeDelta(
-    baseline.averageLatencyMs,
-    spec.averageLatencyMs,
-  );
-  const successDelta = relativeGain(
-    baseline.averageTaskSuccessScore,
-    spec.averageTaskSuccessScore,
-  );
+  const latencyDelta = relativeDelta(baseline.averageLatencyMs, spec.averageLatencyMs);
+  const successDelta = relativeGain(baseline.averageTaskSuccessScore, spec.averageTaskSuccessScore);
 
   const speedLine =
     latencyDelta == null
-      ? "当前还没有足够的时延数据。"
+      ? t("There is not enough latency data for a comparison.", "时延数据不足，暂时无法比较。")
       : latencyDelta > 0.03
-        ? `Spec workflow 平均比 baseline 快 ${formatSignedDelta(latencyDelta)}。`
+        ? t(
+            `Draft and verify took ${formatSignedDelta(latencyDelta)} less time on average than the single agent.`,
+            `与单代理相比，草稿加校验的平均时延降低了 ${formatSignedDelta(latencyDelta)}。`,
+          )
         : latencyDelta < -0.03
-          ? `本批次草稿加校验的平均时延高出 ${formatSignedDelta(latencyDelta)}。`
-          : "当前样本里，两种模式的平均时延接近。";
+          ? t(
+              `Draft and verify took ${formatSignedDelta(latencyDelta)} more time on average than the single agent.`,
+              `与单代理相比，草稿加校验的平均时延增加了 ${formatSignedDelta(latencyDelta)}。`,
+            )
+          : t("Average latency was similar for both workflows.", "两种工作流的平均时延接近。");
 
   const qualityLine =
     successDelta == null
-      ? "当前还没有足够的成功分数据。"
+      ? t("There are too few scores for a comparison.", "得分数据不足，暂时无法比较。")
       : successDelta > 0.03
-        ? `同时，Spec workflow 的成功分高 ${formatSignedDelta(successDelta)}。`
+        ? t(
+            `Draft and verify scored ${formatSignedDelta(successDelta)} higher on average than the single agent.`,
+            `草稿加校验的平均得分比单代理高 ${formatSignedDelta(successDelta)}。`,
+          )
         : successDelta < -0.03
-          ? `同时，Spec workflow 的成功分低 ${formatSignedDelta(successDelta)}。`
-          : "同时，两种模式的成功分接近。";
+          ? t(
+              `Draft and verify scored ${formatSignedDelta(successDelta)} lower on average than the single agent.`,
+              `草稿加校验的平均得分比单代理低 ${formatSignedDelta(successDelta)}。`,
+            )
+          : t("Both workflows had similar average scores.", "两种工作流的平均得分接近。");
 
   const compressionLine =
     spec.averageCompressionRatio == null
-      ? "当前没有上下文占比数据。"
-      : `历史上下文占比约 ${Math.round(spec.averageCompressionRatio * 100)}%，verifier 升级率约 ${
-          spec.verifierEscalationRate == null
-            ? "-"
-            : `${Math.round(spec.verifierEscalationRate * 100)}%`
-        }。`;
+      ? t("The context ratio was unavailable.", "缺少上下文占比数据。")
+      : t(
+          `Draft context averaged ${formatPercent(spec.averageCompressionRatio)} of the full history.`,
+          `草稿上下文平均占完整历史的 ${formatPercent(spec.averageCompressionRatio)}。`,
+        );
+  const reviewLine =
+    spec.verifierEscalationRate == null
+      ? ""
+      : t(
+          `Verifier use was about ${formatPercent(spec.verifierEscalationRate)}.`,
+          `校验介入率约为 ${formatPercent(spec.verifierEscalationRate)}。`,
+        );
 
-  return `${speedLine} ${qualityLine} ${compressionLine}`;
+  return `${speedLine} ${qualityLine} ${compressionLine} ${reviewLine}`.trim();
 }
 
 function relativeDelta(baseline: number, candidate: number) {
@@ -1150,41 +1313,12 @@ function formatSignedDelta(value: number) {
   return `${Math.round(Math.abs(value) * 100)}%`;
 }
 
-function formatCategory(category: string) {
-  const labels: Record<string, string> = {
-    "travel-planning": "行程规划",
-    "customer-support": "客服支持",
-    "product-requirement-clarification": "需求澄清",
-    "data-analysis": "数据分析",
-    "coding-assistant": "代码协作",
-    "meeting-summarization": "会议总结",
-    "product-recommendation": "产品推荐",
-    "budget-planning": "预算规划",
-    "multi-constraint-decision-making": "多约束决策",
-    "agent-self-correction": "Agent 自纠偏",
-  };
-
-  return labels[category] ?? category.replaceAll("-", " ");
-}
-
-function formatTaskTitle(taskId: string, fallback: string) {
-  const labels: Record<string, string> = {
-    "travel-japan-family-rail": "日本亲子铁路行程",
-    "travel-pet-friendly-weekend": "宠物友好周末短途",
-    "prd-self-service-returns": "自助退货需求澄清",
-    "support-delay-refund-giftcard": "退款与礼品卡客服",
-    "analysis-conversion-drop-new-channel": "新渠道转化下滑分析",
-    "recommend-laptop-hybrid-work": "混合办公笔记本推荐",
-  };
-
-  return labels[taskId] ?? fallback;
-}
-
-function formatDifficulty(difficulty: BenchmarkTaskDefinition["difficulty"]) {
+function formatDifficulty(difficulty: BenchmarkTaskDefinition["difficulty"], locale: Locale) {
+  const t = translate(locale);
   const labels: Record<BenchmarkTaskDefinition["difficulty"], string> = {
-    easy: "简单",
-    medium: "中等",
-    hard: "困难",
+    easy: t("Easy", "简单"),
+    medium: t("Medium", "中等"),
+    hard: t("Hard", "困难"),
   };
 
   return labels[difficulty];
@@ -1195,5 +1329,5 @@ function formatPercent(value: number) {
 }
 
 function formatMs(value: number) {
-  return `${value.toLocaleString("zh-CN")} ms`;
+  return `${value.toLocaleString("en-US")} ms`;
 }

@@ -1,3 +1,5 @@
+import { translate, type Locale } from "@/lib/locale";
+import { zhBlueprints, zhRecommendation } from "./lab-sim-zh";
 import { benchmarkTaskLibrary } from "@/lib/benchmark/tasks";
 import {
   buildFullHistoryContextPrompt,
@@ -10,17 +12,10 @@ import {
 } from "@/lib/agents/conversation";
 import { getCalendarAvailability } from "@/lib/tools/calendar";
 import { evaluateExpression } from "@/lib/tools/calculator";
-import {
-  queryProductCatalog,
-  type ProductCategory,
-} from "@/lib/tools/product-db";
+import { queryProductCatalog, type ProductCategory } from "@/lib/tools/product-db";
 import { searchMockCorpus } from "@/lib/tools/mock-search";
 
-export type LabSimEnabledToolName =
-  | "calculator"
-  | "mockSearch"
-  | "productDb"
-  | "calendar";
+export type LabSimEnabledToolName = "calculator" | "mockSearch" | "productDb" | "calendar";
 
 export type LabSimRunToolCallRecord = {
   toolCallId: string;
@@ -89,7 +84,7 @@ export type LabSimDraftVerifierRunResult = LabSimRunResult & {
   workingMemory: string | null;
 };
 
-type LabSimScenario =
+export type LabSimScenario =
   | "travel"
   | "support"
   | "prd"
@@ -108,6 +103,7 @@ type LabSimToolResult = {
 };
 
 type BaselineInput = {
+  locale?: Locale;
   systemPrompt: string;
   userPrompt: string;
   conversation?: ConversationMessage[];
@@ -117,6 +113,7 @@ type BaselineInput = {
 };
 
 type DraftVerifierInput = {
+  locale?: Locale;
   systemPrompt: string;
   userPrompt: string;
   conversation?: ConversationMessage[];
@@ -134,200 +131,196 @@ const LOCAL_MODEL_PRICING: Record<string, { input: number; output: number }> = {
 };
 const WORKING_MEMORY_RECENT_WINDOW = 1;
 
-const scenarioBlueprints: Record<
-  LabSimScenario,
-  {
-    headline: string;
-    priorityA: string;
-    priorityB: string;
-    steps: string[];
-    tradeoffs: string[];
-    nextStep: string;
-  }
-> = {
+export type ScenarioBlueprint = {
+  headline: string;
+  priorityA: string;
+  priorityB: string;
+  steps: string[];
+  tradeoffs: string[];
+  nextStep: string;
+};
+const scenarioBlueprints: Record<LabSimScenario, ScenarioBlueprint> = {
   travel: {
-    headline: "先用锚点住宿和缓冲时段把路线稳住，再谈是否多塞景点。",
-    priorityA: "交通与住宿锚点",
-    priorityB: "可替换的景点密度",
+    headline: "Plan around the arrival time and hotel location.",
+    priorityA: "transport and lodging",
+    priorityB: "extra stops",
     steps: [
-      "先锁最难改的到达/离开窗口与住宿锚点，减少来回折返。",
-      "把预算和体力分成硬约束、软约束、可选体验三层。",
-      "为后续天气、同行人节奏或预算变动预留一个缓冲块。",
+      "Set aside time for check-in and departure.",
+      "Work out the cost and walking time for each day.",
+      "Leave an afternoon free for delays or bad weather.",
     ],
     tradeoffs: [
-      "优先保证顺路和休息节奏，而不是把愿望清单全部塞满。",
-      "如果预算被压缩，先减少换城次数，再缩减次要体验。",
+      "Drop a detour if it cuts into rest time.",
+      "Staying longer in one city usually saves a transfer.",
     ],
-    nextStep: "补充最不确定的出发时间、预算上限和不可移动事项后，再细化每天安排。",
+    nextStep: "Confirm the arrival time and any nonrefundable reservations.",
   },
   support: {
-    headline: "先补齐事实，再按政策边界给结果，避免过早承诺。",
-    priorityA: "订单事实与政策判断",
-    priorityB: "补偿力度",
+    headline: "Check the order history before promising a refund.",
+    priorityA: "order history and policy",
+    priorityB: "compensation",
     steps: [
-      "先确认订单状态、延迟原因、用户等级和是否已有升级处理。",
-      "把能直接批准、需要人工复核和必须拒绝的情形分开。",
-      "输出能直接发给用户的回复，并说明下一步动作。",
+      "Confirm the order status and the reason for the delay.",
+      "Identify what the agent can approve and what needs escalation.",
+      "Send the customer a clear answer with a follow-up date.",
     ],
     tradeoffs: [
-      "语气要稳定，但不能为了安抚用户而超出政策边界。",
-      "如果信息仍不完整，先列缺失项，再做处理判断。",
+      "A quick resolution still needs to fit the refund policy.",
+      "Ask for missing records once and keep them on the ticket.",
     ],
-    nextStep: "把缺失的订单和物流信息补全后，就能把处理方案压缩成一条可执行回复。",
+    nextStep: "Verify the shipment and payment records.",
   },
   prd: {
-    headline: "先澄清用户、场景和非目标，再把需求收敛成可交付范围。",
-    priorityA: "目标用户与使用场景",
-    priorityB: "实现细节和扩展想法",
+    headline: "Start with one user and one complete workflow.",
+    priorityA: "the target user and goal",
+    priorityB: "optional features",
     steps: [
-      "把当前想法拆成目标用户、核心场景、成功指标和非目标。",
-      "单独列出仍不确定的依赖、数据来源和风险假设。",
-      "最后再收敛 MVP 范围，避免一开始就写成模板化 PRD。",
+      "Describe the user’s goal, the trigger and the intended outcome.",
+      "List data dependencies and unresolved assumptions.",
+      "Agree on a small first release with a measurable outcome.",
     ],
     tradeoffs: [
-      "先把边界讲清，再扩功能，否则后续讨论会反复漂移。",
-      "宁可保留待确认问题，也不要默认关键假设。",
+      "Adding a feature can change the acceptance criteria.",
+      "Leave open questions visible until someone confirms them.",
     ],
-    nextStep: "补 2 到 3 个真实使用场景后，就能把范围、流程和指标固化下来。",
+    nextStep: "Walk through two real examples with the product owner.",
   },
   analysis: {
-    headline: "先把已知事实、假设和待验证项拆开，避免过早锁定单一根因。",
-    priorityA: "分层验证事实",
-    priorityB: "直接下结论",
+    headline: "Check how the metric was measured before attributing the change.",
+    priorityA: "comparable cohorts",
+    priorityB: "a causal explanation",
     steps: [
-      "先按时间、分群、口径变化和系统变更拆第一层诊断。",
-      "把更像相关性的现象和更像因果线索的证据区分开。",
-      "最后只保留最值得继续验证的两到三个假设。",
+      "Split the data by time period and acquisition source.",
+      "Check for tracking changes and shifts in the denominator.",
+      "Rank the remaining explanations by the evidence for each.",
     ],
     tradeoffs: [
-      "出现新切片后要及时修正判断，而不是为最初假设找证据。",
-      "先排除埋点或口径问题，再讨论业务原因，能减少误判。",
+      "A sudden change may coincide with several releases.",
+      "Use a comparison group to separate a release effect from the trend.",
     ],
-    nextStep: "拿到一组分群或分时段数据后，就能更快确认真正的异常源头。",
+    nextStep: "Get the same breakdown for the previous period.",
   },
   coding: {
-    headline: "先收集复现条件和证据链，再给修复方向和验证方案。",
-    priorityA: "日志与复现条件",
-    priorityB: "直接给补丁",
+    headline: "Reproduce the failure under the same conditions.",
+    priorityA: "logs and reproduction steps",
+    priorityB: "a patch",
     steps: [
-      "先锁异常发生的上下文：并发、重试、缓存、持久化边界。",
-      "把最可能的链路拆成可验证假设，而不是一次性猜完整答案。",
-      "每个修复建议都绑定一个验证动作，防止修完仍旧不稳定。",
+      "Record retry, cache and persistence behavior.",
+      "Test one possible cause at a time.",
+      "Pair the smallest fix with a regression test.",
     ],
     tradeoffs: [
-      "缺少关键日志时，先补证据比立刻改代码更划算。",
-      "如果问题和异步链路相关，优先查 race condition、幂等和 stale cache。",
+      "A missing trace can make a timing issue hard to reproduce.",
+      "For asynchronous work, verify ordering and idempotency.",
     ],
-    nextStep: "提供一段最小复现步骤或关键日志后，就能把修复范围再压缩一轮。",
+    nextStep: "Share a minimal example and the relevant logs.",
   },
   meeting: {
-    headline: "先把结论、待办和未决事项拆开，再整理冲突信息。",
-    priorityA: "结论与 owner",
-    priorityB: "散乱背景信息",
+    headline: "Separate decisions from open questions.",
+    priorityA: "decisions and owners",
+    priorityB: "background details",
     steps: [
-      "把已确认结论、待办、风险和仍未定项分成独立块。",
-      "对冲突信息只写成争议点，不擅自补全成确定结论。",
-      "输出结构要适合直接转发和跟进。",
+      "Record decisions, owners and due dates.",
+      "Keep disagreements visible until they are resolved.",
+      "Write a short follow-up list that can be shared.",
     ],
     tradeoffs: [
-      "摘要不是越长越好，关键是让 owner、截止时间和争议点一眼能找到。",
-      "如果资料杂乱，宁可明确标注缺口，也不要强行编成完整故事。",
+      "Include background only when it changes an action.",
+      "Flag missing owners explicitly.",
     ],
-    nextStep: "把会议记录里最关键的三条结论和两条争议补齐后，就能生成可发送版本。",
+    nextStep: "Confirm the disputed items with their owners.",
   },
   product: {
-    headline: "先锁核心使用场景和预算，再给主推与备选，避免只比参数。",
-    priorityA: "真实使用优先级",
-    priorityB: "参数堆高",
+    headline: "Start with the features the buyer cannot do without.",
+    priorityA: "the intended use",
+    priorityB: "optional upgrades",
     steps: [
-      "先明确哪些需求是必须满足，哪些只是加分项。",
-      "至少给一个主推和一个备选，并写清各自牺牲了什么。",
-      "如果预算或偏好变化，优先调整最不关键的性能项。",
+      "Separate essential features from preferences.",
+      "Compare the strongest option with an alternative.",
+      "Recheck both against the current price limit.",
     ],
     tradeoffs: [
-      "推荐不是找最强配置，而是找在当前约束下最少后悔的方案。",
-      "预算紧时先保核心体验，再决定是否为边际升级多花钱。",
+      "A higher specification may not help with the buyer’s main task.",
+      "Keep the core features when cutting costs.",
     ],
-    nextStep: "补一条最不能妥协的需求和一条可让步项后，推荐可以进一步收敛。",
+    nextStep: "Confirm the top requirement and the most flexible preference.",
   },
   budget: {
-    headline: "先区分固定支出、可变支出和可裁剪项，再谈怎么压预算。",
-    priorityA: "固定盘子与优先级",
-    priorityB: "平均砍所有项",
+    headline: "Separate fixed commitments from flexible spending.",
+    priorityA: "fixed costs",
+    priorityB: "across-the-board cuts",
     steps: [
-      "先把固定成本单列，避免误以为所有项目都能同幅度调整。",
-      "针对新增目标或削减目标重新排序，而不是延续旧分配。",
-      "每项数字都配上业务影响，方便后续继续讨论。",
+      "List fixed costs first.",
+      "Rank flexible costs by their effect on the goal.",
+      "Show what each cut saves and what it changes.",
     ],
     tradeoffs: [
-      "真正可优化的是弹性部分，而不是把全部预算都视为同等可裁。",
-      "如果目标变化太大，优先保护关键产出和最难恢复的投入。",
+      "Some commitments cannot be reduced this quarter.",
+      "Protect work that would be expensive to restart.",
     ],
-    nextStep: "只要再补 headcount、硬成本和可裁剪上限，就能把方案落成一版预算表。",
+    nextStep: "Confirm staffing, fixed costs and the savings target.",
   },
   decision: {
-    headline: "先把约束并排摆出来，再透明地解释为什么这样取舍。",
-    priorityA: "多目标权衡",
-    priorityB: "单一指标最优",
+    headline: "Compare the options against the same requirements.",
+    priorityA: "competing priorities",
+    priorityB: "a single metric",
     steps: [
-      "把安全、速度、成本、迁移风险等维度同时展开。",
-      "先筛掉明显不符合硬约束的选项，再比较剩余方案。",
-      "结论里保留残余风险和待确认点，避免伪确定性。",
+      "List cost, timing and migration risk.",
+      "Remove options that miss a hard requirement.",
+      "Identify what remains uncertain about each option.",
     ],
     tradeoffs: [
-      "复杂决策的关键不是找绝对最优，而是让放弃项也解释得清楚。",
-      "一旦新增利益相关方约束，就要重排比较框架而不是只加一句注释。",
+      "The fastest option may cost more to maintain.",
+      "New requirements can change the ranking.",
     ],
-    nextStep: "补一条最硬的红线和一条最想优化的指标后，就能给出更稳的推荐顺序。",
+    nextStep: "Confirm the nonnegotiable constraint.",
   },
   correction: {
-    headline: "先承认误解并重述目标，再继续把任务做完。",
-    priorityA: "纠正上下文",
-    priorityB: "为错误辩解",
+    headline: "Use the corrected requirement in the next step.",
+    priorityA: "the revised goal",
+    priorityB: "the previous assumption",
     steps: [
-      "明确指出之前误读了什么，现在的正确目标是什么。",
-      "停止沿用旧前提，后续回答全部切到新上下文。",
-      "纠正后继续推进任务，而不是停留在道歉。",
+      "Identify the mistaken assumption.",
+      "Discard conflicting requirements.",
+      "Redo the affected part of the work.",
     ],
     tradeoffs: [
-      "纠偏的关键不是态度，而是能否真正把后续动作切回正确路径。",
-      "如果新目标和旧目标冲突，直接舍弃错误分支，不做折中。",
+      "Keep the parts of the plan that are still valid.",
+      "Explain which decision changed and why.",
     ],
-    nextStep: "把更正后的关键约束再确认一次，就能继续往最终结果推进。",
+    nextStep: "Check the updated plan against the correction.",
   },
   generic: {
-    headline: "先明确目标和约束，再把方案拆成能执行的下一步。",
-    priorityA: "关键目标",
-    priorityB: "次要偏好",
+    headline: "Define the outcome before choosing a plan.",
+    priorityA: "the main goal",
+    priorityB: "secondary preferences",
     steps: [
-      "先整理用户真正要的结果，再补最缺的约束。",
-      "把建议写成可执行步骤，而不是泛泛列想法。",
-      "提前说明如果条件变化，方案该优先调整哪里。",
+      "Restate the required result.",
+      "Identify the next action and its owner.",
+      "Check which conditions would change the plan.",
     ],
     tradeoffs: [
-      "清晰的方案要能解释取舍，而不是给一个看似完整的空话答案。",
-      "如果信息不够，先指出缺口，再给当前最稳的一版。",
+      "A decision is easier to review when the assumptions are explicit.",
+      "Flag missing information that could change the outcome.",
     ],
-    nextStep: "再补一个最关键约束后，就能把当前方案从方向性建议收敛成可执行版本。",
+    nextStep: "Confirm the most important constraint.",
   },
 };
 
 const benchmarkTaskMap = new Map(
-  benchmarkTaskLibrary.map(({ id, category, difficulty }) => [id, { id, category, difficulty }] as const),
+  benchmarkTaskLibrary.map(
+    ({ id, category, difficulty }) => [id, { id, category, difficulty }] as const,
+  ),
 );
 
-export async function runLabSimBaselineAgent(
-  input: BaselineInput,
-): Promise<LabSimRunResult> {
+export async function runLabSimBaselineAgent(input: BaselineInput): Promise<LabSimRunResult> {
   const startedAt = new Date();
   const conversation = normalizeConversation({
     userPrompt: input.userPrompt,
     conversation: input.conversation,
   });
   const promptState = buildFullHistoryContextPrompt(conversation);
-  const task = input.benchmarkTaskId
-    ? benchmarkTaskMap.get(input.benchmarkTaskId) ?? null
-    : null;
+  const task = input.benchmarkTaskId ? (benchmarkTaskMap.get(input.benchmarkTaskId) ?? null) : null;
   const scenario = inferScenario(task?.category, promptState.currentUserPrompt);
   const plannedTools = buildToolPlan({
     scenario,
@@ -335,8 +328,9 @@ export async function runLabSimBaselineAgent(
     userPrompt: promptState.currentUserPrompt,
     enabledTools: input.enabledTools,
   });
-  const toolResults = await runPlannedTools(plannedTools);
+  const toolResults = await runPlannedTools(plannedTools, input.locale);
   const outputText = buildAnswer({
+    locale: input.locale,
     scenario,
     conversation,
     userPrompt: promptState.currentUserPrompt,
@@ -411,9 +405,7 @@ export async function runLabSimDraftVerifierAgent(
     recentMessageWindow: WORKING_MEMORY_RECENT_WINDOW,
   });
   const fullHistoryPrompt = buildFullHistoryContextPrompt(conversation);
-  const task = input.benchmarkTaskId
-    ? benchmarkTaskMap.get(input.benchmarkTaskId) ?? null
-    : null;
+  const task = input.benchmarkTaskId ? (benchmarkTaskMap.get(input.benchmarkTaskId) ?? null) : null;
   const scenario = inferScenario(task?.category, draftPromptState.currentUserPrompt);
   const plannedTools = buildToolPlan({
     scenario,
@@ -421,8 +413,10 @@ export async function runLabSimDraftVerifierAgent(
     userPrompt: draftPromptState.currentUserPrompt,
     enabledTools: input.enabledTools,
   });
-  const draftPlan = buildDraftPlan(scenario);
+  const tr = translate(input.locale ?? "en");
+  const draftPlan = buildDraftPlan(scenario, input.locale);
   const draftAnswer = buildAnswer({
+    locale: input.locale,
     scenario,
     conversation,
     userPrompt: draftPromptState.currentUserPrompt,
@@ -469,21 +463,23 @@ export async function runLabSimDraftVerifierAgent(
 
   let reason =
     decision === "accept"
-      ? "本地规则直接接受草稿，未调用校验阶段。"
+      ? tr("The draft met the acceptance threshold.", "草稿达到采用标准。")
       : decision === "revise"
-        ? "草稿方向正确，但还需要补充证据和取舍解释，先做一轮校正。"
-        : "草稿过于简略或风险偏高，需要重写后再交付。";
+        ? tr(
+            "The draft needs stronger evidence and a clearer comparison.",
+            "草稿需要补充依据，说明不同选项的利弊。",
+          )
+        : tr("The draft needs a full rewrite.", "需要重新起草回答。");
   let toolResults: LabSimToolResult[] = [];
   let outputText = draftAnswer;
   let nextWorkingMemory = input.workingMemory?.trim() ?? "";
   const verifierConfidence =
-    decision === "accept"
-      ? draftConfidence
-      : clamp(draftConfidence + 0.14, 0.4, 0.97);
+    decision === "accept" ? draftConfidence : clamp(draftConfidence + 0.14, 0.4, 0.97);
 
   if (decision !== "accept") {
-    toolResults = await runPlannedTools(plannedTools);
+    toolResults = await runPlannedTools(plannedTools, input.locale);
     outputText = buildAnswer({
+      locale: input.locale,
       scenario,
       conversation,
       userPrompt: draftPromptState.currentUserPrompt,
@@ -492,8 +488,8 @@ export async function runLabSimDraftVerifierAgent(
     });
     reason =
       decision === "reject"
-        ? `${reason} 最终答案已按校验意见重写，并补入更明确的执行顺序与风险说明。`
-        : `${reason} 最终答案已补入工具依据与下一步行动。`;
+        ? `${reason} ${tr("The revision clarifies the order of actions and remaining risks.", "修订后补充了执行顺序和潜在风险。")}`
+        : `${reason} ${tr("The revision adds evidence and a next step.", "修订后补充了依据和下一步建议。")}`;
   }
 
   const verifierLatencyMs =
@@ -504,12 +500,14 @@ export async function runLabSimDraftVerifierAgent(
           promptLength: fullHistoryPrompt.prompt.length,
           answerLength: draftAnswer.length,
           confidenceScore: verifierConfidence,
-        }) + computeGenerationLatency({
+        }) +
+        computeGenerationLatency({
           model: input.verifierModel,
           promptLength: fullHistoryPrompt.prompt.length,
           answerLength: outputText.length,
           stage: "verifier",
-        }) + sumToolLatency(toolResults);
+        }) +
+        sumToolLatency(toolResults);
   const revisionUsage =
     decision === "accept"
       ? { inputTokens: 0, outputTokens: 0, totalTokens: 0 }
@@ -527,11 +525,13 @@ export async function runLabSimDraftVerifierAgent(
   });
   const totalLatencyMs = draftLatencyMs + verifierLatencyMs;
   const finishedAt = new Date(startedAt.getTime() + totalLatencyMs);
-  const reviewUsage = decision === "accept"
-    ? { inputTokens: 0, outputTokens: 0, totalTokens: 0 }
-    : estimateUsage(input.systemPrompt, `${fullHistoryPrompt.prompt}\n${draftAnswer}`, reason);
+  const reviewUsage =
+    decision === "accept"
+      ? { inputTokens: 0, outputTokens: 0, totalTokens: 0 }
+      : estimateUsage(input.systemPrompt, `${fullHistoryPrompt.prompt}\n${draftAnswer}`, reason);
   const inputTokens = draftUsage.inputTokens + reviewUsage.inputTokens + revisionUsage.inputTokens;
-  const outputTokens = draftUsage.outputTokens + reviewUsage.outputTokens + revisionUsage.outputTokens;
+  const outputTokens =
+    draftUsage.outputTokens + reviewUsage.outputTokens + revisionUsage.outputTokens;
   const totalTokens = inputTokens + outputTokens;
   const estimatedCostUsd = roundCurrency(
     estimateLocalCost(input.draftModel, draftUsage) +
@@ -613,10 +613,7 @@ export async function runLabSimDraftVerifierAgent(
   };
 }
 
-function inferScenario(
-  category: string | undefined,
-  userPrompt: string,
-): LabSimScenario {
+function inferScenario(category: string | undefined, userPrompt: string): LabSimScenario {
   if (category) {
     const mapping: Record<string, LabSimScenario> = {
       "travel-planning": "travel",
@@ -642,7 +639,10 @@ function inferScenario(
     ["analysis", /(分析|转化|留存|漏斗|数据|dataset|retention|conversion|analysis)/i],
     ["coding", /(代码|报错|接口|异步|bug|cache|retry|debug|code)/i],
     ["meeting", /(会议|纪要|总结|minutes|meeting|summary)/i],
-    ["product", /(推荐|笔记本|耳机|显示器|crm|床垫|投影|机器人|咖啡机|手表|laptop|headphone|monitor|crm|chair)/i],
+    [
+      "product",
+      /(推荐|笔记本|耳机|显示器|crm|床垫|投影|机器人|咖啡机|手表|laptop|headphone|monitor|crm|chair)/i,
+    ],
     ["budget", /(预算|成本|花费|headcount|spend|budget|cost)/i],
     ["decision", /(供应商|选型|多约束|tradeoff|vendor|decision)/i],
     ["correction", /(误解|纠偏|纠正|misread|correction)/i],
@@ -658,7 +658,9 @@ function buildToolPlan(input: {
   enabledTools: LabSimEnabledToolName[];
 }) {
   const text = input.userPrompt.toLowerCase();
-  const { budget, dayCount, productCategory, dollarBudget } = visibleConstraints(input.conversation);
+  const { budget, dayCount, productCategory, dollarBudget } = visibleConstraints(
+    input.conversation,
+  );
   const searchQuery = buildSearchQuery(input.scenario, text);
   const plan: Array<
     | { toolName: "mockSearch"; input: { query: string } }
@@ -703,10 +705,7 @@ function buildToolPlan(input: {
     plan.push({
       toolName: "calculator",
       input: {
-        expression:
-          dayCount && dayCount > 0
-            ? `${budget}/${dayCount}`
-            : `${budget}*0.6`,
+        expression: dayCount && dayCount > 0 ? `${budget}/${dayCount}` : `${budget}*0.6`,
       },
     });
   }
@@ -729,12 +728,13 @@ function buildToolPlan(input: {
 
 async function runPlannedTools(
   plan: ReturnType<typeof buildToolPlan>,
+  locale: Locale = "en",
 ): Promise<LabSimToolResult[]> {
   const results: LabSimToolResult[] = [];
 
   for (const [index, item] of plan.entries()) {
     if (item.toolName === "mockSearch") {
-      const output = await searchMockCorpus(item.input);
+      const output = await searchMockCorpus(item.input, locale);
       results.push({
         toolName: item.toolName,
         record: createToolRecord(index, item.toolName, item.input, output, null),
@@ -751,7 +751,7 @@ async function runPlannedTools(
           item.toolName,
           item.input,
           output,
-          output.ok ? null : output.error ?? "Product lookup failed.",
+          output.ok ? null : (output.error ?? "Product lookup failed."),
         ),
       });
       continue;
@@ -835,101 +835,136 @@ function createToolRecord(
 
 function visibleConstraints(conversation: ConversationMessage[]) {
   const requests = conversation.filter(({ role }) => role === "user").reverse();
-  const latest = <T,>(read: (text: string) => T | undefined | null) =>
-    requests.map(({ content }) => read(content)).find(value => value != null);
+  const latest = <T>(read: (text: string) => T | undefined | null) =>
+    requests.map(({ content }) => read(content)).find((value) => value != null);
   const budgetPrompt = requests.find(({ content }) => extractBudget(content) != null)?.content;
   const budget = budgetPrompt ? extractBudget(budgetPrompt) : null;
   return {
     budget,
     dollarBudget: budgetPrompt && /美元|usd|美金|\$/i.test(budgetPrompt) ? budget : null,
     dayCount: latest(extractDayCount) ?? null,
-    productCategory: requests.slice().reverse().map(({ content }) => inferProductCategory(content)).find(Boolean),
+    productCategory: requests
+      .slice()
+      .reverse()
+      .map(({ content }) => inferProductCategory(content))
+      .find(Boolean),
   };
 }
 
-function buildDraftPlan(scenario: LabSimScenario) {
-  const blueprint = scenarioBlueprints[scenario];
+function buildDraftPlan(scenario: LabSimScenario, locale?: Locale) {
+  const blueprint = (locale === "zh" ? zhBlueprints : scenarioBlueprints)[scenario];
   return [blueprint.priorityA, blueprint.steps[0], blueprint.priorityB];
 }
 
 function currentRecommendation(scenario: LabSimScenario, text: string) {
   if (scenario === "travel") {
-    if (/落地|晚到|抵达/.test(text)) return "到达当天只安排入住，次日上午留作休息，下午再出发。";
-    if (/酒店|换城/.test(text)) return "优先连住同一家酒店，白天往返，删去需要搬行李的支线。";
-    if (/下雨|雨天/.test(text)) return "改为室内备选，出发前电话确认同行人和宠物的入场限制。";
-    if (/缩短|预算/.test(text)) return "先缩短停留时间最长的可选支线，重算交通和住宿费用。";
-    if (/会议|视频会|客户会/.test(text)) return "会议时段留在有稳定网络的住处，活动顺延到会后。";
+    if (/arrival|land|late flight/i.test(text))
+      return "Check in on the arrival day and leave the next morning free.";
+    if (/hotel|change cities/i.test(text))
+      return "Stay at one hotel and make day trips to avoid moving luggage.";
+    if (/rain|bad weather/i.test(text))
+      return "Use an indoor alternative and confirm who can enter.";
+    if (/shorten|budget/i.test(text))
+      return "Cut the longest optional detour, then recalculate transport and lodging.";
+    if (/meeting|video call/i.test(text))
+      return "Keep the meeting slot at a location with reliable internet.";
   }
   if (scenario === "support") {
-    if (/签收|物流|包装|发货/.test(text)) return "按包裹核对签收与配送记录。对异常件单独登记照片和时间，先确认受损范围再判断退款资格。";
-    if (/会员|补偿|优惠券|积分/.test(text)) return "核查会员权益、活动条款及已补发记录。告知用户可申请的补救方案，超出权限的金额交主管复核。";
-    if (/账单|渠道|扣款/.test(text)) return "逐笔核对支付渠道、交易号和实际扣款状态，先排除仅授权未入账的交易。";
-    if (/截图|照片|检测/.test(text)) return "保留已提交材料的工单编号，列出仍需核验的事实，避免要求重复提交。";
+    if (/delivery|parcel|packaging|shipp/i.test(text))
+      return "Check delivery records for each parcel. Document the damage before deciding on a refund.";
+    if (/membership|compensat|coupon|points/i.test(text))
+      return "Check benefits and previous credits before escalating compensation.";
+    if (/bill|channel|charg/i.test(text))
+      return "Match each payment to a transaction ID and distinguish pending holds from posted charges.";
+    if (/screenshot|photo|inspect/i.test(text))
+      return "Attach evidence to the existing ticket so the customer only submits missing records.";
   }
   if (scenario === "prd") {
-    if (/权限|追溯|法务|来源/.test(text)) return "先画出角色权限表，记录操作人、依据和时间，验收时覆盖无权限与过期数据场景。";
-    if (/效率|指标|证明/.test(text)) return "先记录现有流程的完成率和中位用时，再用相同人群与任务比较试点前后差异。";
-    if (/首期|第一期|试点/.test(text)) return "首期只覆盖最高频且可验证的一条流程，其他分支保留人工处理入口。";
-    if (/不同|差异/.test(text)) return "按用户群分别定义触发条件、允许动作与完成标准，先验证最常见的一组。";
+    if (/permission|audit|legal|source/i.test(text))
+      return "Define role permissions and test both denied access and expired records.";
+    if (/efficiency|metric|prove/i.test(text))
+      return "Compare completion rate and median time for the same tasks and users before and after the pilot.";
+    if (/pilot|first release/i.test(text))
+      return "Start with the most frequent workflow and route exceptions to a person.";
+    if (/different|difference/i.test(text))
+      return "Define triggers, actions and acceptance criteria for each user group.";
   }
   if (scenario === "analysis") {
-    if (/实验|样本|分层|切片/.test(text)) return "按变更前的活跃度和来源分层抽样，检查组间基线差异后再比较各层变化。";
-    if (/怀疑|认为|影响|政策|更新/.test(text)) return "把变更时间对齐到指标序列，比较受影响和未受影响两组的前后差异。";
-    if (/下降|上升|增加|变化|高于/.test(text)) return "固定分母和观察期，分解各组占比变化与组内指标变化对整体的贡献。";
+    if (/experiment|sample|segment|cohort/i.test(text))
+      return "Compare similar users by prior activity and source before measuring changes.";
+    if (/suspect|affect|policy|update/i.test(text))
+      return "Align the change date with the metric and compare affected and unaffected groups.";
+    if (/drop|increase|change|higher/i.test(text))
+      return "Hold the window and denominator fixed. Separate shifts in the mix from changes within each group.";
   }
   if (scenario === "product") {
-    if (/维护|耗材|滤芯|清洁|长期成本/.test(text)) return "把购入费、每年耗材与维护时间分列，按同样的使用年限比较。";
-    if (/双屏|接口|兼容|Windows|Mac/.test(text)) return "先按现有系统、接口和外接屏数量筛选，再用实际设备验证兼容性。";
-    if (/重|便携|舒适|试躺|通话/.test(text)) return "先用日常场景试用候选，淘汰影响舒适度或主要用途的选项，再按价格排序。";
+    if (/maintenance|supplies|filter|clean/i.test(text))
+      return "Compare purchase price, supplies and maintenance over the same period.";
+    if (/dual|port|compatib|Windows|Mac/i.test(text))
+      return "Confirm the operating system, connections and display count on the actual device.";
+    if (/weight|portable|comfort|call/i.test(text))
+      return "Try the options under typical working conditions and drop uncomfortable ones.";
   }
-  if (/预算|上限|成本/.test(text)) return "先按新上限排除超额方案，保留必需项后再分配余额。";
-  if (/不要|改为|不是|纠正|不想/.test(text)) return "撤回与本轮要求冲突的假设，重新筛选候选并确认剩余限制。";
-  if (/截止|之前|最晚|必须/.test(text)) return "将这项要求作为硬约束，先排除无法满足的路径。";
-  return `先核对这项信息对${scenarioBlueprints[scenario].priorityA}的影响，再更新备选方案。`;
+  if (/budget|limit|cost/i.test(text))
+    return "Apply the revised cap first, then allocate the balance to optional features.";
+  if (/instead|change to|no longer|correct/i.test(text))
+    return "Drop assumptions that conflict with the latest request and check the remaining options.";
+  if (/deadline|before|must/i.test(text))
+    return "Exclude options that miss the stated requirement.";
+  return `Check how this changes ${scenarioBlueprints[scenario].priorityA} before updating the options.`;
 }
 
 function buildAnswer(input: {
+  locale?: Locale;
   scenario: LabSimScenario;
   conversation: ConversationMessage[];
   userPrompt: string;
   toolResults: LabSimToolResult[];
   detailLevel: "draft" | "balanced";
 }) {
-  const blueprint = scenarioBlueprints[input.scenario];
+  const tr = translate(input.locale ?? "en");
+  const blueprint = (input.locale === "zh" ? zhBlueprints : scenarioBlueprints)[input.scenario];
   const { budget, dayCount, dollarBudget } = visibleConstraints(input.conversation);
   const heading = blueprint.headline;
-  const evidenceLines = buildEvidenceLines(input.toolResults, input.scenario);
-  const steps =
-    input.detailLevel === "draft"
-      ? blueprint.steps.slice(0, 2)
-      : blueprint.steps;
+  const evidenceLines = buildEvidenceLines(input.toolResults, input.scenario, tr);
+  const steps = input.detailLevel === "draft" ? blueprint.steps.slice(0, 2) : blueprint.steps;
   const tradeoffs =
-    input.detailLevel === "draft"
-      ? blueprint.tradeoffs.slice(0, 1)
-      : blueprint.tradeoffs;
+    input.detailLevel === "draft" ? blueprint.tradeoffs.slice(0, 1) : blueprint.tradeoffs;
 
   const sections = [
-    "结论",
+    tr("Recommendation", "建议"),
     heading,
-    `本轮要求「${input.userPrompt.trim()}」`,
-    currentRecommendation(input.scenario, input.userPrompt),
+    `“${input.userPrompt.trim()}”`,
+    (input.locale === "zh" ? zhRecommendation : currentRecommendation)(
+      input.scenario,
+      input.userPrompt,
+    ),
     ...(budget != null && ["travel", "budget", "product"].includes(input.scenario)
-      ? [`预算上限按 ${budget} 计算。`] : []),
+      ? [tr(`Budget limit: ${budget}.`, `预算上限为 ${budget}。`)]
+      : []),
     ...(input.scenario === "product" && budget != null && dollarBudget == null
-      ? ["产品库以美元标价，未换算汇率，请另行核对预算。"] : []),
-    ...(dayCount != null && input.scenario === "travel" ? [`按 ${dayCount} 天安排行程。`] : []),
+      ? [
+          tr(
+            "Catalog prices are in USD. Confirm the exchange rate before comparing prices.",
+            "商品库以美元标价，比较前请先核对汇率。",
+          ),
+        ]
+      : []),
+    ...(dayCount != null && input.scenario === "travel"
+      ? [tr(`Allow ${dayCount} days for the trip.`, `行程共 ${dayCount} 天。`)]
+      : []),
     "",
-    "建议方案",
+    tr("Plan", "执行步骤"),
     ...steps.map((line, index) => `${index + 1}. ${line}`),
   ];
 
   if (evidenceLines.length > 0) {
-    sections.push("", "工具依据", ...evidenceLines.map((line) => `- ${line}`));
+    sections.push("", tr("Evidence", "依据"), ...evidenceLines.map((line) => `- ${line}`));
   }
 
-  sections.push("", "取舍与风险", ...tradeoffs.map((line) => `- ${line}`));
+  sections.push("", tr("Trade-offs", "取舍"), ...tradeoffs.map((line) => `- ${line}`));
 
-  sections.push("", "下一步", `- ${blueprint.nextStep}`);
+  sections.push("", tr("Next step", "下一步"), `- ${blueprint.nextStep}`);
 
   return sections.join("\n");
 }
@@ -937,63 +972,64 @@ function buildAnswer(input: {
 function buildEvidenceLines(
   toolResults: LabSimToolResult[],
   scenario: LabSimScenario,
+  tr: ReturnType<typeof translate>,
 ) {
   return toolResults.flatMap((toolResult) => {
     const output = toolResult.record.output;
 
     if (toolResult.toolName === "mockSearch" && output && typeof output === "object") {
-      const results =
-        "results" in output && Array.isArray(output.results) ? output.results : [];
+      const results = "results" in output && Array.isArray(output.results) ? output.results : [];
       const top = results[0];
 
-      return top
-        ? [`本地检索优先命中《${top.title}》，其中强调：${top.snippet}`]
-        : [];
+      return top ? [`${top.title} — ${top.snippet}`] : [];
     }
 
     if (toolResult.toolName === "productDb" && output && typeof output === "object") {
-      const options =
-        "options" in output && Array.isArray(output.options) ? output.options : [];
+      const options = "options" in output && Array.isArray(output.options) ? output.options : [];
 
       return options.length > 0
         ? [
-            `产品库更贴近当前约束的选项有 ${options
+            `${tr("Catalog options include ", "可选商品为 ")}${options
               .map((option) =>
                 typeof option === "object" && option && "name" in option && "price" in option
                   ? `${option.name} ($${option.price})`
                   : null,
               )
               .filter(Boolean)
-              .join("、")}。`,
+              .join(", ")}.`,
           ]
-        : ["产品库里暂时没有完全命中的候选，需要保留备选范围。"]; 
+        : [tr("The catalog returned no matches.", "没有找到符合条件的商品。")];
     }
 
     if (toolResult.toolName === "calculator" && output && typeof output === "object") {
       return "result" in output && typeof output.result === "number"
         ? [
             scenario === "travel"
-              ? `按当前假设，日均预算约为 ${output.result.toFixed(1)}。`
-              : `快速测算结果约为 ${output.result.toFixed(1)}，可作为本轮取舍的参考基线。`,
+              ? tr(
+                  `The daily budget is about ${output.result.toFixed(1)}.`,
+                  `每天预算约为 ${output.result.toFixed(1)}。`,
+                )
+              : tr(
+                  `The estimate is ${output.result.toFixed(1)}.`,
+                  `估算结果为 ${output.result.toFixed(1)}。`,
+                ),
           ]
         : [];
     }
 
     if (toolResult.toolName === "calendar" && output && typeof output === "object") {
       const availability =
-        "availability" in output && Array.isArray(output.availability)
-          ? output.availability
-          : [];
+        "availability" in output && Array.isArray(output.availability) ? output.availability : [];
 
       return availability.length > 0
         ? [
-            `可用时间块有 ${availability.length} 个，例如 ${availability
+            `${tr(`Available slots (${availability.length}) include `, `共 ${availability.length} 个可选时段，包括 `)}${availability
               .slice(0, 2)
               .map((slot) =>
                 typeof slot === "object" && slot && "label" in slot ? slot.label : null,
               )
               .filter(Boolean)
-              .join("、")}。`,
+              .join(", ")}.`,
           ]
         : [];
     }
@@ -1011,11 +1047,7 @@ function computeDraftConfidence(input: {
   turnNumber: number;
 }) {
   const difficultyPenalty =
-    input.taskDifficulty === "hard"
-      ? 0.2
-      : input.taskDifficulty === "medium"
-        ? 0.11
-        : 0.04;
+    input.taskDifficulty === "hard" ? 0.2 : input.taskDifficulty === "medium" ? 0.11 : 0.04;
   const scenarioPenalty =
     input.scenario === "support" ||
     input.scenario === "analysis" ||
@@ -1048,8 +1080,7 @@ function computeGenerationLatency(input: {
   stage?: "baseline" | "draft" | "verifier";
 }) {
   const modelBias = input.model.includes("fast") ? -50 : 35;
-  const stageBias =
-    input.stage === "draft" ? -30 : input.stage === "verifier" ? 22 : 40;
+  const stageBias = input.stage === "draft" ? -30 : input.stage === "verifier" ? 22 : 40;
 
   return Math.max(
     120,
@@ -1111,10 +1142,7 @@ function estimateTokens(text: string) {
   return normalized ? Math.ceil(normalized.length / 4) : 0;
 }
 
-function buildSearchQuery(
-  scenario: LabSimScenario,
-  text: string,
-) {
+function buildSearchQuery(scenario: LabSimScenario, text: string) {
   if (scenario === "travel") {
     return "travel itinerary planning";
   }
@@ -1152,7 +1180,9 @@ function buildSearchQuery(
   }
 
   if (scenario === "product") {
-    return text.includes("crm") ? "product crm recommendations" : "product recommendation constraints";
+    return text.includes("crm")
+      ? "product crm recommendations"
+      : "product recommendation constraints";
   }
 
   return "benchmark evaluation metrics";
@@ -1178,27 +1208,64 @@ function inferProductCategory(text: string): ProductCategory | undefined {
 }
 
 function extractBudget(text: string) {
+  text = text.replace(/(\d),(?=\d{3}\b)/g, "$1");
   const wanMatch = text.match(/(\d+(?:\.\d+)?)\s*万/);
   if (wanMatch) {
     return Number(wanMatch[1]) * 10_000;
   }
 
-  const budgetMatch = text.match(/(\d+(?:\.\d+)?)\s*(美元|usd|美金|\$|元|rmb|人民币)/i);
+  const budgetMatch = text.match(/(\d+(?:\.\d+)?)\s*(美元|usd|美金|\$|元|rmb|人民币|yuan|cny)/i);
   if (budgetMatch) {
     return Number(budgetMatch[1]);
   }
 
-  const plainNumber = text.match(/(?:预算|上限|budget|[$¥￥])[^\d]{0,10}(\d{2,7})/i);
+  // With a leading currency code, "CNY 8,000 to 10,000" caps spending at 10,000.
+  const plainNumber = text.match(
+    /(?:预算|上限|budget|[$¥￥]|cny|rmb|usd)[^\d]{0,10}(\d{2,7})(?:\s*(?:to|到|至|[-–—~])\s*(?:[$¥￥]|cny|rmb|usd)?\s*(\d{2,7}))?/i,
+  );
   if (plainNumber) {
-    return Number(plainNumber[1]);
+    return Number(plainNumber[2] ?? plainNumber[1]);
   }
 
   return null;
 }
 
+const dayWords = [
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+  "thirteen",
+  "fourteen",
+  "fifteen",
+  "sixteen",
+  "seventeen",
+  "eighteen",
+  "nineteen",
+  "twenty",
+];
+
 function extractDayCount(text: string) {
-  const match = text.match(/(\d+)\s*(天|日|days?)/i);
-  return match ? Number(match[1]) : null;
+  const numeric = text.match(/(\d+)[ -]*(天|日|days?)/i);
+  if (numeric) return Number(numeric[1]);
+
+  // An activity on the first two days does not replace the length of the trip.
+  const english = text.toLowerCase();
+  for (const match of english.matchAll(/\b([a-z]+)[ -]+days?\b/g)) {
+    const days = dayWords.indexOf(match[1]) + 1;
+    if (!days || /\b(?:first|last|at most|at least)\s+$/.test(english.slice(0, match.index)))
+      continue;
+    return days;
+  }
+  return null;
 }
 
 function buildNeedSummary(text: string) {
@@ -1217,9 +1284,7 @@ function buildNeedSummary(text: string) {
     "quiet",
     "maintenance",
   ];
-  const normalized = text
-    .replace(/[^\p{L}\p{N}\s-]+/gu, " ")
-    .toLowerCase();
+  const normalized = text.replace(/[^\p{L}\p{N}\s-]+/gu, " ").toLowerCase();
   const found = keywordGroups.filter((keyword) => normalized.includes(keyword));
 
   if (normalized.includes("出差") || normalized.includes("通勤")) {

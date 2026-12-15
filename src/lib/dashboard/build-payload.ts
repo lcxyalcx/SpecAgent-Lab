@@ -1,3 +1,6 @@
+import { translate, type Locale } from "@/lib/locale";
+import { formatCategory } from "@/lib/benchmark/task-categories";
+import { formatRunName } from "@/lib/runs/run-detail";
 import type { AgentMode } from "@prisma/client";
 
 import type {
@@ -157,7 +160,9 @@ function clamp01(value: number) {
 export function buildDashboardPayload(
   history: NormalizedRun[],
   source: DashboardPayload["source"],
+  locale: Locale = "en",
 ): DashboardPayload {
+  const t = translate(locale);
   const ordered = [...history].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const latest = ordered[0];
   const demo = source === "mock" || source === "demo" || source === "unavailable";
@@ -167,26 +172,31 @@ export function buildDashboardPayload(
       : row.id === latest.id);
   const stores = new Set(runs.flatMap(row => row.storage ?? []));
   if (!demo) source = stores.size > 1 ? "mixed" : latest?.storage ?? source;
-  const methods = new Set(runs.map(row => row.method ?? "未知评分"));
-  const batchLabel = demo ? "示例数据 · 未运行模型" : [
-    latest?.provider ?? "来源未知",
-    latest?.benchmarkId ?? "批次未知，单条展示",
-    [...methods].join(" / "),
-    `${runs.length} 条记录，${runs.filter(row => row.failed).length} 条失败`,
-    latest?.provider === "lab_sim" ? "时延、成本均为模拟值" : "",
+  const methods = new Set(runs.map(row => row.method ?? t("Unknown score method", "未知评分方法")));
+  const batchLabel = demo ? t("Sample data · No model calls", "示例数据 · 未调用模型") : [
+    latest?.provider ?? t("Unknown provider", "未知服务商"),
+    latest?.benchmarkId ?? t("Unknown batch · Latest record only", "批次不明 · 仅显示最新记录"),
+    [...methods].map((method) => {
+      if (method === "heuristic") return t("Heuristic", "规则评分");
+      if (method === "heuristic (fallback)") return t(method, "规则评分（回退）");
+      if (method === "llm_judge") return t("LLM judge", "模型评分");
+      return method;
+    }).join(" / "),
+    t(`Runs ${runs.length} · Failed ${runs.filter(row => row.failed).length}`, `共 ${runs.length} 次运行 · 失败 ${runs.filter(row => row.failed).length} 次`),
+    latest?.provider === "lab_sim" ? t("Estimated latency and cost", "耗时和费用均为估算") : "",
   ].filter(Boolean).join(" · ");
   const overview = computeOverview(runs);
-  const comparison = computeComparison(runs);
+  const comparison = computeComparison(runs, locale);
   const hardTaskComparison = computeHardTaskComparison(runs);
 
   const chartLatencyByMode = [
     {
-      name: "单代理",
+      name: comparison.baseline.label,
       latencyMs: comparison.baseline.runCount ? comparison.baseline.avgLatencyMs : 0,
       fill: "var(--chart-4)",
     },
     {
-      name: "草稿 + 校验",
+      name: comparison.draftVerifier.label,
       latencyMs: comparison.draftVerifier.runCount ? comparison.draftVerifier.avgLatencyMs : 0,
       fill: "var(--chart-2)",
     },
@@ -194,12 +204,12 @@ export function buildDashboardPayload(
 
   const chartCostByMode = [
     {
-      name: "单代理",
+      name: comparison.baseline.label,
       costUsd: comparison.baseline.runCount ? comparison.baseline.avgCostUsd : 0,
       fill: "var(--chart-4)",
     },
     {
-      name: "草稿 + 校验",
+      name: comparison.draftVerifier.label,
       costUsd: comparison.draftVerifier.runCount ? comparison.draftVerifier.avgCostUsd : 0,
       fill: "var(--chart-2)",
     },
@@ -207,12 +217,12 @@ export function buildDashboardPayload(
 
   const chartSuccessByMode = [
     {
-      name: "单代理",
+      name: comparison.baseline.label,
       successPct: comparison.baseline.runCount ? comparison.baseline.avgTaskSuccessScore * 100 : 0,
       fill: "var(--chart-4)",
     },
     {
-      name: "草稿 + 校验",
+      name: comparison.draftVerifier.label,
       successPct: comparison.draftVerifier.runCount
         ? comparison.draftVerifier.avgTaskSuccessScore * 100
         : 0,
@@ -231,7 +241,7 @@ export function buildDashboardPayload(
     runId: run.id,
   }));
 
-  const chartToolErrorByCategory = buildToolErrorByCategory(runs);
+  const chartToolErrorByCategory = buildToolErrorByCategory(runs, locale);
 
   const recentRuns = [...ordered]
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
@@ -239,7 +249,7 @@ export function buildDashboardPayload(
     .map((run) => ({
       id: run.id,
       provider: run.provider,
-      name: run.name,
+      name: formatRunName(run.name, locale),
       mode: run.mode,
       createdAt: run.createdAt,
       taskSuccessScore: run.taskSuccessScore,
@@ -250,16 +260,16 @@ export function buildDashboardPayload(
     runs.every(row => row.taskId && !row.failed &&
       runs.filter(other => other.taskId === row.taskId && other.mode !== row.mode).length === 1);
   const productInsight = demo || latest?.provider === "lab_sim"
-    ? "这些图表展示模拟数据，只适合检查流程与结果展示，无法用于判断真实模型速度或费用。"
+    ? t("Use these results to check the workflow. Lab Sim estimates cannot predict live latency or cost.", "这些结果可用于检查工作流。Lab Sim 的估算值不能用于预测真实模型的耗时或费用。")
     : !paired || methods.size !== 1 || methods.has("heuristic (fallback)")
-      ? "当前样本未形成同一评分方法下的完整有效配对，仅描述各项指标。"
-      : buildProductInsight(comparison, hardTaskComparison);
+      ? t("A direct comparison needs matched runs scored with the same method.", "请确保两种模式使用相同任务和评分方法，再直接对比结果。")
+      : buildProductInsight(comparison, hardTaskComparison, locale);
 
   return {
     source,
     batchLabel,
     databaseMessage: null,
-    storage: buildStorageInfo(source === "database" || source === "file" || source === "mixed" ? source : "none"),
+    storage: buildStorageInfo(source === "database" || source === "file" || source === "mixed" ? source : "none", undefined, locale),
     overview,
     comparison: {
       baseline: comparison.baseline,
@@ -330,16 +340,17 @@ function emptyModeRow(mode: BenchmarkWorkflowMode, label: string): ModeCompariso
   };
 }
 
-function computeComparison(runs: NormalizedRun[]) {
+function computeComparison(runs: NormalizedRun[], locale: Locale) {
+  const t = translate(locale);
   const baselineRuns = runs.filter((run) => run.mode === "baseline");
   const draftRuns = runs.filter((run) => run.mode === "draft_verifier");
 
   const baseline: ModeComparisonRow =
     baselineRuns.length === 0
-      ? emptyModeRow("baseline", "单代理")
+      ? emptyModeRow("baseline", t("Single agent", "单代理"))
       : {
           mode: "baseline",
-          label: "单代理",
+          label: t("Single agent", "单代理"),
           runCount: baselineRuns.length,
           avgLatencyMs: Math.round(average(baselineRuns.map((run) => run.latencyMs))),
           avgCostUsd: average(baselineRuns.map((run) => run.costUsd)),
@@ -348,10 +359,10 @@ function computeComparison(runs: NormalizedRun[]) {
 
   const draftVerifier: ModeComparisonRow =
     draftRuns.length === 0
-      ? emptyModeRow("draft_verifier", "草稿 + 校验")
+      ? emptyModeRow("draft_verifier", t("Draft and verify", "草稿加校验"))
       : {
           mode: "draft_verifier",
-          label: "草稿 + 校验",
+          label: t("Draft and verify", "草稿加校验"),
           runCount: draftRuns.length,
           avgLatencyMs: Math.round(average(draftRuns.map((run) => run.latencyMs))),
           avgCostUsd: average(draftRuns.map((run) => run.costUsd)),
@@ -382,7 +393,7 @@ function computeHardTaskComparison(runs: NormalizedRun[]) {
   };
 }
 
-function buildToolErrorByCategory(runs: NormalizedRun[]) {
+function buildToolErrorByCategory(runs: NormalizedRun[], locale: Locale) {
   const categories = [...new Set(runs.map((run) => run.category))].sort();
 
   return categories.map((category) => {
@@ -391,7 +402,7 @@ function buildToolErrorByCategory(runs: NormalizedRun[]) {
     const draft = subset.filter((run) => run.mode === "draft_verifier");
 
     return {
-      category: truncateCategory(category, 18),
+      category: truncateCategory(formatCategory(category.replaceAll(" ", "-"), locale), 18),
       baseline: baseline.length ? pooledToolErrorRate(baseline) * 100 : 0,
       draftVerifier: draft.length ? pooledToolErrorRate(draft) * 100 : 0,
     };
@@ -409,12 +420,14 @@ function truncateCategory(category: string, max: number) {
 function buildProductInsight(
   comparison: ReturnType<typeof computeComparison>,
   hard: ReturnType<typeof computeHardTaskComparison>,
+  locale: Locale,
 ): string {
+  const t = translate(locale);
   const baseline = comparison.baseline;
   const draft = comparison.draftVerifier;
 
   if (!baseline.runCount || !draft.runCount) {
-    return "当单代理和草稿加校验都有足够运行次数时，这里会自动对比耗时、费用与成功率，并提示高难度任务上的差异。";
+    return t("Run both modes to compare latency, estimated cost and task scores, including on harder tasks.", "运行两种模式后，可比较耗时、预估费用、任务得分以及高难度任务的表现。");
   }
 
   const latDeltaPct =
@@ -435,29 +448,29 @@ function buildProductInsight(
 
   let latencyPhrase: string;
   if (latDeltaPct > 3) {
-    latencyPhrase = `草稿加校验模式把平均耗时降低了约 ${Math.round(latDeltaPct)}%。`;
+    latencyPhrase = t(`Draft and verify took about ${Math.round(latDeltaPct)}% less time than the single agent.`, `与单代理相比，草稿加校验模式耗时约少 ${Math.round(latDeltaPct)}%。`);
   } else if (latDeltaPct < -3) {
-    latencyPhrase = `草稿加校验的平均时延高出约 ${Math.round(-latDeltaPct)}%。`;
+    latencyPhrase = t(`Draft and verify took about ${Math.round(-latDeltaPct)}% longer than the single agent.`, `与单代理相比，草稿加校验模式耗时约多 ${Math.round(-latDeltaPct)}%。`);
   } else {
-    latencyPhrase = "两种模式的平均延迟接近。";
+    latencyPhrase = t("Both modes had similar latency.", "两种模式的耗时相近。");
   }
 
   let successPhrase: string;
   if (succDeltaPct > 3) {
-    successPhrase = `同时，草稿加校验的整体任务成功分也高约 ${Math.round(succDeltaPct)}%。`;
+    successPhrase = t(`Draft and verify scored about ${Math.round(succDeltaPct)}% higher on average.`, `草稿加校验模式的平均得分约高 ${Math.round(succDeltaPct)}%。`);
   } else if (succDeltaPct < -3) {
-    successPhrase = `但草稿加校验的整体任务成功分低约 ${Math.round(-succDeltaPct)}%，需要一起权衡质量与速度。`;
+    successPhrase = t(`Draft and verify scored about ${Math.round(-succDeltaPct)}% lower on average.`, `草稿加校验模式的平均得分约低 ${Math.round(-succDeltaPct)}%。`);
   } else {
-    successPhrase = "两种模式的整体任务成功分接近。";
+    successPhrase = t("Average task scores were similar.", "两种模式的平均任务得分相近。");
   }
 
   let costPhrase: string;
   if (costDeltaPct > 3) {
-    costPhrase = `从成本看，草稿加校验每次运行大约便宜 ${Math.round(costDeltaPct)}%。`;
+    costPhrase = t(`Estimated cost per run was about ${Math.round(costDeltaPct)}% lower for draft and verify.`, `草稿加校验模式的单次预估费用约低 ${Math.round(costDeltaPct)}%。`);
   } else if (costDeltaPct < -3) {
-    costPhrase = `从成本看，草稿加校验每次运行大约贵 ${Math.round(-costDeltaPct)}%。`;
+    costPhrase = t(`Estimated cost per run was about ${Math.round(-costDeltaPct)}% higher for draft and verify.`, `草稿加校验模式的单次预估费用约高 ${Math.round(-costDeltaPct)}%。`);
   } else {
-    costPhrase = "两种模式的平均成本接近。";
+    costPhrase = t("Both modes had similar estimated costs.", "两种模式的预估费用相近。");
   }
 
   let hardPhrase = "";
@@ -470,20 +483,32 @@ function buildProductInsight(
         : 0;
 
     if (Math.abs(h) >= 4) {
-      hardPhrase = ` 在高难度任务（难度 ≥ ${HARD_DIFFICULTY}）上，草稿加校验的平均成功分比单代理${h >= 0 ? "高约" : "低约"} ${Math.round(Math.abs(h))}%。`;
+      hardPhrase = t(` On tasks rated ${HARD_DIFFICULTY} or higher in difficulty, draft and verify scored about ${Math.round(Math.abs(h))}% ${h >= 0 ? "higher" : "lower"} than the single agent.`, `难度为 ${HARD_DIFFICULTY} 及以上的任务中，草稿加校验模式得分比单代理约${h >= 0 ? "高" : "低"} ${Math.round(Math.abs(h))}%。`);
     }
   }
 
-  return `${latencyPhrase}${costPhrase}${successPhrase}${hardPhrase}`;
+  return `${latencyPhrase} ${costPhrase} ${successPhrase}${hardPhrase}`;
 }
 
-export function buildMockDashboardPayload(): DashboardPayload {
+export function buildMockDashboardPayload(locale: Locale = "en"): DashboardPayload {
+  const t = translate(locale);
+  const titles: Record<string, string> = {
+    "task-supplier-risk": "供应商风险分级",
+    "task-refund-policy": "按政策处理退款",
+    "task-release-plan": "制定上线准备计划",
+    "task-data-recon": "排查数据差异",
+    "task-prioritize-inbox": "划分邮件优先级",
+  };
+  const domains = { planning: "规划", retrieval: "检索", "tool-use": "工具调用", reasoning: "推理" };
+  const comparisonLanguage = { baseline: t("Single agent", "单代理"), draftVerifier: t("Draft and verify", "草稿加校验") };
   const snapshot = buildEvaluationSnapshot(DEFAULT_LAB_CONFIG);
   const normalized: NormalizedRun[] = [];
   const now = Date.now();
 
   for (let index = 0; index < benchmarkTasks.length; index += 1) {
     const task = benchmarkTasks[index];
+    const title = t(task.title, titles[task.id] ?? task.title);
+    const category = t(task.domain.replaceAll("-", " "), domains[task.domain]);
     const baseline = snapshot.baselineResults.find((result) => result.taskId === task.id);
     const draft = snapshot.draftVerifierResults.find((result) => result.taskId === task.id);
     const dayMs = 86_400_000;
@@ -496,10 +521,10 @@ export function buildMockDashboardPayload(): DashboardPayload {
         toolCallCount: baseline.toolCalls,
         toolErrorCount: baseline.toolErrors,
         id: `mock-baseline-${task.id}`,
-        name: `${task.title} · 单代理`,
+        name: `${title} · ${comparisonLanguage.baseline}`,
         createdAt,
         mode: "baseline",
-        category: task.domain.replaceAll("-", " "),
+        category,
         difficulty: task.difficulty,
         latencyMs: baseline.latencyMs,
         costUsd: baseline.tokenCostUsd,
@@ -515,10 +540,10 @@ export function buildMockDashboardPayload(): DashboardPayload {
         toolCallCount: draft.toolCalls,
         toolErrorCount: draft.toolErrors,
         id: `mock-draft-${task.id}`,
-        name: `${task.title} · 草稿 + 校验`,
+        name: `${title} · ${comparisonLanguage.draftVerifier}`,
         createdAt: new Date(new Date(createdAt).getTime() + 3_600_000).toISOString(),
         mode: "draft_verifier",
-        category: task.domain.replaceAll("-", " "),
+        category,
         difficulty: task.difficulty,
         latencyMs: draft.latencyMs,
         costUsd: draft.tokenCostUsd,
@@ -530,7 +555,7 @@ export function buildMockDashboardPayload(): DashboardPayload {
   }
 
   return {
-    ...buildDashboardPayload(normalized, "mock"),
-    storage: buildStorageInfo("none"),
+    ...buildDashboardPayload(normalized, "mock", locale),
+    storage: buildStorageInfo("none", undefined, locale),
   };
 }

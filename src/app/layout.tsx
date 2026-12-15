@@ -1,22 +1,32 @@
 import type { Metadata } from "next";
 import { TopNav } from "@/components/app/top-nav";
 import { getPublicAppUrl } from "@/lib/env";
+import { LocaleProvider } from "@/components/locale";
+import { getLocale } from "@/lib/locale-server";
 
 import "./globals.css";
 import "@/components/studio/studio.css";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(getPublicAppUrl()),
-  title: "SpecAgent Lab · Agent 评测工作台",
-  description: "在同一组多轮任务上比较模型和工具，追踪失败证据，进行人工盲评。",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const zh = (await getLocale()) === "zh";
+  return {
+    metadataBase: new URL(getPublicAppUrl()),
+    title: zh ? "SpecAgent Lab · 多轮智能体评测" : "SpecAgent Lab · Multi-turn Agent Evaluation",
+    description: zh
+      ? "用多轮任务比较智能体，查看工具调用、定位失败原因，独立盲评回答。"
+      : "Compare agents on multi-turn tasks. Inspect decisions, trace tool calls and review answers blind.",
+  };
+}
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const locale = await getLocale();
   return (
-    <html lang="zh-CN" className="h-full">
+    <html lang={locale === "zh" ? "zh-CN" : "en"} className="h-full">
       <body className="min-h-full bg-background text-foreground antialiased">
-        <TopNav />
-        <main className="site-main">{children}</main>
+        <LocaleProvider locale={locale}>
+          <TopNav />
+          <main className="site-main">{children}</main>
+        </LocaleProvider>
       </body>
     </html>
   );

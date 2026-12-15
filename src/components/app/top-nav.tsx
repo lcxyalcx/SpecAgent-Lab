@@ -3,16 +3,26 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { LanguageSwitch, useLocale } from "@/components/locale";
+import type { Locale } from "@/lib/locale";
 
 export const legacyLinks = [
-  { href: "/playground", label: "试运行" },
-  { href: "/benchmark", label: "批量测试" },
-  { href: "/dashboard", label: "结果总览" },
-  { href: "/runs/demo-run", label: "运行详情" },
+  { href: "/playground", label: "Playground", zhLabel: "试用台" },
+  { href: "/benchmark", label: "Batch testing", zhLabel: "批量测试" },
+  { href: "/dashboard", label: "Results", zhLabel: "评测结果" },
+  { href: "/runs/demo-run", label: "Sample run", zhLabel: "运行示例" },
 ];
+
+export function getLegacyLinks(locale: Locale = "en") {
+  return legacyLinks.map(({ href, label, zhLabel }) => ({
+    href,
+    label: locale === "zh" ? zhLabel : label,
+  }));
+}
 
 export function TopNav() {
   const path = usePathname();
+  const { locale, t } = useLocale();
   if (path === "/") return null;
   return (
     <header className="border-b bg-white">
@@ -20,24 +30,28 @@ export function TopNav() {
         <Link href="/" className="ev-wordmark">
           SpecAgent <em>Lab</em>
         </Link>
-        <nav className="order-3 flex w-full gap-2 overflow-x-auto text-sm md:order-2 md:w-auto">
-          {legacyLinks.map(({ href, label }) => (
+        <nav
+          aria-label={t("Workflow tools", "工作流工具")}
+          className="order-3 flex w-full flex-wrap gap-1 text-sm lg:order-2 lg:w-auto"
+        >
+          {getLegacyLinks(locale).map(({ href, label }) => (
             <Link
               key={href}
               href={href}
+              aria-current={path.split("/")[1] === href.split("/")[1] ? "page" : undefined}
               className={`shrink-0 rounded-md px-2 py-2 hover:bg-slate-100 ${path.split("/")[1] === href.split("/")[1] ? "bg-orange-50 text-orange-900" : ""}`}
             >
               {label}
             </Link>
           ))}
         </nav>
-        <Link
-          href="/"
-          className="order-2 flex items-center gap-1 text-sm text-orange-900 md:order-3"
-        >
-          <ArrowLeft size={15} />
-          返回评测工作台
-        </Link>
+        <div className="order-2 flex items-center gap-3 lg:order-3">
+          <Link href="/" className="flex items-center gap-1 text-sm text-orange-900">
+            <ArrowLeft size={15} />
+            <span className="max-[370px]:sr-only">{t("Task library", "任务库")}</span>
+          </Link>
+          <LanguageSwitch />
+        </div>
       </div>
     </header>
   );

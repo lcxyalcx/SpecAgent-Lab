@@ -1,28 +1,36 @@
-import { categoryLabels, tagLabels } from "@/lib/assessment/catalog";
-import type { Arm, Experiment, Issue, Query, Strategy, Trial } from "@/lib/assessment/types";
+import { type Locale, translate } from "@/lib/locale";
+import { getChangeLabels, getIssueLabels } from "@/lib/assessment/stats";
+import { zhCategoryLabels, zhTagLabels, categoryLabels, tagLabels } from "@/lib/assessment/catalog";
+import type {
+  Arm,
+  Change,
+  Experiment,
+  Issue,
+  Query,
+  Strategy,
+  Trial,
+} from "@/lib/assessment/types";
 
-export const splits = { dev: "开发集", holdout: "内部留出集" };
-export const strategies: Record<Strategy, string> = { original: "原版工具", strict: "改版工具" };
-export const ratings = ["虚构或误导", "结论基本正确，关键取舍解释不清", "证据充分，给出可行取舍"];
+export const splits = { dev: "Development", holdout: "Holdout" };
+export const strategies: Record<Strategy, string> = { original: "Original", strict: "Strict" };
+export const ratings = [
+  "Fabricated or misleading",
+  "Correct conclusion, unclear trade-off",
+  "Explains the evidence and offers a practical trade-off",
+];
+export const countLabel = (count: number, noun: string) =>
+  count + " " + noun + (count === 1 ? "" : "s");
 export const pct = (n: number | null) => (n == null ? "—" : (n * 100).toFixed(1) + "%");
 export const pp = (n: number) => (n > 0 ? "+" : "") + (100 * n).toFixed(1) + " pp";
 export const usd = (n: number | null) => (n == null ? "—" : "$" + Number(n.toPrecision(4)));
 export const time = (n: number) =>
   !n ? "—" : n < 1000 ? Math.round(n) + " ms" : (n / 1000).toFixed(2) + " s";
-export const date = (d: string) => new Date(d).toLocaleString("zh-CN", { hour12: false });
-export const modelName = (name: string) =>
-  name
-    .replace("specagent/lab-sim-", "Lab Sim · ")
-    .replace("balanced", "Balanced")
-    .replace("fast", "Fast");
-export const armName = (arm: Arm) => modelName(arm.model) + " / " + strategies[arm.strategy];
-export const tagName = (tag: string) => tagLabels[tag] ?? tag;
-export function queryLabel(q: Query) {
-  return [
-    categoryLabels[q.category] ?? q.category,
-    "≤ ¥" + q.maxPrice,
-    ...q.tags.map(tagName),
-  ].join(" · ");
+export function modelName(name: string, locale: Locale = "en") {
+  if (name === "specagent/lab-sim-fast")
+    return locale === "zh" ? "Lab Sim · 快速版" : "Lab Sim · Fast";
+  if (name === "specagent/lab-sim-balanced")
+    return locale === "zh" ? "Lab Sim · 均衡版" : "Lab Sim · Balanced";
+  return name;
 }
 
 export function primaryIssue(trial: Trial): Issue | undefined {
@@ -41,10 +49,63 @@ export function defaultPair(exp: Experiment) {
 }
 
 export type Pair = { base?: Arm; candidate: Arm };
-export type CaseFilter = { armId?: string; issue?: Issue; caseId?: string; all?: boolean };
+export type CaseFilter = {
+  change?: Change;
+  armId?: string;
+  issue?: Issue;
+  caseId?: string;
+  all?: boolean;
+};
 export type ViewData = {
   exp: Experiment;
   pair: Pair;
   setPair: (pair: Pair) => void;
   inspect: (filter: CaseFilter) => void;
 };
+
+export const getSplits = (locale: Locale) =>
+  locale === "zh" ? { dev: "开发集", holdout: "留出集" } : splits;
+export const getStrategies = (locale: Locale) =>
+  locale === "zh" ? { original: "原始检索", strict: "严格检索" } : strategies;
+
+const units: Record<string, string> = {
+  review: " 次评审",
+  result: " 条结果",
+  task: " 道题",
+  run: " 次运行",
+  group: " 组",
+  pair: " 对",
+  experiment: " 个实验",
+  regression: " 道退化题",
+  error: " 次错误",
+  "paired task": " 道配对题",
+  "complete conversation": " 段完整对话",
+};
+export function studioLabels(locale: Locale) {
+  const zh = locale === "zh";
+  const category = zh ? zhCategoryLabels : categoryLabels;
+  const tags = zh ? zhTagLabels : tagLabels;
+  const tag = (key: string) => tags[key] ?? key;
+  const tools = getStrategies(locale);
+  return {
+    tr: translate(locale),
+    categoryLabels: category,
+    tagName: tag,
+    changeLabels: getChangeLabels(locale),
+    issueLabels: getIssueLabels(locale),
+    splits: getSplits(locale),
+    strategies: tools,
+    modelName: (name: string) => modelName(name, locale),
+    armName: (arm: Arm) => modelName(arm.model, locale) + " / " + tools[arm.strategy],
+    date: (value: string) =>
+      new Date(value).toLocaleString(zh ? "zh-CN" : "en-US", { hour12: false }),
+    countLabel: (n: number, noun: string) => (zh ? n + (units[noun] ?? noun) : countLabel(n, noun)),
+    pp: (n: number) => (zh ? pp(n).replace(" pp", " 个百分点") : pp(n)),
+    ratings: zh
+      ? ["编造事实或误导用户", "结论基本正确，没说清取舍", "说明依据，给出可执行的取舍建议"]
+      : ratings,
+    queryLabel: (q: Query) =>
+      [category[q.category] ?? q.category, "≤ ¥" + q.maxPrice, ...q.tags.map(tag)].join(" · "),
+    turnLabel: (n: number) => (zh ? "第 " + n + " 轮" : "Turn " + n),
+  };
+}

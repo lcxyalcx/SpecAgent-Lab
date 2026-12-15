@@ -15,7 +15,7 @@ import {
   type ValidRun,
 } from "./protocol";
 import { simulateChoice, simulateQuery, simulateReview } from "./sim";
-import type { Arm, EvalCase, Query, Trace, Trial } from "./types";
+import type { Arm, EvalCase, Locale, Query, Trace, Trial } from "./types";
 
 type Completion = { text: string; inputTokens?: number; outputTokens?: number };
 export type Generate = (
@@ -54,19 +54,23 @@ function parse<T>(schema: ZodType<T>, text: string) {
       ),
     );
   } catch {
-    throw new FormatError("模型未返回符合约定的 JSON。");
+    throw new FormatError("The response did not match the required JSON schema.");
   }
 }
 
-function describeError(error: unknown) {
-  if (error instanceof FormatError) return error.message;
-  if (error instanceof Error && error.name === "TimeoutError") return "模型请求超时。";
+function describeError(error: unknown, locale: Locale) {
+  const zh = locale === "zh";
+  if (error instanceof FormatError) return zh ? "返回的 JSON 不符合指定格式。" : error.message;
+  if (error instanceof Error && error.name === "TimeoutError")
+    return zh ? "模型请求超时。" : "The model request timed out.";
   // Never persist an SDK exception, request body, headers or endpoint.
   const code =
     error && typeof error === "object" && "statusCode" in error ? Number(error.statusCode) : NaN;
   return Number.isInteger(code) && code >= 400 && code < 600
-    ? "模型请求失败（HTTP " + code + "）。"
-    : "模型调用失败，请检查连接、模型权限与配置。";
+    ? "The model request failed (HTTP " + code + ")."
+    : zh
+      ? "模型请求失败，请检查网络、访问权限和服务配置。"
+      : "The model request failed. Check your connection, model access and provider settings.";
 }
 
 const sum = (items: (number | null)[]) =>
@@ -80,6 +84,7 @@ export async function executeTrial(
   generate: Generate,
   signal?: AbortSignal,
 ): Promise<Trial> {
+  const { locale } = config;
   const sim = config.providerConfig.provider === "lab_sim";
   const fast = arm.model === "specagent/lab-sim-fast";
   const history: History = [];
@@ -100,15 +105,15 @@ export async function executeTrial(
     let choice: Trace["choice"];
     try {
       query = sim
-        ? simulateQuery(user.prompt, turns.at(-1)?.query)
-        : await ask(plannerMessage(history, user.prompt), querySchema);
+        ? simulateQuery(user.prompt, turns.at(-1)?.query, locale)
+        : await ask(plannerMessage(history, user.prompt, locale), querySchema);
       candidates = searchCatalog(query, arm.strategy);
       choice = sim
-        ? simulateChoice(query, candidates, fast)
-        : await ask(decisionMessage(history, user.prompt, query, candidates), choiceSchema);
+        ? simulateChoice(query, candidates, fast, locale)
+        : await ask(decisionMessage(history, user.prompt, query, candidates, locale), choiceSchema);
     } catch (failure) {
       signal?.throwIfAborted();
-      error = describeError(failure);
+      error = describeError(failure, locale);
       choice = { action: "no_match", sku: null, explanation: "" };
       turns.push({
         turn: index + 1,
@@ -149,6 +154,7 @@ export async function executeTrial(
             0,
           );
     const grade = gradeTurn({
+      locale,
       target: user.target,
       previous: task.turns[index - 1]?.target,
       query,
@@ -184,9 +190,9 @@ export async function executeTrial(
   };
   if (config.judgeModel && !error) {
     try {
-      if (sim) trial.judge = simulateReview(turns);
+      if (sim) trial.judge = simulateReview(turns, locale);
       else {
-        const review = await generate(config.judgeModel, judgeMessage(turns), signal);
+        const review = await generate(config.judgeModel, judgeMessage(turns, locale), signal);
         trial.judge = parse(judgeSchema, review.text);
         const unit = config.prices?.[config.judgeModel];
         if (review.inputTokens != null && review.outputTokens != null) {
@@ -198,7 +204,7 @@ export async function executeTrial(
       }
     } catch (failure) {
       signal?.throwIfAborted();
-      trial.judgeError = describeError(failure);
+      trial.judgeError = describeError(failure, locale);
     }
   }
   return trial;

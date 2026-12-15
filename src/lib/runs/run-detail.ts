@@ -1,4 +1,36 @@
+import { translate, type Locale } from "@/lib/locale";
+import { getBenchmarkTasks } from "@/lib/benchmark/tasks";
 import type { AgentMode, RunStatus, ToolCallStatus } from "@prisma/client";
+
+export function formatDecision(value: string, locale: Locale) {
+  const t = translate(locale);
+  if (value === "accept") return t("Accept", "通过");
+  if (value === "revise") return t("Revise", "修改");
+  if (value === "reject") return t("Reject", "拒绝");
+  return value;
+}
+
+function formatTaskTitle(value: string | undefined, locale: Locale) {
+  if (!value) return value;
+  const other = getBenchmarkTasks(locale === "zh" ? "en" : "zh")
+    .find((task) => task.title === value || task.id === value);
+  return other ? getBenchmarkTasks(locale).find((task) => task.id === other.id)?.title ?? value : value;
+}
+
+// Only translate known system labels and task titles. Saved prompts and responses remain verbatim.
+export function formatRunName(value: string, locale: Locale) {
+  const t = translate(locale);
+  const single = t("Single agent", "单代理");
+  const draft = t("Draft and verify", "草稿加校验");
+  if (value === "Playground baseline run") return t("Playground · Single agent", "试用台 · 单代理");
+  if (value === "Playground draft-verifier run") return t("Playground · Draft and verify", "试用台 · 草稿加校验");
+  return value.split(" · ").map((part) => {
+    if (["Playground", "试用台"].includes(part)) return t("Playground", "试用台");
+    if (["baseline", "Single agent", "单代理"].includes(part)) return single;
+    if (["draft_verifier", "draft-verifier", "Draft + verify", "Draft and verify", "草稿加校验"].includes(part)) return draft;
+    return formatTaskTitle(part, locale);
+  }).join(" · ");
+}
 
 export type WorkflowMode = "baseline" | "draft_verifier" | "other";
 
@@ -168,14 +200,15 @@ function normalizeDifficulty(value: unknown): string | number | undefined {
   return undefined;
 }
 
-function modeLabel(workflow: WorkflowMode, inputMode: string | undefined) {
+function modeLabel(workflow: WorkflowMode, inputMode: string | undefined, locale: Locale) {
+  const t = translate(locale);
   if (inputMode === "baseline" || workflow === "baseline") {
-    return "单代理";
+    return t("Single agent", "单代理");
   }
   if (inputMode === "draft_verifier" || workflow === "draft_verifier") {
-    return "草稿 + 校验";
+    return t("Draft and verify", "草稿加校验");
   }
-  return "其他";
+  return t("Other", "其他");
 }
 
 function parseContext(value: unknown, fallbackTurnNumber: number): RuntimeContextView {
@@ -263,7 +296,8 @@ export function buildRunDetailViewModel(row: {
     output: unknown;
     error: unknown;
   }>;
-}): RunDetailViewModel {
+}, locale: Locale = "en"): RunDetailViewModel {
+  const t = translate(locale);
   const inputRec = asRecord(row.input);
   const outputRec = asRecord(row.output);
   const summaryRec = asRecord(row.summary);
@@ -408,7 +442,7 @@ export function buildRunDetailViewModel(row: {
       draftPlan: [],
       expectedToolCalls: [],
       verifierDecision: summaryVerifierDecision ?? "-",
-      verifierReason: summaryVerifierReason ?? "未记录详细审校说明。",
+      verifierReason: summaryVerifierReason ?? t("No verifier notes saved.", "未保存审核说明。"),
       confidenceScore:
         firstNumber(summaryRec?.confidenceScore, metricsRec?.averageConfidenceScore) ?? 0,
       draftAccepted: summaryDraftAccepted,
@@ -436,11 +470,11 @@ export function buildRunDetailViewModel(row: {
 
   const vm: RunDetailViewModel = {
     id: row.id,
-    name: row.name,
+    name: formatRunName(row.name, locale),
     status: row.status,
     createdAt: row.createdAt.toISOString(),
     workflowMode,
-    modeLabel: modeLabel(workflowMode, inputMode),
+    modeLabel: modeLabel(workflowMode, inputMode, locale),
     agentMode: row.agentConfig.mode,
     modelsLabel: row.agentConfig.model,
     summaryHints: {
@@ -453,9 +487,9 @@ export function buildRunDetailViewModel(row: {
       benchmarkId:
         typeof inputRec?.benchmarkId === "string" ? inputRec.benchmarkId : undefined,
       taskTitle:
-        typeof inputRec?.taskTitle === "string"
+        formatTaskTitle(typeof inputRec?.taskTitle === "string"
           ? inputRec.taskTitle
-          : row.benchmarkTask?.title,
+          : row.benchmarkTask?.title, locale),
       category:
         typeof inputRec?.category === "string"
           ? inputRec.category
@@ -497,7 +531,7 @@ export function buildRunDetailViewModel(row: {
       verifierEscalationRate === null ? null : clamp01(verifierEscalationRate),
   };
 
-  vm.productInterpretation = buildProductInterpretation(vm);
+  vm.productInterpretation = buildProductInterpretation(vm, locale);
   return vm;
 }
 
@@ -523,36 +557,37 @@ function successLabel(
 
 const LATENCY_OK_MS = 20_000;
 
-export function buildTimelineSteps(vm: RunDetailViewModel): TimelineStep[] {
+export function buildTimelineSteps(vm: RunDetailViewModel, locale: Locale = "en"): TimelineStep[] {
+  const t = translate(locale);
   const steps: TimelineStep[] = [];
 
   if (vm.turnTraces.length > 0) {
     for (const trace of vm.turnTraces) {
       const turnMeta = [
-        `第 ${trace.turnNumber} 轮`,
-        trace.status === "succeeded" ? "成功" : "失败",
+        t(`Turn ${trace.turnNumber}`, `第 ${trace.turnNumber} 轮`),
+        trace.status === "succeeded" ? t("Succeeded", "成功") : t("Failed", "失败"),
         `${trace.latencyMs} ms`,
       ].join(" · ");
 
       steps.push({
         kind: "user",
-        title: `用户输入 · Turn ${trace.turnNumber}`,
-        body: trace.userPrompt || "（未记录用户输入）",
+        title: t(`User · Turn ${trace.turnNumber}`, `用户 · 第 ${trace.turnNumber} 轮`),
+        body: trace.userPrompt || t("(no user prompt recorded)", "（未记录用户提示词）"),
         meta: turnMeta,
       });
 
       steps.push({
         kind: "final",
-        title: `助手输出 · Turn ${trace.turnNumber}`,
-        body: trace.assistantResponse || "（未记录助手输出）",
+        title: t(`Assistant · Turn ${trace.turnNumber}`, `助手 · 第 ${trace.turnNumber} 轮`),
+        body: trace.assistantResponse || t("(no response recorded)", "（未记录回答）"),
         meta: [
           `${trace.totalTokens} tokens`,
-          `${trace.toolCallCount} tools`,
+          t(`${trace.toolCallCount} tools`, `调用工具 ${trace.toolCallCount} 次`),
           trace.draftAccepted === null
             ? null
             : trace.draftAccepted
-              ? "draft accepted"
-              : "draft revised",
+              ? t("draft accepted", "已采纳草稿")
+              : t("draft revised", "已修改草稿"),
         ]
           .filter(Boolean)
           .join(" · "),
@@ -564,32 +599,32 @@ export function buildTimelineSteps(vm: RunDetailViewModel): TimelineStep[] {
 
   const userBody =
     vm.userPrompt?.trim() ||
-    (vm.rawInput ? JSON.stringify(vm.rawInput, null, 2) : "（未记录用户输入）");
+    (vm.rawInput ? JSON.stringify(vm.rawInput, null, 2) : t("(no user prompt recorded)", "（未记录用户提示词）"));
 
   steps.push({
     kind: "user",
-    title: "用户输入",
+    title: t("User prompt", "用户提示词"),
     body: userBody,
-    meta: vm.benchmarkMeta.taskTitle ? `任务：${vm.benchmarkMeta.taskTitle}` : undefined,
+    meta: vm.benchmarkMeta.taskTitle ? t(`Task · ${vm.benchmarkMeta.taskTitle}`, `任务 · ${vm.benchmarkMeta.taskTitle}`) : undefined,
   });
 
   if (vm.draftVerifier && vm.draftVerifier.draftAnswer.trim()) {
     const plan =
       vm.draftVerifier.draftPlan.length > 0
-        ? `\n\n计划：\n${vm.draftVerifier.draftPlan.map((item, index) => `${index + 1}. ${item}`).join("\n")}`
+        ? `\n\n${t("Plan", "计划")}\n${vm.draftVerifier.draftPlan.map((item, index) => `${index + 1}. ${item}`).join("\n")}`
         : "";
     const tools =
       vm.draftVerifier.expectedToolCalls.length > 0
-        ? `\n\n预计工具：${vm.draftVerifier.expectedToolCalls.join(", ")}`
+        ? `\n\n${t("Planned tools", "计划调用的工具")} · ${vm.draftVerifier.expectedToolCalls.join(", ")}`
         : "";
 
     steps.push({
       kind: "draft",
-      title: "草稿阶段",
+      title: t("Draft", "草稿"),
       body: `${vm.draftVerifier.draftAnswer}${plan}${tools}`,
       meta:
         vm.draftVerifier.draftLatencyMs != null
-          ? `草稿耗时 ${vm.draftVerifier.draftLatencyMs} ms`
+          ? t(`Draft time ${vm.draftVerifier.draftLatencyMs} ms`, `起草耗时 ${vm.draftVerifier.draftLatencyMs} ms`)
           : undefined,
     });
   }
@@ -598,9 +633,9 @@ export function buildTimelineSteps(vm: RunDetailViewModel): TimelineStep[] {
     const ok = call.status === "SUCCEEDED";
     steps.push({
       kind: "tool",
-      title: `工具 · ${call.toolName}`,
-      body: summarizeToolCall(call),
-      meta: `${ok ? "成功" : "失败"}${call.latencyMs != null ? ` · ${call.latencyMs} ms` : ""}`,
+      title: t(`Tool · ${call.toolName}`, `工具 · ${call.toolName}`),
+      body: summarizeToolCall(call, locale),
+      meta: `${ok ? t("Succeeded", "成功") : t("Failed", "失败")}${call.latencyMs != null ? ` · ${call.latencyMs} ms` : ""}`,
     });
   }
 
@@ -609,11 +644,11 @@ export function buildTimelineSteps(vm: RunDetailViewModel): TimelineStep[] {
       const reason = vm.draftVerifier.verifierReason.trim();
       steps.push({
         kind: "verifier",
-        title: "审校阶段",
-        body: reason || `未记录详细审校说明，当前决策：${vm.draftVerifier.verifierDecision}`,
+        title: t("Verification", "审核"),
+        body: reason || `${t("No review notes. Decision", "未记录审核说明，结论")} · ${formatDecision(vm.draftVerifier.verifierDecision, locale)}`,
         meta: [
-          `决策：${vm.draftVerifier.verifierDecision}`,
-          `置信度 ${Math.round(vm.draftVerifier.confidenceScore * 100)}%`,
+          `${t("Decision", "审核结论")} · ${formatDecision(vm.draftVerifier.verifierDecision, locale)}`,
+          t(`Confidence ${Math.round(vm.draftVerifier.confidenceScore * 100)}%`, `置信度 ${Math.round(vm.draftVerifier.confidenceScore * 100)}%`),
           vm.draftVerifier.verifierLatencyMs != null
             ? `${vm.draftVerifier.verifierLatencyMs} ms`
             : null,
@@ -624,12 +659,12 @@ export function buildTimelineSteps(vm: RunDetailViewModel): TimelineStep[] {
     } else if (vm.summaryHints.verifierReason || vm.summaryHints.verifierDecision) {
       steps.push({
         kind: "verifier",
-        title: "审校摘要",
+        title: t("Review summary", "审核摘要"),
         body:
           vm.summaryHints.verifierReason?.trim() ||
-          "摘要中仅保留了审校决策，没有更详细的原因。",
+          t("Only the decision was saved.", "仅保存了审核结论。"),
         meta: vm.summaryHints.verifierDecision
-          ? `决策：${vm.summaryHints.verifierDecision}`
+          ? `${t("Decision", "审核结论")} · ${formatDecision(vm.summaryHints.verifierDecision, locale)}`
           : undefined,
       });
     }
@@ -637,30 +672,31 @@ export function buildTimelineSteps(vm: RunDetailViewModel): TimelineStep[] {
 
   const finalText =
     vm.finalAnswer?.trim() ||
-    (vm.status === "SUCCEEDED" ? "（无文本输出）" : "（运行未成功完成）");
+    (vm.status === "SUCCEEDED" ? t("(no text returned)", "（未返回文本）") : t("(run failed)", "（运行失败）"));
 
   steps.push({
     kind: "final",
-    title: "最终回答",
+    title: t("Final answer", "最终回答"),
     body: finalText,
-    meta: vm.errorMessage ? `错误：${vm.errorMessage}` : undefined,
+    meta: vm.errorMessage ? t(`Error · ${vm.errorMessage}`, `错误 · ${vm.errorMessage}`) : undefined,
   });
 
   return steps;
 }
 
-function summarizeToolCall(call: ToolCallView): string {
+function summarizeToolCall(call: ToolCallView, locale: Locale): string {
+  const t = translate(locale);
   const parts: string[] = [];
   if (call.input !== undefined && call.input !== null) {
-    parts.push(`输入：${safeJson(call.input)}`);
+    parts.push(t(`Input · ${safeJson(call.input)}`, `输入 · ${safeJson(call.input)}`));
   }
   if (call.output !== undefined && call.output !== null) {
-    parts.push(`输出：${safeJson(call.output)}`);
+    parts.push(t(`Output · ${safeJson(call.output)}`, `输出 · ${safeJson(call.output)}`));
   }
   if (call.error !== undefined && call.error !== null) {
-    parts.push(`错误：${safeJson(call.error)}`);
+    parts.push(t(`Error · ${safeJson(call.error)}`, `错误 · ${safeJson(call.error)}`));
   }
-  return parts.length > 0 ? parts.join("\n\n") : "（无详细负载）";
+  return parts.length > 0 ? parts.join("\n\n") : t("(no payload recorded)", "（未记录调用内容）");
 }
 
 function safeJson(value: unknown) {
@@ -671,79 +707,82 @@ function safeJson(value: unknown) {
   }
 }
 
-export function buildProductInterpretation(vm: RunDetailViewModel): string[] {
+export function buildProductInterpretation(vm: RunDetailViewModel, locale: Locale = "en"): string[] {
+  const t = translate(locale);
   const lines: string[] = [];
 
   const successPct =
     vm.taskSuccessScore != null ? Math.round(vm.taskSuccessScore * 100) : null;
 
-  if (vm.status === "SUCCEEDED" && vm.taskSuccessLabel === "strong") {
+  if (vm.status === "SUCCEEDED" && successPct === null) {
+    lines.push(t("The run completed without a task score.", "运行已完成，未记录任务得分。"));
+  } else if (vm.status === "SUCCEEDED" && vm.taskSuccessLabel === "strong") {
     lines.push(
-      `这次运行表现较好（任务成功分约 ${successPct ?? "-"}%），可作为当前配置的稳定样本。`,
+      t(`This run scored ${successPct ?? "-"}%. Repeat it to assess consistency.`, `本次得分 ${successPct ?? "-"}%。可重复运行，检查结果是否稳定。`),
     );
   } else if (vm.status === "SUCCEEDED" && vm.taskSuccessLabel === "ok") {
     lines.push(
-      `这次运行基本达标（任务成功分约 ${successPct ?? "-"}%），但在约束覆盖或细节完整度上仍有提升空间。`,
+      t(`This run scored ${successPct ?? "-"}%. Check for missing requirements and incomplete answers.`, `本次得分 ${successPct ?? "-"}%。请检查回答是否完整、是否遗漏要求。`),
     );
   } else if (vm.status === "SUCCEEDED") {
     lines.push(
-      `虽然运行状态为成功，但任务成功分偏低（约 ${successPct ?? "-"}%），说明答案稳定性仍不足。`,
+      t(`The run completed with a task score of ${successPct ?? "-"}%. Check the answer against the task.`, `本次运行已完成，任务得分 ${successPct ?? "-"}%。请对照任务要求检查回答。`),
     );
   } else {
-    lines.push("这次运行没有成功完成，优先检查错误信息和工具调用失败项。");
+    lines.push(t("The run did not finish. Review the errors and failed tool calls.", "运行未完成，请查看错误信息和失败的工具调用。"));
   }
 
   if (vm.turnCount > 1) {
-    lines.push(`本次任务包含 ${vm.turnCount} 轮交互，已具备真正的多轮评测记录。`);
+    lines.push(t(`The conversation contains ${vm.turnCount} turns.`, `本次对话共 ${vm.turnCount} 轮。`));
   }
 
   if (vm.averageTurnLatencyMs != null) {
-    lines.push(`平均每轮耗时约 ${formatDuration(vm.averageTurnLatencyMs)}。`);
+    lines.push(t(`Each turn took ${formatDuration(vm.averageTurnLatencyMs)} on average.`, `平均每轮耗时 ${formatDuration(vm.averageTurnLatencyMs)}。`));
   }
 
   if (vm.averageCompressionRatio != null) {
-    lines.push(`上下文压缩率约 ${Math.round(vm.averageCompressionRatio * 100)}%，压缩越低表示工作记忆替代了更多完整历史。`);
+    lines.push(t(`The average context compression ratio was ${Math.round(vm.averageCompressionRatio * 100)}%.`, `上下文平均压缩率为 ${Math.round(vm.averageCompressionRatio * 100)}%。`));
   }
 
   if (vm.verifierEscalationRate != null) {
-    lines.push(`Verifier 升级率约 ${Math.round(vm.verifierEscalationRate * 100)}%，可用于判断草稿阶段是否真正拦住了大部分轮次。`);
+    lines.push(t(`The verifier escalation rate was ${Math.round(vm.verifierEscalationRate * 100)}%.`, `审核升级率为 ${Math.round(vm.verifierEscalationRate * 100)}%。`));
   }
 
   if (vm.latencyMs != null) {
     const ok = vm.latencyMs <= LATENCY_OK_MS;
     lines.push(
       ok
-        ? `端到端耗时约 ${formatDuration(vm.latencyMs)}，在当前参考阈值（<= ${LATENCY_OK_MS / 1000}s）内。`
-        : `端到端耗时约 ${formatDuration(vm.latencyMs)}，高于当前参考阈值（${LATENCY_OK_MS / 1000}s）。`,
+        ? t(`Total latency was ${formatDuration(vm.latencyMs)}, within the ${LATENCY_OK_MS / 1000}s target.`, `总耗时 ${formatDuration(vm.latencyMs)}，未超过 ${LATENCY_OK_MS / 1000} 秒的目标。`)
+        : t(`Total latency was ${formatDuration(vm.latencyMs)}, above the ${LATENCY_OK_MS / 1000}s target.`, `总耗时 ${formatDuration(vm.latencyMs)}，超过 ${LATENCY_OK_MS / 1000} 秒的目标。`),
     );
   } else {
-    lines.push("暂未记录可靠耗时，建议在 benchmark 链路中确保写入 latency 指标。");
+    lines.push(t("Latency was not recorded.", "未记录耗时。"));
   }
 
   if (vm.toolCallCount === 0) {
-    lines.push("本次未调工具；如果任务依赖外部信息，这通常意味着纯生成回答。");
+    lines.push(t("No tool calls were recorded.", "未记录工具调用。"));
   } else if ((vm.toolErrorRate ?? 0) <= 0.05) {
     lines.push(
-      `工具链路整体稳定（${vm.toolErrorCount}/${vm.toolCallCount} 失败，错误率约 ${Math.round((vm.toolErrorRate ?? 0) * 100)}%）。`,
+      t(`${vm.toolErrorCount} of ${vm.toolCallCount} tool calls failed (${Math.round((vm.toolErrorRate ?? 0) * 100)}%).`, `共调用工具 ${vm.toolCallCount} 次，失败 ${vm.toolErrorCount} 次（${Math.round((vm.toolErrorRate ?? 0) * 100)}%）。`),
     );
   } else {
     lines.push(
-      `工具调用存在明显摩擦（错误率约 ${Math.round((vm.toolErrorRate ?? 0) * 100)}%），可能拖累成功率与时延。`,
+      t(`${Math.round((vm.toolErrorRate ?? 0) * 100)}% of tool calls failed. Check whether errors affected the answer or latency.`, `工具调用失败率为 ${Math.round((vm.toolErrorRate ?? 0) * 100)}%。请检查错误是否影响回答或耗时。`),
     );
   }
 
   if (vm.workflowMode === "draft_verifier") {
     if (vm.draftVerifier?.draftAccepted === true) {
-      lines.push("草稿被接受，说明 spec workflow 在当前任务上确实承担了部分加速作用。");
+      lines.push(t("The verifier accepted the draft.", "审核模型采纳了草稿。"));
     } else if (vm.draftVerifier?.draftAccepted === false) {
-      lines.push("草稿未被直接接受，说明 verifier 仍然参与了显著修订。");
+      lines.push(t("The verifier did not accept the original draft.", "审核模型未采纳原始草稿。"));
     } else if (vm.summaryHints.draftAcceptanceRate != null) {
       lines.push(
-        `指标中的草稿接受率约 ${Math.round(vm.summaryHints.draftAcceptanceRate * 100)}%，可用于判断草稿阶段命中程度。`,
+        t(`The draft acceptance rate was ${Math.round(vm.summaryHints.draftAcceptanceRate * 100)}%.`, `草稿采纳率为 ${Math.round(vm.summaryHints.draftAcceptanceRate * 100)}%。`),
       );
     }
   } else if (vm.workflowMode === "baseline") {
-    lines.push("单代理模式适合作为对照组，用来和 spec workflow 比较质量、速度与成本。");
+    lines.push(t("Use this single-agent run as a baseline for quality, speed and cost.", "可将这次单代理运行作为质量、速度和费用的对比基准。"));
   }
 
   return lines;

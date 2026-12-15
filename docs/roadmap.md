@@ -1,14 +1,12 @@
-# 后续验证计划
+# Next experiments
 
-## 已交付的离线基线
+[简体中文](zh/roadmap.md) · [Project home](../README.md)
 
-42 道商品选型题组成开发与内部留出两套数据。工作台支持配对比较、失败定位、盲评校准、独立计价和结果导出。另有 60 道经典多轮任务覆盖通用流程回归。[本地结果与边界](experiment-report.md)
+The [holdout comparison](experiment-report.md) identified three regressions when shoppers replaced requirements. Start with that failure pattern.
 
-## 待验证的问题
+1. **Does explicit removal help?** Add an update step that distinguishes adding, replacing and dropping a constraint. Keep the model and catalog fixed. Check whether stale tags, false refusals and invalid recommendations fall together. Keep published cases for regression testing and reserve fresh conversations for confirmation.
+2. **Do live models show the same trade-off?** Estimate cost on one development task. Pin model versions, tool settings and output limits, then rotate the four groups across paired tasks. Report provider errors, latency and cost separately for each language.
+3. **Can a judge flag misleading explanations?** Calibrate reviewers on development examples. Draw equal samples from each group and double-review a subset independently. Report sample counts, confusion matrices and severe false accepts. Keep the judge advisory until agreement is adequate for the decision.
+4. **Can the workflow support a team?** Before a shared deployment, add authentication, isolated records, request budgets, resumable jobs and a durable queue. Document consent and provenance for any real user conversations.
 
-1. **真实模型会主动复核部分匹配吗？** 先用少量开发题估算实际费用。冻结两款模型的具体版本、输入协议、工具和输出预算。对同一批题交错执行四组，分开报告真实延迟、调用失败和费用。现有内部留出题已用于公开演示，确认性实验应另留独立题目。
-2. **如何避免撤回条件后的误拒？** 开发阶段增加显式的新增、替换、删除操作。冻结改动后检查旧条件残留、无解误荐和有解误拒是否一起下降。使用全新情境测试，原失误样例只作回归。
-3. **自动评审是否可靠？** 先用开发例统一评分规范，再从各组抽取同量样本，独立双人复核一部分，分别报告分母、混淆矩阵与严重误放。评委不可靠时继续保留为辅助诊断。
-4. **怎样支持长任务与多人协作？** 在可信单机之外的部署中，先建设身份与记录隔离、持久任务队列、请求预算控制和断点续跑。增加获授权、脱敏且带来源说明的真实任务。
-
-将速度和质量分开讨论。工作流压缩与校验的对照应固定模型组合，单独消融历史长度与校验策略。现有模拟计时只用于验证统计流程。
+For the [scenario workflows](legacy.md), hold model choices fixed and vary context length and verification separately. Measure speed on live endpoints.

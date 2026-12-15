@@ -1,23 +1,51 @@
+import { translate, type Locale } from "@/lib/locale";
 import type { Calibration, Change, Comparison, Experiment, Issue, Summary, Trial } from "./types";
 
 export const changeLabels: Record<Change, string> = {
-  add: "新增约束",
-  replace: "替换约束",
-  remove: "撤销约束",
-  no_match: "无解判断",
-  partial: "部分匹配",
+  add: "Add a constraint",
+  replace: "Replace a constraint",
+  remove: "Drop a constraint",
+  no_match: "No match",
+  partial: "Partial match",
 };
 export const issueLabels: Record<Issue, string> = {
-  wrong_query: "工具参数错误",
-  missed_update: "约束更新遗漏",
-  over_budget: "超出预算",
-  missing_tag: "缺失必需标签",
-  unsupported: "缺乏证据",
-  false_refusal: "有解误拒",
-  false_recommendation: "无解误荐",
-  invalid_output: "输出格式异常",
-  runtime: "执行失败",
+  wrong_query: "Wrong query",
+  missed_update: "Missed change",
+  over_budget: "Over budget",
+  missing_tag: "Missing feature",
+  unsupported: "Unsupported claim",
+  false_refusal: "Missed valid match",
+  false_recommendation: "Invalid recommendation",
+  invalid_output: "Invalid response format",
+  runtime: "Run failed",
 };
+
+export function getChangeLabels(locale: Locale) {
+  return locale === "zh"
+    ? {
+        add: "新增条件",
+        replace: "替换条件",
+        remove: "撤回条件",
+        no_match: "无合适选项",
+        partial: "部分匹配",
+      }
+    : changeLabels;
+}
+export function getIssueLabels(locale: Locale): Record<Issue, string> {
+  return locale === "zh"
+    ? {
+        wrong_query: "检索条件有误",
+        missed_update: "遗漏变更",
+        over_budget: "超出预算",
+        missing_tag: "缺少必要功能",
+        unsupported: "缺乏依据",
+        false_refusal: "漏掉合适商品",
+        false_recommendation: "无解时误荐",
+        invalid_output: "回答格式错误",
+        runtime: "运行失败",
+      }
+    : issueLabels;
+}
 
 function fraction(hits: number, total: number) {
   return total === 0 ? null : hits / total;
@@ -27,7 +55,12 @@ function percentile(sorted: number[], p: number) {
   return sorted[Math.max(0, Math.ceil(sorted.length * p) - 1)] ?? 0;
 }
 
-export function summarize(exp: Experiment, armId: string): Summary {
+export function summarize(
+  exp: Experiment,
+  armId: string,
+  locale: Locale = exp.locale ?? "en",
+): Summary {
+  const tr = translate(locale);
   const group = exp.trials.filter((t) => t.armId === armId);
   const total = group.length;
   const passed = group.filter((t) => t.pass).length;
@@ -50,30 +83,34 @@ export function summarize(exp: Experiment, armId: string): Summary {
   }
   const planned = total * 4;
   const successful = turns.filter((t) => t.grade.pass).length;
-  dimensions["逐轮完成"] = {
+  dimensions[tr("Turn pass rate", "单轮通过率")] = {
     hits: successful,
     total: planned,
     rate: fraction(successful, planned),
   };
-  add("工具参数", completed, (t) => !t.grade.issues.includes("wrong_query"));
   add(
-    "约束更新",
+    tr("Tool parameters", "工具参数正确率"),
+    completed,
+    (t) => !t.grade.issues.includes("wrong_query"),
+  );
+  add(
+    tr("Constraint updates", "条件更新正确率"),
     completed.filter((t) => t.turn > 1),
     (t) => !t.grade.issues.includes("missed_update"),
   );
   add(
-    "证据支持",
+    tr("Evidence", "推荐有据率"),
     completed.filter((t) => t.choice.action === "recommend"),
     (t) =>
       !t.grade.issues.includes("unsupported") && t.candidates.some((c) => c.sku === t.choice.sku),
   );
   add(
-    "有解选对",
+    tr("Valid choices", "有解时通过率"),
     completed.filter((t) => t.grade.expectedSkus.length > 0),
     (t) => t.grade.pass,
   );
   add(
-    "无解处理",
+    tr("No-match handling", "无解时通过率"),
     completed.filter((t) => !t.grade.expectedSkus.length),
     (t) => t.grade.pass,
   );
@@ -119,7 +156,13 @@ function severe(trial: Trial) {
     .map((t) => t.turn);
 }
 
-export function compare(exp: Experiment, baseArmId: string, candidateArmId: string): Comparison {
+export function compare(
+  exp: Experiment,
+  baseArmId: string,
+  candidateArmId: string,
+  locale: Locale = exp.locale ?? "en",
+): Comparison {
+  const tr = translate(locale);
   const index = (armId: string) =>
     new Map(exp.trials.filter((t) => t.armId === armId).map((t) => [t.caseId, t]));
   const base = index(baseArmId);
@@ -147,29 +190,53 @@ export function compare(exp: Experiment, baseArmId: string, candidateArmId: stri
   const total = diffs.length;
   const delta = (fixed.length - regressed.length) / (total || 1);
   const interval = pairedInterval(diffs);
-  let decision = "保留基线";
-  let reason = "候选组没有净新增成功任务，先复核失败样本。";
+  let decision = tr("Keep the baseline", "保留基线");
+  let reason =
+    delta === 0
+      ? tr("Both groups passed the same number of tasks.", "两组通过的任务数相同。")
+      : tr(
+          `The candidate passed ${regressed.length - fixed.length} fewer tasks. Review the regressions first.`,
+          `候选组少通过了 ${regressed.length - fixed.length} 道题，建议先复查退化案例。`,
+        );
   if (!total || total !== exp.caseIds.length || errors) {
-    decision = "证据不足";
+    decision = tr("Not enough data", "数据不足");
     reason = errors
-      ? "存在执行异常，先核对失败原因并复测。"
-      : "请在同一批次选择两个不同且完整的实验组。";
+      ? tr(
+          "Some runs stopped early. Check the errors in Case review before running again.",
+          "部分运行中途出错，请先到案例诊断查看原因。",
+        )
+      : tr("Pick two groups with results for the same tasks.", "请选择两组跑过相同任务的结果。");
   } else if (newSevere.length) {
-    decision = "阻断回归";
-    reason = "候选组新增无解误荐，需逐轮确认并修复。";
+    decision = tr("Block release", "暂缓发布");
+    reason = tr(
+      "The candidate introduced recommendations where no product fit. Review those cases first.",
+      "候选组在无解时新增了错误推荐，请优先复查这些案例。",
+    );
   } else if (total === 1) {
-    decision = "仅供诊断";
-    reason = "单个情境不能确定整体收益，请增加独立样本。";
+    decision = tr("Single task", "单题结果");
+    reason = tr(
+      "One task can reveal a mistake, but cannot establish which version performs better.",
+      "单题有助于定位错误，比较两组优劣还需要更多样本。",
+    );
   } else if (delta > 0) {
-    decision = "扩大验证";
+    decision = tr("Test more cases", "扩大样本复测");
     reason =
       interval[0] === interval[1]
-        ? "配对差值没有变异，请扩大独立样本后判断。"
+        ? tr(
+            "The outcome changed in the same way on every task. Try a wider range of cases.",
+            "所有任务的变化方向一致，建议补充不同类型的任务。",
+          )
         : interval[0] <= 0
-          ? "观察到净改善，配对区间仍包含零，需补充独立情境。"
-          : "本批样本观察到改善，建议复核退化、延迟与成本后扩大测试。";
+          ? tr(
+              `The candidate passed ${fixed.length - regressed.length} more ${fixed.length - regressed.length === 1 ? "task" : "tasks"}, but the interval includes zero. Check the difference on fresh tasks.`,
+              `候选组多通过了 ${fixed.length - regressed.length} 道题，但置信区间包含零。建议用新题复测。`,
+            )
+          : tr(
+              "The candidate passed more tasks. Review regressions, latency and cost before rollout.",
+              "候选组通过的任务更多。发布前请复查退化案例、延迟和费用。",
+            );
   }
-  if (exp.provider === "lab_sim") reason = "模拟回放，仅用于验证流程。" + reason;
+
   return {
     total,
     bothPass,
