@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 494" width="1200" height="494" role="img" aria-labelledby="brand flow">
+  <title id="brand">SpecAgent Lab · 大小模型协同评测</title>
+  <desc id="flow">对照大模型逐轮作答和小模型起草、大模型按需校验两种工作流。</desc>
+  <rect width="1200" height="494" rx="22" fill="#f8f6f0"/>
+  <g font-family="Georgia, Times New Roman, Songti SC, SimSun, serif" fill="#2e2a25">
+    <text x="51" y="105" font-size="84" letter-spacing="-3">SpecAgent <tspan fill="#b65232" font-style="italic">Lab</tspan></text>
+    <text x="55" y="161" text-anchor="start" font-size="33" fill="#514b41">大小模型协同评测</text>
+    <path d="M462 123q61-10 103-5m-79 7 52-2" fill="none" stroke="#cc7352" stroke-linecap="round" stroke-width="3"/>
+  </g>
+  <svg x="885" y="14" width="239" height="177" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 198" fill="none" stroke="#342e27" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+  <title>Scout checks a conversation with a magnifying glass</title>
+  <style>
+    @media (prefers-reduced-motion:no-preference) {
+      .blink {transform-origin:130px 79px; animation: peek 4.5s ease-in-out 1}
+      @keyframes peek {0%,48%,54%,100%{transform:scaleY(1)} 51%{transform:scaleY(.09)}}
+      .clue {transform-origin:64px 65px; animation: found .55s cubic-bezier(.17,.8,.25,1.36) both}
+      @keyframes found {from{opacity:0;transform:scale(.3)}to{opacity:1;transform:scale(1)}}
+    }
+  </style>
+  <!-- Small variations in the strokes keep the silhouette hand-drawn. -->
+  <g class="clue" stroke="#c65f3f" stroke-width="4.4">
+    <path d="M39 68 24 62m28-7L41 35m27 13 2-14"/>
+  </g>
+  <g stroke-width="1.6" opacity=".77">
+    <path d="M31 182c24-5 47-2 63-3m-13 6c30-3 62-4 102-4m-32 5 38-1m11-5 40-1m-187 10 9-1"/>
+  </g>
+  <path d="M128 116c-5 26-23 39-40 48m78-47c4 23 16 36 26 46" stroke-width="6"/>
+  <path d="M99 158c-13-5-30 2-32 16 8 2 21 3 37 1zm87 2c9-6 29 0 34 14-7 3-26 3-39 2z" fill="#34302a"/>
+  <path d="M72 170q7-8 17-7m108 0 11 4" stroke="#fffdf7" stroke-width="1.8"/>
+  <path d="M186 100q40-2 45 30" stroke-width="4"/>
+  <path d="M224 132q3-10 14-5c6 3 7 13 1 16-3 1-7 1-10-3q-10 2-5-8Z" fill="#fffaf1"/>
+  <path d="m234 138 1 5m4-6 1 4" stroke-width="1.7"/>
+  <path d="M103 107q-2 31 16 32 21 5 55-1 15-3 14-37" fill="#fffdf7"/>
+  <path d="m164 117-6 19m13-18-5 17m12-19-4 18m9-18-2 10" stroke-width="1.8"/>
+  <g transform="rotate(-9 146 84)">
+    <path d="m152 37 13-18" stroke-width="4"/>
+    <circle cx="168" cy="15" r="7.5" fill="#d8714f"/>
+    <path d="M84 71q-14-1-13 11t14 13m120-27q17-1 16 13t-13 14" fill="#f1c6ac"/>
+    <path d="M82 62q0-24 23-25c22-1 61-2 82 0q22 1 23 24l-1 34q0 22-20 23c-24 2-55 1-85-1q-26 0-23-26Z" fill="#d87350"/>
+    <path d="M100 42q36-3 67-1m16 1h4" stroke="#f4aa82" stroke-width="2.6"/>
+    <path d="M90 69q0-17 14-17 45-2 73 1 13 1 13 17l-1 23q-1 14-15 14l-71-1q-16-2-14-18Z" fill="#fffaf0" stroke-width="3.2"/>
+    <g class="blink" fill="#302c26" stroke-width="2">
+      <ellipse cx="116" cy="77" rx="4" ry="8.4"/>
+      <ellipse cx="155" cy="76" rx="4" ry="8"/>
+    </g>
+    <path d="M127 89q8 9 17-1" stroke-width="3.2"/>
+    <path d="M103 87h6m54 0h7" stroke="#de8868" stroke-width="3.5"/>
+    <path d="M199 74v7m0 7v7" stroke-width="2.5"/>
+  </g>
+  <path d="M112 113Q96 157 63 139" stroke-width="5"/>
+  <g transform="rotate(-24 51 107)">
+    <path d="M45 132h12l2 45q-5 6-14 1Z" fill="#353029"/>
+    <circle cx="51" cy="104" r="31" fill="#e18661"/>
+    <circle cx="51" cy="104" r="24.8" fill="#fffdf7" stroke-width="2.6"/>
+    <path d="M34 102q3-13 14-15m-14 20v2" stroke-width="2.6"/>
+    <path d="M56 91q0 13 11 14-10 1-11 13-1-12-11-13 10-1 11-14" fill="#cd6340" stroke="#cd6340" stroke-width="1.8"/>
+    <path d="M48 144q-8 0-6 9 0 11 14 10 11 0 9-10-1-11-17-9Z" fill="#fffaf1"/>
+    <path d="M43 150h8m-7 6h7" stroke-width="2"/>
+  </g>
+</svg>
+  <g stroke="#dedad0" stroke-width="1.5"><path d="M54 206H1146M54 320H1146"/></g>
+  <g fill="none" stroke="#958c7d" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5">
+    <path d="M506 263H924m-9-7 9 7-9 7"/>
+    <path d="M506 400H532Q547 400 547 385V375Q547 360 562 360H581m-9-7 9 7-9 7"/>
+    <path d="M547 385V425Q547 440 562 440H581m-9-7 9 7-9 7"/>
+    <path d="M885 360H924m-9-7 9 7-9 7M885 440H924m-9-7 9 7-9 7"/>
+  </g>
+  <g font-family="Arial, Helvetica, Microsoft YaHei, sans-serif">
+    <text x="54" y="271" text-anchor="start" font-size="26" fill="#413b33">单模型</text>
+    <text x="54" y="408" text-anchor="start" font-size="26" fill="#413b33">大小模型协同</text>
+    <rect x="249" y="233" width="244" height="60" rx="13" fill="#e0eae2"/>
+      <text x="371" y="271" text-anchor="middle" font-size="24" fill="#285749">大模型作答</text>
+    <rect x="937" y="233" width="209" height="60" rx="13" fill="#ece9e2"/>
+      <text x="1041.5" y="271" text-anchor="middle" font-size="24" fill="#454037">返回答案</text>
+    <rect x="249" y="370" width="244" height="60" rx="13" fill="#f7dfce"/>
+      <text x="371" y="408" text-anchor="middle" font-size="24" fill="#8d3a20">小模型起草</text>
+    <rect x="594" y="330" width="278" height="60" rx="13" fill="#ece9e2"/>
+      <text x="733" y="368" text-anchor="middle" font-size="24" fill="#454037">跳过校验</text>
+    <rect x="594" y="410" width="278" height="60" rx="13" fill="#e0eae2"/>
+      <text x="733" y="448" text-anchor="middle" font-size="24" fill="#285749">大模型校验</text>
+    <rect x="937" y="330" width="209" height="60" rx="13" fill="#ece9e2"/>
+      <text x="1041.5" y="368" text-anchor="middle" font-size="24" fill="#454037">直接采用</text>
+    <rect x="937" y="410" width="209" height="60" rx="13" fill="#ece9e2"/>
+      <text x="1041.5" y="448" text-anchor="middle" font-size="24" fill="#454037">采纳或改写</text>
+  </g>
+</svg>
