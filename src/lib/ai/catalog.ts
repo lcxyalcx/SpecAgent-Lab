@@ -1,6 +1,9 @@
 export type AiProvider = "openai" | "siliconflow" | "lab_sim";
 
 const OPENAI_MODELS = [
+  "gpt-6.3-astra",
+  "gpt-6-luna",
+  "gpt-6.2-sol",
   "gpt-5.4",
   "gpt-5.4-mini",
   "gpt-4.1",
@@ -34,10 +37,10 @@ export const PROVIDER_MODEL_OPTIONS = {
 
 export const DEFAULT_MODELS = {
   openai: {
-    baseline: "gpt-5.4",
-    draft: "gpt-5.4-mini",
-    verifier: "gpt-5.4-mini",
-    judge: "gpt-4o-mini",
+    baseline: "gpt-6.3-astra",
+    draft: "gpt-6-luna",
+    verifier: "gpt-6.3-astra",
+    judge: "gpt-6.2-sol",
   },
   siliconflow: {
     baseline: "deepseek-ai/DeepSeek-V3",
