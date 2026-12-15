@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 198" fill="none" stroke="#342e27" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
-  <title>小谱用放大镜检查一段对话</title>
+  <title>Scout checks a conversation with a magnifying glass</title>
   <style>
     @media (prefers-reduced-motion:no-preference) {
       .blink {transform-origin:130px 79px; animation: peek 4.5s ease-in-out 1}

@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { translate, type Locale } from "@/lib/locale";
+import { getLocale } from "@/lib/locale-server";
+import { formatCategory } from "@/lib/benchmark/task-categories";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import {
@@ -35,6 +38,8 @@ import { getFileRunById, toRunDetailRow } from "@/lib/persistence/file-store";
 import { buildStorageInfo } from "@/lib/persistence/state";
 import {
   buildRunDetailViewModel,
+  formatDecision,
+  formatRunName,
   buildTimelineSteps,
   type TimelineStepKind,
 } from "@/lib/runs/run-detail";
@@ -44,22 +49,23 @@ type RunDetailPageProps = {
   params: Promise<{ id: string }>;
 };
 
-function DemoRunFallback({ displayId }: { displayId: string }) {
+function DemoRunFallback({ displayId, locale }: { displayId: string; locale: Locale }) {
+  const t = translate(locale);
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="运行详情"
-        title="示例运行详情"
-        description="当前页面用于预览运行详情布局。完成一次 playground 或 benchmark 后，这里会显示真实的多轮运行记录、工具调用与评测结果。"
+        eyebrow={t("Scenario tools", "工作流工具")}
+        title={t("Run details preview", "运行详情预览")}
+        description={t("Open a saved run to inspect its conversation, tool calls and scores.", "打开已保存的运行记录，查看对话、工具调用和得分。")}
       />
       <Card>
         <CardContent className="grid gap-3 pt-6 text-sm leading-6 text-muted-foreground">
           <p>
-            如果要查看真实运行记录，请先在 <span className="font-mono">/playground</span>{" "}
-            或 <span className="font-mono">/benchmark</span> 发起一次运行。
+            {t("Start a run in ", "前往")}<Link className="underline" href="/playground">{t("Playground", "试用台")}</Link>
+            {t(" or try several tasks in ", "运行一个任务，或前往")}<Link className="underline" href="/benchmark">{t("Batch tests", "批量测试")}</Link>{t(".", "对比多个任务。")}
           </p>
           <p className="text-xs">
-            请求 ID: <span className="font-mono">{displayId}</span>
+            {t("Request ID", "请求 ID")} <span className="font-mono">{displayId}</span>
           </p>
         </CardContent>
       </Card>
@@ -67,11 +73,11 @@ function DemoRunFallback({ displayId }: { displayId: string }) {
         <Button asChild variant="outline">
           <Link href="/dashboard">
             <ArrowLeft className="size-4" aria-hidden="true" />
-            结果总览
+            {t("Dashboard", "评测结果")}
           </Link>
         </Button>
         <Button asChild variant="outline">
-          <Link href="/benchmark">批量测试</Link>
+          <Link href="/benchmark">{t("Batch tests", "批量测试")}</Link>
         </Button>
       </div>
     </div>
@@ -81,20 +87,22 @@ function DemoRunFallback({ displayId }: { displayId: string }) {
 export async function generateMetadata({
   params,
 }: RunDetailPageProps): Promise<Metadata> {
+  const locale = await getLocale();
+  const t = translate(locale);
   const { id } = await params;
   const displayId = decodeURIComponent(id);
 
   if (displayId === "demo-run") {
-    return { title: "示例运行 · SpecAgent Lab" };
+    return { title: t("Run preview · SpecAgent Lab", "运行预览 · SpecAgent Lab") };
   }
 
   if (!isDatabaseConfigured()) {
     const fileRun = await getFileRunById(displayId);
     if (fileRun) {
-      return { title: `${fileRun.name} · SpecAgent Lab` };
+      return { title: `${formatRunName(fileRun.name, locale)} · SpecAgent Lab` };
     }
 
-    return { title: "运行详情 · SpecAgent Lab" };
+    return { title: t("Run details · SpecAgent Lab", "运行详情 · SpecAgent Lab") };
   }
 
   try {
@@ -106,7 +114,7 @@ export async function generateMetadata({
     );
 
     if (run) {
-      return { title: `${run.name} · SpecAgent Lab` };
+      return { title: `${formatRunName(run.name, locale)} · SpecAgent Lab` };
     }
   } catch {
     // ignore
@@ -114,18 +122,20 @@ export async function generateMetadata({
 
   const fileRun = await getFileRunById(displayId);
   if (fileRun) {
-    return { title: `${fileRun.name} · SpecAgent Lab` };
+    return { title: `${formatRunName(fileRun.name, locale)} · SpecAgent Lab` };
   }
 
-  return { title: `运行 ${displayId.slice(0, 8)} · SpecAgent Lab` };
+  return { title: t(`Run ${displayId.slice(0, 8)} · SpecAgent Lab`, `运行 ${displayId.slice(0, 8)} · SpecAgent Lab`) };
 }
 
 export default async function RunDetailPage({ params }: RunDetailPageProps) {
+  const locale = await getLocale();
+  const t = translate(locale);
   const { id } = await params;
   const displayId = decodeURIComponent(id);
 
   if (displayId === "demo-run") {
-    return <DemoRunFallback displayId={displayId} />;
+    return <DemoRunFallback displayId={displayId} locale={locale} />;
   }
 
   let run = null;
@@ -150,7 +160,7 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
         runSource = "database";
       }
     } catch (error) {
-      loadError = formatDatabaseError(error);
+      loadError = formatDatabaseError(error, locale);
     }
   }
 
@@ -166,17 +176,17 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader
-          eyebrow="运行详情"
-          title="暂时还没有可查看的运行记录"
-          description="当前环境未配置数据库，但项目仍会优先回退到本地文件存储。先跑一次任务，再回来查看这里的结果。"
+          eyebrow={t("Scenario tools", "工作流工具")}
+          title={t("No saved run found", "未找到运行记录")}
+          description={t("The database is not configured, and there is no local file for this run.", "尚未配置数据库，本地也没有这次运行的文件。")}
         />
         <Card>
           <CardContent className="grid gap-3 pt-6 text-sm leading-6 text-muted-foreground">
             <p>
-              即使没有 <span className="font-mono">DATABASE_URL</span>，运行结果也会先保存到本地文件。
+              {t("You can save runs to local files without configuring DATABASE_URL.", "无需配置 DATABASE_URL 也可以将运行结果保存到本地文件。")}
             </p>
             <p className="text-xs">
-              请求 ID: <span className="font-mono">{displayId}</span>
+              {t("Request ID", "请求 ID")} <span className="font-mono">{displayId}</span>
             </p>
           </CardContent>
         </Card>
@@ -184,11 +194,11 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
           <Button asChild variant="outline">
             <Link href="/dashboard">
               <ArrowLeft className="size-4" aria-hidden="true" />
-              结果总览
+              {t("Dashboard", "评测结果")}
             </Link>
           </Button>
           <Button asChild variant="outline">
-            <Link href="/benchmark">批量测试</Link>
+            <Link href="/benchmark">{t("Batch tests", "批量测试")}</Link>
           </Button>
         </div>
       </div>
@@ -199,9 +209,9 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader
-          eyebrow="运行详情"
-          title="数据库不可用"
-          description="已检测到 DATABASE_URL，但当前无法读取这次运行记录，也没有找到对应的文件回退记录。"
+          eyebrow={t("Scenario tools", "工作流工具")}
+          title={t("Database unavailable", "数据库不可用")}
+          description={t("Could not read this run from the configured database or find a local copy.", "无法从数据库读取此次记录，也未找到本地副本。")}
         />
         <Card>
           <CardContent className="pt-6 text-sm text-muted-foreground">
@@ -211,7 +221,7 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
         <Button asChild variant="outline">
           <Link href="/benchmark">
             <ArrowLeft className="size-4" aria-hidden="true" />
-            返回批量测试
+            {t("Back to batch tests", "返回批量测试")}
           </Link>
         </Button>
       </div>
@@ -222,8 +232,8 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
     notFound();
   }
 
-  const vm = buildRunDetailViewModel(run);
-  const timeline = buildTimelineSteps(vm);
+  const vm = buildRunDetailViewModel(run, locale);
+  const timeline = buildTimelineSteps(vm, locale);
   const statusVariant =
     run.status === "SUCCEEDED"
       ? "secondary"
@@ -234,22 +244,22 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        eyebrow="运行详情"
-        title={formatRunName(run.name)}
-        description="查看这次运行的多轮输入输出、工具调用、上下文压缩和评测结果。"
+        eyebrow={t("Scenario tools", "工作流工具")}
+        title={vm.name}
+        description={t("Review the conversation, tool calls, context compression and scores.", "查看对话、工具调用、上下文压缩情况和各项得分。")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline" size="sm">
               <Link href="/dashboard">
                 <ArrowLeft className="size-4" aria-hidden="true" />
-                结果总览
+                {t("Dashboard", "评测结果")}
               </Link>
             </Button>
             <Button asChild variant="outline" size="sm">
-              <Link href="/benchmark">批量测试</Link>
+              <Link href="/benchmark">{t("Batch tests", "批量测试")}</Link>
             </Button>
             <Badge variant={statusVariant} className="rounded-md">
-              {formatRunStatus(run.status)}
+              {formatRunStatus(run.status, locale)}
             </Badge>
             <Badge variant="outline" className="rounded-md">
               {vm.modeLabel}
@@ -263,18 +273,11 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
           <TriangleAlert className="size-4" aria-hidden="true" />
           <AlertTitle>
             {loadError
-              ? "数据库不可用，当前展示文件回退记录"
-              : "当前展示文件回退记录"}
+              ? t("Database offline. Showing a saved file.", "数据库离线，当前显示已保存的文件。")
+              : t("Loaded from a saved file", "已从保存的文件中读取")}
           </AlertTitle>
           <AlertDescription>
-            {
-              buildStorageInfo(
-                "file",
-                loadError
-                  ? `${buildStorageInfo("file").message} 当前数据库状态：${loadError}`
-                  : buildStorageInfo("file").message,
-              ).message
-            }
+            {buildStorageInfo("file", undefined, locale).message} {loadError}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -282,45 +285,45 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricTile
           icon={Timer}
-          label="端到端时延"
+          label={t("Total latency", "总耗时")}
           value={vm.latencyMs != null ? formatDuration(vm.latencyMs) : "-"}
         />
         <MetricTile
           icon={CircleDollarSign}
-          label="估算成本"
+          label={t("Estimated cost", "预估费用")}
           value={vm.costUsd != null ? `$${vm.costUsd.toFixed(4)}` : "-"}
         />
         <MetricTile
           icon={CheckCircle2}
-          label="任务成功分"
+          label={t("Task score", "任务得分")}
           value={vm.taskSuccessScore != null ? `${Math.round(vm.taskSuccessScore * 100)}%` : "-"}
         />
         <MetricTile
           icon={Wrench}
-          label="工具错误"
+          label={t("Tool errors", "工具调用失败")}
           value={
             vm.toolCallCount > 0
               ? `${vm.toolErrorCount}/${vm.toolCallCount} (${Math.round((vm.toolErrorRate ?? 0) * 100)}%)`
-              : "无工具调用"
+              : t("No calls", "无调用")
           }
         />
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <MetricTile icon={Clock3} label="轮次" value={`${vm.turnCount}`} />
+        <MetricTile icon={Clock3} label={t("Turns", "对话轮数")} value={`${vm.turnCount}`} />
         <MetricTile
           icon={Timer}
-          label="平均每轮时延"
+          label={t("Latency per turn", "每轮耗时")}
           value={vm.averageTurnLatencyMs != null ? formatDuration(vm.averageTurnLatencyMs) : "-"}
         />
         <MetricTile
           icon={Brain}
-          label="平均每轮 Tokens"
+          label={t("Tokens per turn", "每轮 token 数")}
           value={vm.averageTurnTokens != null ? `${vm.averageTurnTokens}` : "-"}
         />
         <MetricTile
           icon={Layers}
-          label="压缩率"
+          label={t("Compression", "压缩率")}
           value={
             vm.averageCompressionRatio != null
               ? `${Math.round(vm.averageCompressionRatio * 100)}%`
@@ -329,7 +332,7 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
         />
         <MetricTile
           icon={GitBranch}
-          label="升级率"
+          label={t("Escalation", "审核升级率")}
           value={
             vm.verifierEscalationRate != null
               ? `${Math.round(vm.verifierEscalationRate * 100)}%`
@@ -343,26 +346,26 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <GitBranch className="size-4 text-primary" aria-hidden="true" />
-              模式与模型
+              {t("Run settings", "运行设置")}
             </CardTitle>
-            <CardDescription>本次运行使用的模式、模型和任务元信息。</CardDescription>
+            <CardDescription>{t("Models and task details for this run.", "本次运行使用的模型和任务信息。")}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2 text-sm">
-            <InfoRow label="运行方式" value={vm.modeLabel} />
-            <InfoRow label="存储模式" value={formatStoredMode(vm.agentMode)} />
-            <InfoRow label="模型" value={vm.modelsLabel} />
-            <InfoRow label="配置名称" value={run.agentConfig.name} />
+            <InfoRow label={t("Mode", "运行模式")} value={vm.modeLabel} />
+            <InfoRow label={t("Saved mode", "保存的模式")} value={formatStoredMode(vm.agentMode, locale)} />
+            <InfoRow label={t("Models", "模型")} value={vm.modelsLabel} />
+            <InfoRow label={t("Agent name", "智能体名称")} value={run.agentConfig.name} />
             {vm.benchmarkMeta.benchmarkId ? (
-              <InfoRow label="Benchmark 批次" value={vm.benchmarkMeta.benchmarkId} />
+              <InfoRow label={t("Batch", "批次")} value={vm.benchmarkMeta.benchmarkId} />
             ) : null}
             {vm.benchmarkMeta.taskTitle ? (
-              <InfoRow label="任务" value={formatTaskTitle(String(vm.benchmarkMeta.taskTitle))} />
+              <InfoRow label={t("Task", "任务")} value={vm.benchmarkMeta.taskTitle} />
             ) : null}
             {vm.benchmarkMeta.category ? (
-              <InfoRow label="类别" value={formatCategoryLabel(String(vm.benchmarkMeta.category))} />
+              <InfoRow label={t("Category", "分类")} value={formatCategory(String(vm.benchmarkMeta.category), locale)} />
             ) : null}
             {vm.benchmarkMeta.difficulty != null ? (
-              <InfoRow label="难度" value={String(vm.benchmarkMeta.difficulty)} />
+              <InfoRow label={t("Difficulty", "难度")} value={String(vm.benchmarkMeta.difficulty)} />
             ) : null}
           </CardContent>
         </Card>
@@ -371,19 +374,19 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Brain className="size-4 text-primary" aria-hidden="true" />
-              评测结果
+              {t("Scores", "评分")}
             </CardTitle>
-            <CardDescription>规则或 judge 评分给出的分项结果。</CardDescription>
+            <CardDescription>{t("Scores from the rules or judge model.", "根据规则或评分模型给出的分数。")}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
             <div className="grid grid-cols-3 gap-2">
-              <MiniScore label="推理" value={vm.reasoningQualityScore} />
-              <MiniScore label="约束" value={vm.constraintSatisfactionScore} />
-              <MiniScore label="工具" value={vm.toolUseScore} />
+              <MiniScore label={t("Reasoning", "推理")} value={vm.reasoningQualityScore} />
+              <MiniScore label={t("Constraints", "约束满足")} value={vm.constraintSatisfactionScore} />
+              <MiniScore label={t("Tools", "工具使用")} value={vm.toolUseScore} />
             </div>
             {vm.evaluationMethod ? (
               <Badge variant="secondary" className="w-fit capitalize">
-                {formatEvaluationMethod(vm.evaluationMethod)}
+                {formatEvaluationMethod(vm.evaluationMethod, locale)}
               </Badge>
             ) : null}
             {vm.evaluationExplanation ? (
@@ -391,7 +394,7 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
                 {vm.evaluationExplanation}
               </p>
             ) : (
-              <p className="text-sm text-muted-foreground">暂无评估说明。</p>
+              <p className="text-sm text-muted-foreground">{t("No evaluation notes.", "暂无评分说明。")}</p>
             )}
           </CardContent>
         </Card>
@@ -402,15 +405,15 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <MessageSquare className="size-4 text-primary" aria-hidden="true" />
-              输入
+              {t("Input", "输入")}
             </CardTitle>
-            <CardDescription>用户问题、系统设定和原始请求数据。</CardDescription>
+            <CardDescription>{t("Prompts and the original request.", "提示词和原始请求。")}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
             {vm.userPrompt ? (
               <div>
                 <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  用户问题
+                  {t("User prompt", "用户提示词")}
                 </div>
                 <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-background p-3 text-sm leading-6">
                   {vm.userPrompt}
@@ -420,7 +423,7 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
             {vm.systemPrompt ? (
               <div>
                 <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  系统设定
+                  {t("System prompt", "系统提示词")}
                 </div>
                 <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-muted/30 p-3 text-xs leading-5 text-muted-foreground">
                   {vm.systemPrompt}
@@ -430,7 +433,7 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
             <details className="group rounded-lg border border-border bg-muted/20">
               <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-medium">
                 <FileJson className="size-4 text-muted-foreground" aria-hidden="true" />
-                原始输入 JSON
+                {t("Raw input JSON", "原始输入 JSON")}
               </summary>
               <pre className="max-h-72 overflow-auto border-t border-border p-3 text-xs leading-relaxed">
                 {safeStringify(vm.rawInput)}
@@ -443,9 +446,9 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Layers className="size-4 text-primary" aria-hidden="true" />
-              最终输出
+              {t("Response", "回答")}
             </CardTitle>
-            <CardDescription>最终回答，以及系统保存的原始输出对象。</CardDescription>
+            <CardDescription>{t("Final answer and saved output.", "最终回答和保存的输出内容。")}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
             {vm.finalAnswer ? (
@@ -453,7 +456,7 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
                 {vm.finalAnswer}
               </pre>
             ) : (
-              <p className="text-sm text-muted-foreground">当前没有记录到最终回答字段。</p>
+              <p className="text-sm text-muted-foreground">{t("No final answer recorded.", "未记录最终回答。")}</p>
             )}
             {vm.errorMessage ? (
               <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
@@ -463,7 +466,7 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
             <details className="group rounded-lg border border-border bg-muted/20">
               <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-medium">
                 <FileJson className="size-4 text-muted-foreground" aria-hidden="true" />
-                原始输出 JSON
+                {t("Raw output JSON", "原始输出 JSON")}
               </summary>
               <pre className="max-h-72 overflow-auto border-t border-border p-3 text-xs leading-relaxed">
                 {safeStringify(vm.rawOutput)}
@@ -476,36 +479,36 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
       {vm.draftVerifier ? (
         <Card className="border-primary/20 bg-primary/[0.03] shadow-sm">
           <CardHeader>
-            <CardTitle className="text-base">草稿校验信息</CardTitle>
-            <CardDescription>展示草稿内容、审校决策和接受情况。</CardDescription>
+            <CardTitle className="text-base">{t("Draft review", "草稿审核")}</CardTitle>
+            <CardDescription>{t("Review the draft and the verifier’s decision.", "查看草稿和审核结论。")}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 lg:grid-cols-2">
             <div className="grid gap-2 text-sm">
-              <InfoRow label="审校决策" value={vm.draftVerifier.verifierDecision} />
+              <InfoRow label={t("Decision", "审核结论")} value={formatDecision(vm.draftVerifier.verifierDecision, locale)} />
               <InfoRow
-                label="草稿是否接受"
+                label={t("Draft accepted", "采纳草稿")}
                 value={
                   vm.draftVerifier.draftAccepted === null
-                    ? "未知"
+                    ? t("Unknown", "未知")
                     : vm.draftVerifier.draftAccepted
-                      ? "是"
-                      : "否"
+                      ? t("Yes", "是")
+                      : t("No", "否")
                 }
               />
               {vm.summaryHints.draftAcceptanceRate != null ? (
                 <InfoRow
-                  label="草稿接受率"
+                  label={t("Acceptance rate", "采纳率")}
                   value={`${Math.round(vm.summaryHints.draftAcceptanceRate * 100)}%`}
                 />
               ) : null}
               <InfoRow
-                label="置信度"
+                label={t("Confidence", "置信度")}
                 value={`${Math.round(vm.draftVerifier.confidenceScore * 100)}%`}
               />
             </div>
             <div>
               <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                审校说明
+                {t("Verifier notes", "审核说明")}
               </div>
               <p className="mt-2 rounded-lg border border-border bg-background p-3 text-sm leading-6">
                 {vm.draftVerifier.verifierReason}
@@ -514,7 +517,7 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
             {vm.draftVerifier.draftAnswer.trim() ? (
               <div className="lg:col-span-2">
                 <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  草稿原文
+                  {t("Original draft", "原始草稿")}
                 </div>
                 <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-background p-3 text-sm leading-6">
                   {vm.draftVerifier.draftAnswer}
@@ -528,8 +531,8 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
       {vm.workingMemory ? (
         <Card className="bg-card/85 shadow-sm">
           <CardHeader>
-            <CardTitle className="text-base">Working Memory</CardTitle>
-            <CardDescription>Spec workflow 在多轮任务里保留下来的压缩上下文。</CardDescription>
+            <CardTitle className="text-base">{t("Working Memory", "工作记忆")}</CardTitle>
+            <CardDescription>{t("Context retained between turns in draft + verify mode.", "草稿加校验模式下，各轮之间保留的上下文。")}</CardDescription>
           </CardHeader>
           <CardContent>
             <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-background p-3 text-sm leading-6">
@@ -543,9 +546,9 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Clock3 className="size-4 text-primary" aria-hidden="true" />
-            运行时间线
+            {t("Timeline", "时间线")}
           </CardTitle>
-          <CardDescription>保留兼容视图，便于快速查看阶段化流程。</CardDescription>
+          <CardDescription>{t("Follow the run from prompt to answer.", "从输入提示词到生成回答的完整过程。")}</CardDescription>
         </CardHeader>
         <CardContent>
           <RunTimeline steps={timeline} />
@@ -556,29 +559,29 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <MessageSquare className="size-4 text-primary" aria-hidden="true" />
-            逐轮 Trace
+            {t("Turn history", "逐轮记录")}
           </CardTitle>
-          <CardDescription>这是多轮 agent 评测的原始逐轮证据。</CardDescription>
+          <CardDescription>{t("Inspect each turn and its tool activity.", "查看各轮对话和工具调用情况。")}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
           {vm.turnTraces.length === 0 ? (
-            <p className="text-sm text-muted-foreground">当前运行没有持久化逐轮 trace。</p>
+            <p className="text-sm text-muted-foreground">{t("No turn history was saved.", "未保存逐轮记录。")}</p>
           ) : (
             vm.turnTraces.map((trace) => (
               <Card key={trace.turnNumber} size="sm" className="bg-muted/20">
                 <CardHeader>
-                  <CardTitle className="text-sm">Turn {trace.turnNumber}</CardTitle>
+                  <CardTitle className="text-sm">{t(`Turn ${trace.turnNumber}`, `第 ${trace.turnNumber} 轮`)}</CardTitle>
                   <CardDescription>
-                    {trace.status === "succeeded" ? "成功" : "失败"} ·{" "}
+                    {trace.status === "succeeded" ? t("Succeeded", "成功") : t("Failed", "失败")} ·{" "}
                     {formatDuration(trace.latencyMs)} · {trace.totalTokens} tokens
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="grid gap-4">
                   <div className="grid gap-2 md:grid-cols-4">
-                    <MiniMetric label="工具调用" value={`${trace.toolCallCount}`} />
-                    <MiniMetric label="工具错误" value={`${trace.toolErrorCount}`} />
+                    <MiniMetric label={t("Tool calls", "工具调用")} value={`${trace.toolCallCount}`} />
+                    <MiniMetric label={t("Tool errors", "工具调用失败")} value={`${trace.toolErrorCount}`} />
                     <MiniMetric
-                      label="压缩率"
+                      label={t("Compression", "压缩率")}
                       value={
                         trace.context.compressionRatio != null
                           ? `${Math.round(trace.context.compressionRatio * 100)}%`
@@ -586,33 +589,33 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
                       }
                     />
                     <MiniMetric
-                      label="Verifier"
-                      value={trace.verifierDecision ?? (trace.draftAccepted == null ? "-" : trace.draftAccepted ? "accept" : "revise")}
+                      label={t("Verifier", "审核结论")}
+                      value={formatDecision(trace.verifierDecision ?? (trace.draftAccepted == null ? "-" : trace.draftAccepted ? "accept" : "revise"), locale)}
                     />
                   </div>
 
                   <div>
                     <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                      用户输入
+                      {t("User prompt", "用户提示词")}
                     </div>
                     <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-background p-3 text-sm leading-6">
-                      {trace.userPrompt || "（空）"}
+                      {trace.userPrompt || "(empty)"}
                     </pre>
                   </div>
 
                   <div>
                     <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                      助手输出
+                      {t("Assistant response", "助手回答")}
                     </div>
                     <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-background p-3 text-sm leading-6">
-                      {trace.assistantResponse || "（空）"}
+                      {trace.assistantResponse || "(empty)"}
                     </pre>
                   </div>
 
                   <details className="group rounded-lg border border-border bg-background">
                     <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-medium">
                       <FileJson className="size-4 text-muted-foreground" aria-hidden="true" />
-                      Context Snapshot
+                      {t("Context Snapshot", "上下文快照")}
                     </summary>
                     <pre className="max-h-64 overflow-auto border-t border-border p-3 text-xs leading-relaxed">
                       {safeStringify(trace.context)}
@@ -629,13 +632,13 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Wrench className="size-4 text-primary" aria-hidden="true" />
-            工具调用
+            {t("Tool calls", "工具调用")}
           </CardTitle>
-          <CardDescription>逐次工具调用的状态、耗时和载荷。</CardDescription>
+          <CardDescription>{t("Status, latency and payload for each call.", "每次调用的状态、耗时和数据。")}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
           {vm.toolCalls.length === 0 ? (
-            <p className="text-sm text-muted-foreground">无工具调用记录。</p>
+            <p className="text-sm text-muted-foreground">{t("No tool calls recorded.", "未记录工具调用。")}</p>
           ) : (
             vm.toolCalls.map((call) => (
               <details
@@ -653,26 +656,26 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
                       </span>
                     ) : null}
                     <Badge variant={call.status === "SUCCEEDED" ? "secondary" : "destructive"}>
-                      {formatToolCallStatus(call.status)}
+                      {formatRunStatus(call.status, locale)}
                     </Badge>
                   </div>
                 </summary>
                 <div className="grid gap-2 border-t border-border px-3 py-3 text-xs">
                   <div>
-                    <span className="font-medium text-muted-foreground">输入</span>
+                    <span className="font-medium text-muted-foreground">{t("Input", "输入")}</span>
                     <pre className="mt-1 max-h-40 overflow-auto rounded-md bg-muted/50 p-2">
                       {safeStringify(call.input)}
                     </pre>
                   </div>
                   <div>
-                    <span className="font-medium text-muted-foreground">输出</span>
+                    <span className="font-medium text-muted-foreground">{t("Output", "输出")}</span>
                     <pre className="mt-1 max-h-40 overflow-auto rounded-md bg-muted/50 p-2">
                       {safeStringify(call.output)}
                     </pre>
                   </div>
                   {call.error != null ? (
                     <div>
-                      <span className="font-medium text-destructive">错误</span>
+                      <span className="font-medium text-destructive">{t("Error", "错误")}</span>
                       <pre className="mt-1 max-h-32 overflow-auto rounded-md bg-destructive/5 p-2 text-destructive">
                         {safeStringify(call.error)}
                       </pre>
@@ -689,10 +692,10 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Lightbulb className="size-5 text-primary" aria-hidden="true" />
-            系统解读
+            {t("Findings", "结果解读")}
           </CardTitle>
           <CardDescription>
-            基于状态、评分、耗时与多轮指标生成的高层解释。
+            {t("Highlights from this run’s status, scores and timing.", "根据本次运行的状态、评分和耗时汇总。")}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
@@ -709,8 +712,8 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
           </ul>
           <Separator />
           <p className="text-xs leading-5 text-muted-foreground">
-            运行 ID: <span className="font-mono">{run.id}</span> ·{" "}
-            {new Date(vm.createdAt).toLocaleString()}
+            {t("Run ID", "运行 ID")} <span className="font-mono">{run.id}</span> ·{" "}
+            {new Date(vm.createdAt).toLocaleString(t("en-US", "zh-CN"))}
           </p>
         </CardContent>
       </Card>
@@ -836,76 +839,40 @@ function formatDuration(ms: number) {
   return `${ms} ms`;
 }
 
-function formatRunStatus(status: string) {
+function formatRunStatus(status: string, locale: Locale) {
+  const t = translate(locale);
   switch (status) {
     case "SUCCEEDED":
-      return "成功";
+      return t("Succeeded", "成功");
     case "FAILED":
-      return "失败";
+      return t("Failed", "失败");
     case "RUNNING":
-      return "运行中";
+      return t("Running", "运行中");
     default:
       return status;
   }
 }
 
-function formatToolCallStatus(status: string) {
-  switch (status) {
-    case "SUCCEEDED":
-      return "成功";
-    case "FAILED":
-      return "失败";
-    default:
-      return status;
-  }
-}
-
-function formatStoredMode(value: string) {
+function formatStoredMode(value: string, locale: Locale) {
+  const t = translate(locale);
   switch (value) {
     case "BASELINE":
-      return "单代理";
+      return t("Single agent", "单代理");
     case "DRAFT_VERIFIER":
-      return "草稿 + 校验";
+      return t("Draft and verify", "草稿加校验");
     default:
       return value;
   }
 }
 
-function formatEvaluationMethod(value: string) {
+function formatEvaluationMethod(value: string, locale: Locale) {
+  const t = translate(locale);
   switch (value) {
     case "heuristic":
-      return "启发式评分";
+      return t("Heuristic", "规则评分");
     case "llm_judge":
-      return "LLM Judge";
+      return t("LLM Judge", "模型评分");
     default:
       return value.replaceAll("_", " ");
   }
-}
-
-function formatCategoryLabel(value: string) {
-  const labels: Record<string, string> = {
-    "travel-planning": "行程规划",
-    "customer-support": "客服支持",
-    "product-requirement-clarification": "需求澄清",
-    "data-analysis": "数据分析",
-    "coding-assistant": "代码协作",
-    "meeting-summarization": "会议总结",
-    "product-recommendation": "产品推荐",
-    "budget-planning": "预算规划",
-    "multi-constraint-decision-making": "多约束决策",
-    "agent-self-correction": "Agent 自纠偏",
-  };
-
-  return labels[value] ?? value.replaceAll("-", " ");
-}
-
-function formatTaskTitle(value: string) {
-  return value;
-}
-
-function formatRunName(value: string) {
-  return value
-    .replaceAll("draft_verifier", "草稿 + 校验")
-    .replaceAll("draft-verifier", "草稿 + 校验")
-    .replaceAll("baseline", "单代理");
 }

@@ -1,6 +1,8 @@
 import type { ApiProviderConfigInput } from "@/lib/ai/config";
 import type { AiProvider } from "@/lib/ai/catalog";
 
+import type { Locale } from "@/lib/locale";
+export type { Locale } from "@/lib/locale";
 export type Change = "add" | "replace" | "remove" | "no_match" | "partial";
 export type Strategy = "original" | "strict";
 export type Query = { category: string; maxPrice: number; tags: string[] };
@@ -62,6 +64,7 @@ export type Trial = {
 };
 export type Arm = { id: string; model: string; strategy: Strategy };
 export type ExperimentSummary = {
+  locale?: Locale;
   id: string;
   name: string;
   createdAt: string;
@@ -77,6 +80,7 @@ export type ExperimentSummary = {
 };
 export type Experiment = ExperimentSummary & { trials: Trial[]; reviews: Review[] };
 export type RunRequest = {
+  locale?: Locale;
   name: string;
   split: EvalCase["split"];
   models: string[];

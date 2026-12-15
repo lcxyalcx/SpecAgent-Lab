@@ -48,7 +48,7 @@ async function main() {
     !Number.isFinite(row.metrics.taskSuccessScore) ||
     (!options.persistRuns && row.persisted));
   console.log(`Executed ${executed} runs, ${totalTurns} turns, ${invalidRuns.length} invalid runs.`);
-  if (provider === "lab_sim") console.log("Simulated metrics only. No remote speed measurement.");
+  if (provider === "lab_sim") console.log("Local timing and token counts are estimates.");
 
   console.log(`Verification: ${verification.status}`);
   console.log(verification.message);

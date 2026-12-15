@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { useLocale } from "@/components/locale";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,27 +53,29 @@ type AnalyticsDashboardProps = {
   payload: DashboardPayload;
 };
 
-const currency = new Intl.NumberFormat("zh-CN", {
+const currency = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
   maximumFractionDigits: 4,
 });
 
-const dateTime = new Intl.DateTimeFormat("zh-CN", {
+const dateTime = (locale: string) => new Intl.DateTimeFormat(locale, {
   dateStyle: "medium",
   timeStyle: "short",
   timeZone: "UTC",
 });
 
 export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
+  const { locale, t } = useLocale();
+  const dateFormatter = dateTime(locale === "zh" ? "zh-CN" : "en-US");
   const { overview, source, comparison } = payload;
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        eyebrow="结果总览"
-        title="在一个界面里看质量、速度和成本。"
-        description="图表仅汇总最近一个批次和提供商。历史记录单独列出，缺少批次或来源的旧数据仅展示单条。"
+        eyebrow={t("Scenario tools", "工作流工具")}
+        title={t("Dashboard", "评测结果")}
+        description={t("Charts cover one provider in the latest batch. If the provider or batch is missing, only the latest record is shown.", "图表仅统计最新批次中同一服务商的结果。若缺少服务商或批次信息，则只展示最新记录。")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge
@@ -80,20 +83,20 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
               className="rounded-md"
             >
               {source === "mixed" ? payload.storage.label : source === "database"
-                ? "数据库记录"
+                ? t("Database", "数据库")
                 : source === "file"
                   ? payload.storage.ephemeral
-                    ? "临时文件数据"
-                    : "本地文件数据"
+                    ? t("Temporary files", "临时文件")
+                    : t("Local files", "本地文件")
                 : source === "demo"
-                  ? "示例数据（未配置数据库）"
+                  ? t("Sample · No database", "示例 · 未配置数据库")
                   : source === "unavailable"
-                    ? "示例数据（数据库不可用）"
-                    : "示例数据（数据库为空）"}
+                    ? t("Sample · Database offline", "示例 · 数据库离线")
+                    : t("Sample · Empty database", "示例 · 暂无记录")}
             </Badge>
             <Button asChild variant="outline" size="sm">
               <Link href="/benchmark">
-                去做一次批量测试
+                {t("Batch tests", "批量测试")}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </Button>
@@ -107,11 +110,11 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
         <Alert>
           <TriangleAlert className="size-4" aria-hidden="true" />
           <AlertTitle>
-            {payload.databaseMessage ? "数据库不可用，当前展示文件回退数据" : "当前展示文件回退数据"}
+            {payload.databaseMessage ? t("Database offline. Showing saved files.", "数据库离线，当前显示已保存的文件。") : t("Results from saved files", "来自已保存文件的结果")}
           </AlertTitle>
           <AlertDescription>
             {payload.storage.message ??
-              "当前结果总览来自文件回退记录，因此不依赖 PostgreSQL 也能继续查看。"}
+              t("Saved files are available without a PostgreSQL connection.", "无需连接 PostgreSQL 即可读取已保存的文件。")}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -119,10 +122,10 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
       {source === "unavailable" ? (
         <Alert>
           <TriangleAlert className="size-4" aria-hidden="true" />
-          <AlertTitle>数据库当前不可用，以下图表已回退为示例数据</AlertTitle>
+          <AlertTitle>{t("Database offline. Showing sample data.", "数据库离线，当前显示示例数据。")}</AlertTitle>
           <AlertDescription>
             {payload.databaseMessage ??
-              "已检测到 DATABASE_URL，但当前无法连接数据库。请确认数据库服务可达后再查看实时结果。"}
+              t("Check DATABASE_URL and refresh when the database is available.", "请检查 DATABASE_URL，待数据库恢复后刷新。")}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -130,43 +133,43 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard
           icon={Gauge}
-          label="运行次数"
+          label={t("Runs", "运行次数")}
           value={String(overview.totalRuns)}
-          hint="当前统计窗口"
+          hint={t("Included in this summary", "纳入本次统计的记录")}
         />
         <StatCard
           icon={Timer}
-          label="平均时延"
+          label={t("Avg. latency", "平均耗时")}
           value={formatMs(overview.avgLatencyMs)}
-          hint="所含运行的平均值"
+          hint={t("Time per run", "每次运行的平均耗时")}
         />
         <StatCard
           icon={CircleDollarSign}
-          label="平均费用"
+          label={t("Avg. cost", "平均费用")}
           value={currency.format(overview.avgCostUsd)}
-          hint="按单次运行估算"
+          hint={t("Estimated USD per run", "单次预估费用，单位为美元")}
         />
         <StatCard
           icon={BarChart3}
-          label="平均任务评分"
+          label={t("Avg. score", "平均得分")}
           value={formatPct(overview.avgTaskSuccessScore)}
-          hint="评分范围 0–100%"
+          hint={t("Scale of 0–100%", "范围为 0–100%")}
         />
         <StatCard
           icon={Wrench}
-          label="工具报错率"
+          label={t("Tool error rate", "工具调用失败率")}
           value={formatPct(overview.toolErrorRate)}
-          hint="失败调用数 / 总调用数"
+          hint={t("Share of failed calls. Uses the mean of run rates if counts are missing.", "失败调用占比。缺少调用次数时，取各次运行失败率的平均值。")}
         />
         <StatCard
           icon={Gauge}
-          label="草稿接受率"
+          label={t("Draft acceptance", "草稿采纳率")}
           value={
             overview.draftAcceptanceRate === null
-              ? "不适用"
+              ? t("N/A", "不适用")
               : formatPct(overview.draftAcceptanceRate)
           }
-          hint="仅统计草稿校验模式"
+          hint={t("Draft and verify only", "仅统计草稿加校验模式")}
         />
       </section>
 
@@ -174,9 +177,9 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-lg">
             <Lightbulb className="size-5 text-primary" aria-hidden="true" />
-            系统解读
+            {t("Findings", "结果解读")}
           </CardTitle>
-          <CardDescription>根据当前汇总结果自动生成，帮助快速判断接下来该优化什么。</CardDescription>
+          <CardDescription>{t("Based on the runs shown here.", "根据当前展示的运行记录汇总。")}</CardDescription>
         </CardHeader>
         <CardContent>
           <p className="text-base leading-7 text-foreground">{payload.productInsight}</p>
@@ -184,7 +187,7 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
       </Card>
 
       <section className="grid gap-5 lg:grid-cols-2">
-        <ChartCard title="不同模式的平均时延" description="耗时越低越好">
+        <ChartCard title={t("Average latency", "平均耗时")} description={t("Response time by mode", "不同模式的响应时间")}>
           <ChartViewport>
             {({ width, height }) => (
               <BarChart
@@ -210,7 +213,7 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
           </ChartViewport>
         </ChartCard>
 
-        <ChartCard title="不同模式的平均费用" description="按单次运行估算的美元成本">
+        <ChartCard title={t("Avg. cost", "平均费用")} description={t("Estimated cost per run in USD", "每次运行的预估费用，单位为美元")}>
           <ChartViewport>
             {({ width, height }) => (
               <BarChart
@@ -236,7 +239,7 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
           </ChartViewport>
         </ChartCard>
 
-        <ChartCard title="不同模式的平均任务评分" description="按评分规则换算后的平均分（0–100%）">
+        <ChartCard title={t("Avg. score", "平均得分")} description={t("Mean task score on a 0–100% scale", "任务平均得分，范围为 0–100%")}>
           <ChartViewport>
             {({ width, height }) => (
               <BarChart
@@ -260,11 +263,11 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
         </ChartCard>
 
         <ChartCard
-          title="草稿接受率趋势"
-          description="按时间顺序查看草稿校验模式的接受率变化"
+          title={t("Draft acceptance over time", "草稿采纳率变化")}
+          description={t("Reviewed drafts in run order", "按运行时间排列的草稿审核结果")}
         >
           {payload.chartDraftAcceptanceTrend.length === 0 ? (
-            <EmptyChart message="暂时还没有带草稿接受率指标的运行记录。" />
+            <EmptyChart message={t("No draft reviews yet.", "暂无草稿审核记录。")} />
           ) : (
             <ChartViewport>
               {({ width, height }) => (
@@ -293,12 +296,12 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
       </section>
 
       <ChartCard
-        title="按任务类型查看工具报错率"
-        description="比较不同模式在各类任务中的工具报错率（%）"
+        title={t("Tool errors by category", "各类任务的工具调用失败率")}
+        description={t("Share of failed calls by mode", "对比各模式的调用失败占比")}
         contentClassName="h-80"
       >
         {payload.chartToolErrorByCategory.length === 0 ? (
-          <EmptyChart message="暂时还没有可用的分类对比数据。" />
+          <EmptyChart message={t("No category data yet.", "暂无分类数据。")} />
         ) : (
           <ChartViewport>
             {({ width, height }) => (
@@ -313,10 +316,10 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
                 <YAxis tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} tickFormatter={(v) => `${v}%`} />
                 <Tooltip contentStyle={tooltipStyle} formatter={(v) => `${Math.round(Number(v))}%`} />
                 <Legend />
-                <Bar dataKey="baseline" name="单代理" fill="var(--chart-4)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="baseline" name={comparison.baseline.label} fill="var(--chart-4)" radius={[4, 4, 0, 0]} />
                 <Bar
                   dataKey="draftVerifier"
-                  name="草稿 + 校验"
+                  name={comparison.draftVerifier.label}
                   fill="var(--chart-2)"
                   radius={[4, 4, 0, 0]}
                 />
@@ -328,18 +331,18 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
 
       <Card className="bg-card/85 shadow-sm">
         <CardHeader>
-          <CardTitle>模式对比</CardTitle>
-          <CardDescription>在同一批运行窗口里，对比不同模式的平均表现。</CardDescription>
+          <CardTitle>{t("Compare modes", "模式对比")}</CardTitle>
+          <CardDescription>{t("Latency, estimated cost and quality within this batch.", "比较当前批次的耗时、预估费用和质量。")}</CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>模式</TableHead>
-                <TableHead className="text-right">运行数</TableHead>
-                <TableHead className="text-right">平均时延</TableHead>
-                <TableHead className="text-right">平均费用</TableHead>
-                <TableHead className="text-right">平均任务评分</TableHead>
+                <TableHead>{t("Mode", "运行模式")}</TableHead>
+                <TableHead className="text-right">{t("Runs", "运行次数")}</TableHead>
+                <TableHead className="text-right">{t("Avg. latency", "平均耗时")}</TableHead>
+                <TableHead className="text-right">{t("Avg. cost", "平均费用")}</TableHead>
+                <TableHead className="text-right">{t("Avg. score", "平均得分")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -363,35 +366,35 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
 
       <Card className="bg-card/85 shadow-sm">
         <CardHeader>
-          <CardTitle>最近运行</CardTitle>
-          <CardDescription>这里列出跨批次的最近记录。已保存的运行可查看回答和工具过程。</CardDescription>
+          <CardTitle>{t("Recent runs", "最近运行")}</CardTitle>
+          <CardDescription>{t("Runs from all batches. Open a run to inspect the answer and tool calls.", "包含所有批次。打开运行详情可查看回答和工具调用。")}</CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto">
           {payload.recentRuns.length === 0 ? (
-            <p className="text-sm text-muted-foreground">当前统计窗口里还没有运行记录。</p>
+            <p className="text-sm text-muted-foreground">{t("No runs yet.", "暂无运行记录。")}</p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>运行</TableHead>
-                  <TableHead>模式</TableHead>
-                  <TableHead className="text-right">任务评分</TableHead>
-                  <TableHead className="text-right">时延</TableHead>
-                  <TableHead className="text-right">查看</TableHead>
+                  <TableHead>{t("Run", "运行记录")}</TableHead>
+                  <TableHead>{t("Mode", "运行模式")}</TableHead>
+                  <TableHead className="text-right">{t("Score", "得分")}</TableHead>
+                  <TableHead className="text-right">{t("Latency", "耗时")}</TableHead>
+                  <TableHead className="text-right">{t("Details", "详情")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {payload.recentRuns.map((row) => (
                   <TableRow key={row.id}>
                     <TableCell className="max-w-[220px]">
-                      <div className="truncate font-medium">{formatRunName(row.name)}</div>
+                      <div className="truncate font-medium">{row.name}</div>
                       <div className="text-xs text-muted-foreground">
-                        {row.provider ?? (payload.storage.target === "none" ? "示例" : "来源未知")} · {formatTimestamp(row.createdAt)}
+                        {row.provider ?? (payload.storage.target === "none" ? t("Sample", "示例") : t("Unknown provider", "未知服务商"))} · {dateFormatter.format(new Date(row.createdAt))} UTC
                       </div>
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="capitalize">
-                        {row.mode === "baseline" ? "单代理" : "草稿 + 校验"}
+                        {row.mode === "baseline" ? t("Single agent", "单代理") : t("Draft and verify", "草稿加校验")}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
@@ -399,9 +402,9 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{formatMs(row.latencyMs)}</TableCell>
                     <TableCell className="text-right">
-                      {payload.storage.target === "none" ? "示例" : (
+                      {payload.storage.target === "none" ? t("Sample", "示例") : (
                         <Button asChild size="sm" variant="ghost">
-                          <Link href={`/runs/${encodeURIComponent(row.id)}`}>查看详情</Link>
+                          <Link href={`/runs/${encodeURIComponent(row.id)}`}>{t("View run", "查看详情")}</Link>
                         </Button>
                       )}
                     </TableCell>
@@ -414,39 +417,6 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
       </Card>
     </div>
   );
-}
-
-function formatTimestamp(value: string) {
-  return `${dateTime.format(new Date(value))} UTC`;
-}
-
-function formatRunName(value: string) {
-  return value
-    .replaceAll("Playground baseline run", "试运行 · 单代理")
-    .replaceAll("Playground draft-verifier run", "试运行 · 草稿 + 校验")
-    .replaceAll("travel-europe-family-itinerary", "预算内的欧洲亲子行程规划")
-    .replaceAll("support-refund-escalation", "处理带政策边界的退款请求")
-    .replaceAll("prd-clarification-for-ai-feature", "澄清模糊的 AI 功能需求")
-    .replaceAll("sales-dataset-diagnosis", "诊断销售漏斗转化下滑")
-    .replaceAll("codebase-bug-fix-guidance", "排查 Web 应用中的异步疑难问题")
-    .replaceAll("executive-meeting-synthesis", "整理混乱的管理层会议记录")
-    .replaceAll("laptop-recommendation-tradeoffs", "在需求变化下推荐合适笔记本")
-    .replaceAll("quarterly-team-budget-plan", "规划季度团队预算")
-    .replaceAll("vendor-selection-under-constraints", "在多重约束下选择供应商")
-    .replaceAll("agent-self-correction-after-misread", "在误解需求后完成自我纠偏")
-    .replaceAll("Europe family itinerary under budget", "预算内的欧洲亲子行程规划")
-    .replaceAll("Handle a refund request with policy constraints", "处理带政策边界的退款请求")
-    .replaceAll("Clarify an ambiguous AI product request", "澄清模糊的 AI 功能需求")
-    .replaceAll("Diagnose a drop in sales conversion", "诊断销售漏斗转化下滑")
-    .replaceAll("Debug an asynchronous web app issue", "排查 Web 应用中的异步疑难问题")
-    .replaceAll("Summarize a messy executive meeting", "整理混乱的管理层会议记录")
-    .replaceAll("Recommend a laptop under changing constraints", "在需求变化下推荐合适笔记本")
-    .replaceAll("Plan a quarterly team budget", "规划季度团队预算")
-    .replaceAll("Select a vendor under multiple constraints", "在多重约束下选择供应商")
-    .replaceAll("Recover after misunderstanding the task", "在误解需求后完成自我纠偏")
-    .replaceAll("draft-verifier", "草稿 + 校验")
-    .replaceAll("baseline", "单代理")
-    .replaceAll("draft_verifier", "草稿 + 校验");
 }
 
 function StatCard({

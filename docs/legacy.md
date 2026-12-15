@@ -1,36 +1,70 @@
-# 旧版多轮工作流评测
+# Workflow comparison
 
-`/benchmark` 运行原有的单代理和草稿加校验工作流，`/dashboard` 展示最近一个批次的统计。这里比较的是完整的应用工作流。它不做模型内部的逐令牌推测解码实验。
+English · [中文](zh/legacy.md) · [Back to README](../README.md)
 
-## 离线复现
+[Batch testing](../src/app/benchmark/page.tsx) compares a **single agent** with **draft and verify**, where a second model reviews selected drafts. Each workflow gets the same sequence of user messages. The unit of comparison is an application workflow. Token-level speculative decoding is outside the scope of this experiment.
 
-项目依赖和 Prisma 客户端就绪后，在仓库根目录执行以下命令。
+## Run a batch
+
+Open `/benchmark` to start with the three-task Core preset. A category link preselects all 12 tasks in that category. A task link preselects just one. For example, try `/benchmark?category=travel-planning` or `/benchmark?task=travel-japan-family-rail`.
+
+Changing filters clears hidden selections. Check the task list, workflows and provider, then choose **Run batch**. Remote providers receive the conversation and may charge for each model call. The page and `POST /api/benchmark/run` accept 1–12 distinct tasks per batch.
+
+### Choose the language
+
+English is the default. Use the language switch in the top bar to change the task list, all four prompts and the scoring rubric together. Selected tasks and tags stay selected. Changing languages leaves completed transcripts and scores in their original form.
+
+API clients can send `"locale": "en"` or `"locale": "zh"`. The response and each run include `locale`. The two versions share task IDs, difficulty levels and tool lists. Compare workflows within one language because translation changes keyword overlap, token counts and model behavior.
+
+This request runs both workflows locally in Chinese and skips storage.
+
+```json
+{
+  "locale": "zh",
+  "taskIds": ["travel-japan-family-rail"],
+  "modes": ["baseline", "draft_verifier"],
+  "providerConfig": { "provider": "lab_sim", "apiKey": "" },
+  "persistRuns": false
+}
+```
+
+### Reproduce the full comparison locally
+
+After installing dependencies and generating the Prisma client, run these commands from the repository root.
 
 ```sh
 node --import tsx --test tests/legacy.test.ts
 node --import tsx scripts/verify-spec-workflow.ts --all
 ```
 
-脚本默认选择 Lab Sim、两种模式和三道题。可用 `--tasks travel-japan-family-rail,prd-self-service-returns` 指定任务，或用 `--all` 运行 60 题。网页和 HTTP API 每次接受 1 至 10 个不重复的任务，命令行通过库直接运行全量任务。脚本默认关闭持久化，带 `--persist` 时才保存。
+The CLI defaults to Lab Sim, both workflows, the three Core tasks and no persistence. Use `--tasks travel-japan-family-rail,prd-self-service-returns` to choose cases or `--persist` to save them. The CLI calls the runner directly, so `--all` covers the full library in one batch.
 
-当前题库覆盖旅行、客服、需求澄清、分析和商品推荐。每题有 1 次初始请求与 3 次追问。全量双模式应执行 120 次运行、480 轮对话。脚本检查运行状态、轮次完整性、提供商和保存状态。退出码 0 表示执行检查通过，速度结论单独打印。单模式可以查看指标，但缺失对照会使验证失败。
+The [task library](../src/lib/benchmark/tasks.ts) covers travel planning, customer support, product requirements, data analysis and product advice. Each of the 60 tasks has an opening request and three follow-ups. A complete comparison produces **120 runs and 480 turns**. The script checks run status, turn order and completeness, provider, scores and storage. Exit code 0 means the execution checks passed. Read the separate verification status for the speed comparison.
 
-## 如何读分数
+## Read the scores
 
-- 启发式评分使用中文分词、回答结构、评分标准覆盖度、逐轮关键词重合和工具错误。逐轮评分先移除当轮问题的原文。验证器给出的信心、决策和理由均不参与评分。失败运行的任务成功分为 0。分数是有局限的文本代理指标，不能据此推断语义正确率或任务通过率。
-- 启用模型裁判后，裁判获取完整的逐轮问答、轮次状态、评分标准、预期结果以及工具的轮次、名称、输入、输出和错误。裁判输入省略工作流名称、模型、私有草稿和校验信号。回答本身仍可能透露其来源。裁判必须返回四项 0 至 1 的有限数值和非空说明。
-- 裁判无法使用时，以 `evaluationMethod` 记录实际方法，`evaluationFallback` 区分本地模拟、凭据缺失、请求失败和响应无效。模型输出结构化失败时，`workflowFallbacks` 记录草稿或校验阶段采取的替代路径。逐轮详情可展开核对工具证据。
-- 成功分、总时延和估算成本按运行求均值。每轮时延、令牌、草稿接受率、校验介入率和信心按轮次汇总。介入率记录是否进入校验阶段，包括校验后仍接受草稿的情况。工具错误率为失败调用数除以调用总数，含工具返回的 `ok: false`。无调用时错误率记为 0。历史上下文占比为本轮保留的历史字符数与完整历史字符数之比，排除无历史轮次，允许超过 100%。
-- 远程时延为各轮代理调用耗时之和。成本按模型费率表或默认价格估算，可能漏算失败请求。时延和成本均不计评分与持久化。显式远程配置缺少凭据时会报错。浏览器中可选择远程提供商，运行前请确认将发送的任务内容和调用成本。
+- **Rules** use response structure, rubric coverage, per-turn keyword overlap and tool errors. The scorer strips exact copies of the current prompt before measuring overlap. Failed runs receive a task score of zero. Keyword overlap can reward superficial matches, so inspect the transcript before interpreting a score as evidence of task completion.
+- **LLM judge** receives the conversation, turn statuses, rubric, expected outcome and tool evidence with turn numbers, inputs, outputs and errors. The judge does not see workflow names, model IDs, private drafts or verifier signals. Answers can still reveal their source. A valid judgment has four finite scores from 0 to 1 and a nonempty explanation.
+- **Fallbacks** appear in `evaluationFallback` when a requested judge is unavailable, credentials are missing, the request fails or the response is invalid. `evaluationMethod` records how the run was actually scored. `workflowFallbacks` records alternate paths taken during drafting or verification.
 
-## 验证结论与限制
+Task score, total latency and estimated cost are averages across runs. Per-turn latency, tokens, draft acceptance, verifier use and confidence are averaged across applicable turns. Verifier use includes reviews that accept the original draft. The context ratio compares retained history length with full history length in characters, excludes turns without history and can exceed 100%. The tool error rate divides failed calls by all calls, counting `ok: false` as a failure. With no calls, the rate is zero.
 
-本地模拟通过规则和已出现的对话构造回答，使用预设类别和难度。工具使用本地样例数据。时延、令牌和费用均为模型化估值。Lab Sim 只能得到 `PARTIAL` 或 `FAIL`。本次全量离线复现中，单代理平均每题模拟时延为 2498 ms，草稿加校验为 3480 ms。两者启发式平均评分约为 41% 和 40%。这些结果无法证明远程加速，也不能推断真实用户任务的完成率。
+For remote providers, total latency sums agent time across turns. Cost uses model pricing or default rates and may omit failed calls. Both measures exclude scoring and storage.
 
-`FAIL` 表示运行失败或缺失同批次、同提供商的逐题逐轮配对。远程对照仅在全部使用模型裁判、无回退、无工具错误，且平均总时延和单轮时延均下降、平均评分下降不超过 3 个百分点时给出 `PASS`。其余完整对照为 `PARTIAL`。这是一项单批描述性检查，受模型组合、执行顺序、缓存与网络波动影响。跨模型对比无法单独归因于工作流设计。
+## Interpret the verdict
 
-## 数据保存与回看
+| Status | Meaning |
+| --- | --- |
+| `FAIL` | A run failed, or the batch lacks a complete pair of workflows for every task with matching prompts and the same provider. A single workflow can produce metrics but cannot complete the comparison. |
+| `PARTIAL` | Every pair finished, but the evidence or performance thresholds for a pass were unmet. |
+| `PASS` | A remote, judge-scored batch had no fallbacks or tool errors. Draft and verify reduced mean latency per run and per turn, and its mean task score fell by at most three percentage points or improved. |
 
-网页和 API 默认保存。关闭“保存本次运行记录”或发送 `persistRuns: false` 会跳过数据库和文件写入。保存时数据库优先，运行和工具记录一起创建，失败时回退到 `.specagent-lab/runs.v1.json`。Vercel 使用实例临时文件。文件保留最近 400 条，进程间通过独占锁目录串行更新，先写独立临时文件再改名。遇到损坏文件会拒绝覆盖。若进程异常退出导致锁目录残留，写入会超时报错，需在确认所有写入进程已停止后检查 `runs.v1.json.lock`。文件回退只适用于共享同一文件系统的进程。
+Lab Sim builds responses locally from rules, task metadata and conversation history. Its timing, token counts and costs are estimates. A complete local check therefore reports `PARTIAL`. For a speed claim, repeat the experiment on a remote provider and account for model selection, execution order, caching and network variability. A single batch cannot isolate the effect of workflow design when the models also change.
 
-仪表盘在最近 250 条可识别记录中选取最新批次及提供商，旧记录缺少批次或来源时单独展示。最近记录列表跨批次供回看。数据不足时不做速度推断，无可用记录时明确标示示例数据。
+## Save and review runs
+
+The page and API save runs by default. Clear **Save run history** or send `persistRuns: false` to skip database and file writes. Each run and its tool calls go to the database together. If that fails, the runner tries `.specagent-lab/runs.v1.json`. On Vercel, local files live in temporary instance storage.
+
+The file store keeps the latest 400 runs. Writers sharing one filesystem acquire an exclusive directory lock, write a temporary file and rename it. The store refuses to overwrite corrupt data. If writes time out after a crash, first confirm that no writer is running, then inspect the `runs.v1.json.lock` directory.
+
+Open `/dashboard` to review the latest batch and provider among the most recent 250 recognized records. If the newest record lacks either identifier, the dashboard shows it separately. Recent runs can span batches. When no saved history is available, the dashboard shows sample data.

@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale } from "@/components/locale";
+import { studioLabels } from "./labels";
 import { useEffect, useState } from "react";
 import { FileJson, FileSpreadsheet, LoaderCircle, RefreshCw } from "lucide-react";
 import { ApiConfigCard } from "@/components/home/api-config-card";
@@ -7,29 +9,43 @@ import type { AiProvider } from "@/lib/ai/catalog";
 import { calibration, compare, summarize } from "@/lib/assessment/stats";
 import type { EvalCase, Experiment, StudioData } from "@/lib/assessment/types";
 import { defaultPair, type Pair, type CaseFilter } from "./labels";
-import { Action, Failure, Frame, Popup, readSection, type Section } from "./ui";
+import { Action, Failure, Frame, Popup, readSection } from "./ui";
 import { Overview } from "./overview";
-import { Compare, Dataset, History } from "./analysis";
+import { Compare, History } from "./analysis";
 import { Diagnosis } from "./diagnosis";
 import { ReviewDesk } from "./review";
-import { CreateExperiment } from "./run";
+import { CreateExperiment, type RunScope } from "./run";
+import { TaskLibrary, LibrarySearch } from "./task-library";
 
-async function get<T>(suffix = "", signal?: AbortSignal): Promise<T> {
+async function get<T>(suffix = "", signal?: AbortSignal, chinese = false): Promise<T> {
   const res = await fetch("/api/assessment" + suffix, { cache: "no-store", signal });
   const body = await res.json();
-  if (!res.ok) throw new Error(body.message ?? "读取实验失败");
+  if (!res.ok)
+    throw new Error(
+      body.message ?? (chinese ? "无法加载实验。" : "Could not load this experiment."),
+    );
   return body;
 }
 
 function Export({ exp, pair, close }: { exp: Experiment; pair: Pair; close: () => void }) {
+  const { locale } = useLocale();
+  const { countLabel, tr } = studioLabels(locale);
+
   function download(csv: boolean) {
-    const rows = exp.arms.map((a) => ({ ...a, ...summarize(exp, a.id) }));
+    const rows = exp.arms.map((a) => ({
+      ...a,
+      locale: exp.locale ?? "en",
+      datasetVersion: exp.datasetVersion,
+      ...summarize(exp, a.id),
+    }));
     let text: string;
     if (csv) {
       const fields = [
         "id",
         "model",
         "strategy",
+        "locale",
+        "datasetVersion",
         "total",
         "passed",
         "passRate",
@@ -74,25 +90,35 @@ function Export({ exp, pair, close }: { exp: Experiment; pair: Pair; close: () =
     close();
   }
   return (
-    <Popup title="导出当前实验" close={close}>
+    <Popup title={tr("Export experiment", "导出实验")} close={close}>
       <p>
-        {exp.name} · {exp.trials.length} 条会话
+        {exp.name} · {countLabel(exp.trials.length, "run")}
       </p>
       <Action onClick={() => download(false)}>
         <FileJson size={16} />
-        完整记录 · JSON
+        {tr("Full results · JSON", "完整结果 · JSON")}
       </Action>
-      <p className="ev-muted">包含模型输出、工具轨迹、评分、评审代号与备注，请核对后再分享。</p>
+      <p className="ev-muted">
+        {tr(
+          "Includes answers, tool calls, scores, reviewer IDs and notes. Check for sensitive details before sharing.",
+          "包含回答、工具调用、评分、评审人 ID 和备注。分享前请检查是否含有敏感信息。",
+        )}
+      </p>
       <Action onClick={() => download(true)}>
         <FileSpreadsheet size={16} />
-        实验组汇总 · CSV
+        {tr("Summary by group · CSV", "分组汇总 · CSV")}
       </Action>
     </Popup>
   );
 }
 
 export function Studio({ defaultProvider }: { defaultProvider: AiProvider }) {
-  const [section, setSection] = useState<Section>("overview");
+  const { locale } = useLocale();
+  const { countLabel, tr } = studioLabels(locale);
+
+  const [path, setPath] = useState("dataset");
+  const section = readSection(path);
+  const [query, search] = useState("");
   const [data, setData] = useState<StudioData>();
   const [exp, setExp] = useState<Experiment>();
   const [pair, setPair] = useState<Pair>();
@@ -100,22 +126,27 @@ export function Studio({ defaultProvider }: { defaultProvider: AiProvider }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [creating, setCreating] = useState<EvalCase | true>();
+  const [creating, setCreating] = useState<{ task?: EvalCase; scope?: RunScope }>();
   const [exporting, setExporting] = useState(false);
   useEffect(() => {
     function sync() {
-      setSection(readSection());
+      setPath(window.location.hash.slice(1) || "dataset");
+      search("");
       window.scrollTo(0, 0);
     }
     sync();
     window.addEventListener("hashchange", sync);
     const controller = new AbortController();
-    get<StudioData>("", controller.signal)
+    get<StudioData>("?locale=" + locale, controller.signal, locale === "zh")
       .then((result) => {
         if (controller.signal.aborted) return;
+        setError("");
         setData(result);
-        setExp(result.demo);
-        setPair(defaultPair(result.demo));
+        // A saved experiment keeps the prompts and evidence it was run with.
+        setExp((previous) =>
+          previous && !previous.id.startsWith("demo") ? previous : result.demo,
+        );
+        setPair((previous) => previous ?? defaultPair(result.demo));
       })
       .catch((err) => {
         if (!controller.signal.aborted) setError(err.message);
@@ -124,13 +155,13 @@ export function Studio({ defaultProvider }: { defaultProvider: AiProvider }) {
       controller.abort();
       window.removeEventListener("hashchange", sync);
     };
-  }, [retry]);
+  }, [retry, locale]);
   function show(e: Experiment) {
     setExp(e);
     setPair(defaultPair(e));
     setFilter({});
     setError("");
-    window.location.hash = "overview";
+    window.location.assign("#overview");
     window.scrollTo(0, 0);
   }
   async function open(id: string) {
@@ -138,22 +169,33 @@ export function Studio({ defaultProvider }: { defaultProvider: AiProvider }) {
     setLoading(true);
     setError("");
     try {
-      show(await get<Experiment>("?id=" + encodeURIComponent(id)));
+      show(
+        await get<Experiment>(
+          "?locale=" + locale + "&id=" + encodeURIComponent(id),
+          undefined,
+          locale === "zh",
+        ),
+      );
     } catch (e) {
-      setError(e instanceof Error ? e.message : "读取实验失败");
+      setError(
+        e instanceof Error ? e.message : tr("Could not load this experiment.", "实验加载失败。"),
+      );
     } finally {
       setLoading(false);
     }
   }
   function inspect(next: CaseFilter) {
     setFilter(next);
-    window.location.hash = "cases";
+    window.location.assign("#cases");
   }
   const view = exp && pair && { exp, pair, setPair, inspect };
   return (
     <Frame
       section={section}
-      create={() => setCreating(true)}
+      create={() => setCreating({})}
+      toolbar={
+        <LibrarySearch value={query} onSearch={search} home={!path.startsWith("dataset/")} />
+      }
       busy={loading}
       download={exp && !loading ? () => setExporting(true) : undefined}
     >
@@ -166,7 +208,7 @@ export function Studio({ defaultProvider }: { defaultProvider: AiProvider }) {
               if (!data) setRetry(retry + 1);
             }}
           >
-            {data ? "关闭" : "重试"}
+            {data ? tr("Close", "关闭") : tr("Try again", "重试")}
           </Action>
         </Failure>
       )}
@@ -174,14 +216,27 @@ export function Studio({ defaultProvider }: { defaultProvider: AiProvider }) {
         <ApiConfigCard defaultProvider={defaultProvider} />
       ) : data && view && exp && pair ? (
         <>
+          {exp.locale && exp.locale !== locale && !["dataset", "history"].includes(section) && (
+            <p className="ev-muted ev-row ev-wrap">
+              {tr(
+                "Recorded in Chinese. The original prompts and responses are preserved.",
+                "这份实验用英文运行，题目与回答保留原文。",
+              )}
+              <Action quiet onClick={() => show(data.demo)}>
+                {tr("Open English sample", "打开中文示例")}
+              </Action>
+            </p>
+          )}
           {section === "overview" && (
             <>
               {exp.trials.some((t) => t.error || t.judgeError) && (
                 <Failure>
-                  有 {exp.trials.filter((t) => t.error).length} 条执行异常，
-                  {exp.trials.filter((t) => t.judgeError).length} 条解释评分失败。
+                  {countLabel(exp.trials.filter((t) => t.error).length, "run")}
+                  {tr(" failed.", "失败。")}
+                  {countLabel(exp.trials.filter((t) => t.judgeError).length, "review")}
+                  {tr(" failed.", "失败。")}
                   <Action quiet onClick={() => inspect({ all: true })}>
-                    查看详情
+                    {tr("View details", "查看详情")}
                   </Action>
                 </Failure>
               )}
@@ -194,9 +249,21 @@ export function Studio({ defaultProvider }: { defaultProvider: AiProvider }) {
             ) : (
               <History exp={exp} history={[...data.history, data.demo]} open={open} />
             ))}
-          {section === "dataset" && <Dataset cases={data.cases} create={setCreating} />}
+          {section === "dataset" && (
+            <TaskLibrary
+              key={locale + path}
+              cases={data.cases}
+              create={setCreating}
+              path={path}
+              query={query.trim()}
+              reset={() => search("")}
+              demo={() => show(data.demo)}
+            />
+          )}
           {section === "compare" && <Compare {...view} cases={data.cases} />}
-          {section === "cases" && <Diagnosis exp={exp} cases={data.cases} filter={filter} />}
+          {section === "cases" && (
+            <Diagnosis key={exp.id} exp={exp} cases={data.cases} filter={filter} />
+          )}
           {section === "review" && (
             <ReviewDesk
               key={exp.id}
@@ -213,13 +280,13 @@ export function Studio({ defaultProvider }: { defaultProvider: AiProvider }) {
         !error && (
           <div className="ev-row ev-muted" role="status">
             <RefreshCw className="animate-spin" size={16} />
-            正在读取实验…
+            {tr("Loading…", "加载中…")}
           </div>
         )
       )}
       {creating && data && (
         <CreateExperiment
-          task={creating === true ? undefined : creating}
+          {...creating}
           cases={data.cases}
           close={() => setCreating(undefined)}
           complete={(e) => {

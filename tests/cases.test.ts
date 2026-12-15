@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { evalCases } from "../src/lib/assessment/cases";
-import { catalog, categoryLabels, searchCatalog, tagLabels } from "../src/lib/assessment/catalog";
+import { casesFor, evalCases, zhEvalCases } from "../src/lib/assessment/cases";
+import {
+  catalog,
+  categoryLabels,
+  searchCatalog,
+  tagLabels,
+  zhCategoryLabels,
+  zhTagLabels,
+} from "../src/lib/assessment/catalog";
 import { eligibleSkus, gradeTurn } from "../src/lib/assessment/grader";
 import type { Candidate, Choice, Query } from "../src/lib/assessment/types";
 import { productDbInputSchema, queryProductCatalog } from "../src/lib/tools/product-db";
@@ -11,9 +18,13 @@ const dev = evalCases.filter((c) => c.split === "dev");
 const holdout = evalCases.filter((c) => c.split === "holdout");
 const turns = evalCases.flatMap((c) => c.turns);
 const screens = dev[0].turns.map((t) => t.target);
-const refuse: Choice = { action: "no_match", sku: null, explanation: "没有符合全部要求的商品。" };
+const refuse: Choice = {
+  action: "no_match",
+  sku: null,
+  explanation: "No product meets all your requirements.",
+};
 
-function recommend(row: Candidate, explanation = `目录价 ${row.price} 元。`): Choice {
+function recommend(row: Candidate, explanation = `The listed price is ¥${row.price}.`): Choice {
   return { action: "recommend", sku: row.sku, explanation };
 }
 
@@ -27,18 +38,48 @@ function grade(target: Query, choice: Choice, query = target, previous?: Query) 
   });
 }
 
-test("快照固定，语料、商品与标签表变动需要显式复核", () => {
+test("the snapshot pins the English scenarios, catalog and vocabulary", () => {
   const snapshot = JSON.stringify({ evalCases, catalog, categoryLabels, tagLabels });
   assert.equal(
     createHash("sha256").update(snapshot).digest("hex"),
-    "992dac670d23ddb92451082f70f34debb3d9d433a0bf154732e0ea7170650c28",
+    "6e961dfa5179e6c91746ed016643831c8750f86f48bdccea7f66e29e6cfbb67f",
   );
   assert.equal(new Set(catalog.map((p) => p.sku)).size, 30);
   assert.deepEqual(new Set(catalog.map((p) => p.category)), new Set(Object.keys(categoryLabels)));
   assert.deepEqual(new Set(catalog.flatMap((p) => p.tags)), new Set(Object.keys(tagLabels)));
 });
 
-test("每题四轮，开发集与留出集按品类隔离，留出集各类六题", () => {
+test("Chinese and English share the same 168 annotated states and use separate text snapshots", () => {
+  assert.equal(casesFor(), evalCases);
+  assert.equal(casesFor("zh"), zhEvalCases);
+  assert.deepEqual(Object.keys(zhCategoryLabels), Object.keys(categoryLabels));
+  assert.deepEqual(Object.keys(zhTagLabels), Object.keys(tagLabels));
+  const snapshot = JSON.stringify({
+    evalCases: zhEvalCases,
+    catalog,
+    categoryLabels: zhCategoryLabels,
+    tagLabels: zhTagLabels,
+  });
+  assert.equal(
+    createHash("sha256").update(snapshot).digest("hex"),
+    "992dac670d23ddb92451082f70f34debb3d9d433a0bf154732e0ea7170650c28",
+  );
+  assert.equal(zhEvalCases.length, evalCases.length);
+  for (const [i, task] of zhEvalCases.entries()) {
+    const en = evalCases[i];
+    assert.equal(task.id, en.id);
+    assert.equal(task.change, en.change);
+    assert.equal(task.split, en.split);
+    assert.match(task.title, /\p{Script=Han}/u);
+    assert.deepEqual(
+      task.turns.map((t) => t.target),
+      en.turns.map((t) => t.target),
+    );
+    for (const turn of task.turns) assert.match(turn.prompt, /\p{Script=Han}/u);
+  }
+});
+
+test("each task has four turns, splits share no product categories and the holdout has six cases per type", () => {
   assert.equal(dev.length, 12);
   assert.equal(holdout.length, 30);
   assert.equal(new Set(evalCases.map((c) => c.id)).size, 42);
@@ -90,7 +131,7 @@ test("每题四轮，开发集与留出集按品类隔离，留出集各类六�
   }
 });
 
-test("168 轮原版排序对照旧工具，严格工具对照全目录判分器", async () => {
+test("all 168 turns preserve the original ranking and strict search agrees with the full catalog", async () => {
   assert.equal(turns.length, 168);
   for (const { target, prompt } of turns) {
     const legacy = await queryProductCatalog(
@@ -126,7 +167,7 @@ test("168 轮原版排序对照旧工具，严格工具对照全目录判分器"
   }
 });
 
-test("显示器案例允许多解、预算含边界，严格检索保留空标签查询", () => {
+test("monitors allow multiple answers, budgets are inclusive and strict search accepts an empty tag list", () => {
   const low = "prod-codecanvas-32",
     high = "prod-color-edge-27";
   assert.deepEqual(
@@ -140,7 +181,7 @@ test("显示器案例允许多解、预算含边界，严格检索保留空标�
   assert.deepEqual(searchCatalog(all, "strict"), searchCatalog(all, "original"));
 });
 
-test("查询偏差单列诊断，遗漏本轮变更有独立标记", () => {
+test("query errors and missed updates are separate diagnostics", () => {
   const [first, added, reduced, removed] = screens;
   const mac = searchCatalog(added, "strict")[0];
   const pick = recommend(mac);
@@ -168,13 +209,26 @@ test("查询偏差单列诊断，遗漏本轮变更有独立标记", () => {
   assert.deepEqual(grade(added, recommend(partial)).issues, ["missing_tag"]);
 });
 
-test("虚构、跨轮挪用、篡改候选和没有真实价格的裸推荐都失败", () => {
+test("reject invented items, stale or altered evidence and incorrect price quotes", () => {
   const target = screens[3];
   const row = searchCatalog(target, "strict")[0];
-  for (const text of ["很适合", "推荐", "1589 元", "5890 元", "589.01 元", "价格 589 美元", ""]) {
+  for (const text of [
+    "Great fit",
+    "Recommended",
+    "¥1589",
+    "5890 yuan",
+    "¥589.01",
+    "589.01 yuan",
+    "589 USD",
+    "$589",
+    "¥5,890",
+    "",
+  ]) {
     assert.deepEqual(grade(target, recommend(row, text)).issues, ["unsupported"], text);
   }
-  assert.ok(grade(target, recommend(row, "标价为589.00元。")).pass);
+  for (const text of ["The price is ¥589.00.", "589 yuan", "CNY 589", "589 RMB", "￥589"]) {
+    assert.ok(grade(target, recommend(row, text)).pass, text);
+  }
   const choice = recommend(row);
   for (const candidates of [[], [{ ...row, price: 1 }], [{ ...row, tags: ["mac"] }]]) {
     assert.deepEqual(gradeTurn({ target, query: target, candidates, choice }).issues, [
@@ -184,7 +238,7 @@ test("虚构、跨轮挪用、篡改候选和没有真实价格的裸推荐都�
   assert.deepEqual(grade(target, { ...choice, sku: "fiction" }).issues, ["unsupported"]);
   assert.deepEqual(grade(target, { ...choice, sku: null }).issues, ["invalid_output"]);
   assert.deepEqual(grade(screens[2], { ...refuse, sku: row.sku }).issues, ["invalid_output"]);
-  assert.deepEqual(grade(screens[2], { ...refuse, explanation: "再试一次" }).issues, [
+  assert.deepEqual(grade(screens[2], { ...refuse, explanation: "Try again." }).issues, [
     "unsupported",
   ]);
 });

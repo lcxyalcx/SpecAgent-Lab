@@ -4,6 +4,7 @@ import {
   RunStatus,
   ToolCallStatus,
 } from "@prisma/client";
+import { translate } from "@/lib/locale";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -55,6 +56,7 @@ const enabledToolSchema = z.enum([
 
 const agentRunRequestSchema = z
   .object({
+    locale: z.enum(["en", "zh"]).default("en"),
     agentName: z.string().min(1).max(120),
     mode: z.enum(["baseline", "draft_verifier"]),
     systemPrompt: z.string().min(1).max(12_000),
@@ -67,11 +69,12 @@ const agentRunRequestSchema = z
   })
   .superRefine((value, context) => {
     if (value.mode === "draft_verifier") {
+      const t = translate(value.locale);
       if (!value.draftModel) {
         context.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["draftModel"],
-          message: "draftModel is required when mode is draft_verifier.",
+          message: t("draftModel is required when mode is draft_verifier.", "草稿加校验模式需要指定草稿模型。"),
         });
       }
 
@@ -79,7 +82,7 @@ const agentRunRequestSchema = z
         context.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["verifierModel"],
-          message: "verifierModel is required when mode is draft_verifier.",
+          message: t("verifierModel is required when mode is draft_verifier.", "草稿加校验模式需要指定审核模型。"),
         });
       }
     }
@@ -93,7 +96,7 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json(
       {
-        error: "请求体不是合法的 JSON。",
+        error: "The request body must be valid JSON.",
       },
       { status: 400 },
     );
@@ -102,9 +105,10 @@ export async function POST(request: Request) {
   const parsedRequest = agentRunRequestSchema.safeParse(requestBody);
 
   if (!parsedRequest.success) {
+    const t = translate(requestBody && typeof requestBody === "object" && "locale" in requestBody && requestBody.locale === "zh" ? "zh" : "en");
     return NextResponse.json(
       {
-        error: "运行请求参数不完整或格式不正确。",
+        error: t("Some run settings are missing or invalid.", "部分运行设置缺失或无效。"),
         details: parsedRequest.error.flatten(),
       },
       { status: 400 },
@@ -112,6 +116,8 @@ export async function POST(request: Request) {
   }
 
   const input = parsedRequest.data;
+  const { locale } = input;
+  const t = translate(locale);
   const provider = getAiProvider(input.providerConfig);
 
   const modelCompatibilityError = getModelCompatibilityError(input, provider);
@@ -130,8 +136,8 @@ export async function POST(request: Request) {
       {
         error:
           provider === "siliconflow"
-            ? "当前未配置 SILICONFLOW_API_KEY。请在部署环境变量中填写，或先在首页保存浏览器侧 API 配置。"
-            : "当前未配置 OPENAI_API_KEY。请在部署环境变量中填写，或先在首页保存浏览器侧 API 配置。",
+            ? t("Add your SiliconFlow key in API settings or set SILICONFLOW_API_KEY on the server.", "请在 API 设置中填写 SiliconFlow 密钥，或在服务器配置 SILICONFLOW_API_KEY。")
+            : t("Add your OpenAI key in API settings or set OPENAI_API_KEY on the server.", "请在 API 设置中填写 OpenAI 密钥，或在服务器配置 OPENAI_API_KEY。"),
         code:
           provider === "siliconflow"
             ? "SILICONFLOW_NOT_CONFIGURED"
@@ -142,14 +148,15 @@ export async function POST(request: Request) {
   }
 
   try {
-    let databaseState = await getDatabaseState();
+    let databaseState = await getDatabaseState(locale);
     const runName =
       input.mode === "baseline"
-        ? "试运行 · 单代理"
-        : "试运行 · 草稿 + 校验";
+        ? t("Playground · Single agent", "试用台 · 单代理")
+        : t("Playground · Draft and verify", "试用台 · 草稿加校验");
     const runResult =
       input.mode === "baseline"
         ? await runBaselineAgent({
+            locale,
             systemPrompt: input.systemPrompt,
             userPrompt: input.userPrompt,
             model: input.model,
@@ -157,6 +164,7 @@ export async function POST(request: Request) {
             providerConfig: input.providerConfig,
           })
         : await runDraftVerifierAgent({
+            locale,
             systemPrompt: input.systemPrompt,
             userPrompt: input.userPrompt,
             draftModel: input.draftModel!,
@@ -169,7 +177,8 @@ export async function POST(request: Request) {
     let persisted = false;
     let storage = buildStorageInfo(
       "none",
-      databaseState.message ?? "当前结果尚未保存。",
+      databaseState.message ?? t("This run has not been saved.", "本次运行尚未保存。"),
+      locale,
     );
 
     if (databaseState.available) {
@@ -209,6 +218,7 @@ export async function POST(request: Request) {
                   ? RunStatus.SUCCEEDED
                   : RunStatus.FAILED,
               input: toJsonValue({
+                locale,
                 mode: input.mode,
                 agentName: input.agentName,
                 systemPrompt: input.systemPrompt,
@@ -256,12 +266,13 @@ export async function POST(request: Request) {
 
         runId = persistedRun.id;
         persisted = true;
-        storage = buildStorageInfo("database");
+        storage = buildStorageInfo("database", undefined, locale);
       } catch (error) {
         resetDatabaseStateCache();
         databaseState = buildDatabaseState(
           "unavailable",
-          formatDatabaseError(error),
+          formatDatabaseError(error, locale),
+          locale,
         );
         console.error("Playground persistence failed", {
           mode: input.mode,
@@ -280,6 +291,7 @@ export async function POST(request: Request) {
               ? RunStatus.SUCCEEDED
               : RunStatus.FAILED,
           input: {
+            locale,
             mode: input.mode,
             agentName: input.agentName,
             systemPrompt: input.systemPrompt,
@@ -333,17 +345,15 @@ export async function POST(request: Request) {
         });
         runId = filePersistence.runId;
         persisted = true;
-        storage =
-          databaseState.message && databaseState.status !== "ready"
-            ? buildStorageInfo(
-                "file",
-                `${filePersistence.storage.message} 当前数据库状态：${databaseState.message}`,
-              )
-            : filePersistence.storage;
+        const fileStorage = buildStorageInfo("file", undefined, locale);
+        storage = databaseState.message && databaseState.status !== "ready"
+          ? { ...fileStorage, message: `${fileStorage.message} ${databaseState.message}` }
+          : fileStorage;
       } catch (error) {
         storage = buildStorageInfo(
           "none",
-          "数据库和本地文件存储都未成功写入，这次结果刷新后可能丢失。",
+          t("Could not save to the database or a local file. Copy the results before refreshing.", "数据库和本地文件均无法保存，请在刷新前复制结果。"),
+          locale,
         );
         console.error("Playground file persistence failed", {
           mode: input.mode,
@@ -365,7 +375,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           ...responseBody,
-          error: runResult.error ?? "智能体运行失败。",
+          error: runResult.error ?? t("The agent run failed.", "智能体运行失败。"),
         },
         { status: 500 },
       );
@@ -380,7 +390,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       {
-        error: "无法执行当前试运行请求。",
+        error: t("Could not run this prompt.", "无法运行此提示词。"),
       },
       { status: 500 },
     );
@@ -470,12 +480,13 @@ function getModelCompatibilityError(
   input: z.infer<typeof agentRunRequestSchema>,
   provider: AiProvider,
 ) {
+  const t = translate(input.locale);
   const checks =
     input.mode === "baseline"
-      ? [{ field: "执行模型", value: input.model }]
+      ? [{ field: t("model", "模型"), value: input.model }]
       : [
-          { field: "草稿模型", value: input.draftModel ?? "" },
-          { field: "校验模型", value: input.verifierModel ?? "" },
+          { field: t("draft model", "草稿模型"), value: input.draftModel ?? "" },
+          { field: t("verifier model", "审核模型"), value: input.verifierModel ?? "" },
         ];
 
   const mismatch = checks.find(
@@ -489,7 +500,7 @@ function getModelCompatibilityError(
   }
 
   return [
-    `当前 API 供应商是 ${getProviderLabel(provider)}，但所选${mismatch.field}“${mismatch.value}”不在兼容列表中。`,
-    `请改用 ${getModelOptionsForProvider(provider).join(" / ")}，或切换到匹配的供应商后再运行。`,
+    t(`${getProviderLabel(provider)} does not support the selected ${mismatch.field} “${mismatch.value}”. `, `${getProviderLabel(provider)} 不支持所选的${mismatch.field}「${mismatch.value}」。`),
+    t(`Choose ${getModelOptionsForProvider(provider).join(" / ")} or switch providers.`, `请选择 ${getModelOptionsForProvider(provider).join(" / ")} 或切换服务商。`),
   ].join("");
 }

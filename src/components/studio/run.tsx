@@ -7,20 +7,24 @@ import {
   getProviderLabel,
 } from "@/lib/ai/catalog";
 import type { ApiProviderConfig } from "@/lib/ai/config";
+import { useLocale } from "@/components/locale";
+import { translate } from "@/lib/locale";
+import { getChangeLabels } from "@/lib/assessment/stats";
 import type { EvalCase, Experiment, RunRequest, RunEvent, Strategy } from "@/lib/assessment/types";
-import { modelName, splits, strategies } from "./labels";
+import { modelName, getSplits, getStrategies } from "./labels";
 import { Action, Failure, Pick, Popup } from "./ui";
 
 type Progress = Extract<RunEvent, { type: "progress" }>;
 async function run(request: RunRequest, update: (progress: Progress) => void, signal: AbortSignal) {
+  const t = translate(request.locale ?? "en");
   const res = await fetch("/api/assessment", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
     signal,
   });
-  if (!res.ok) throw new Error((await res.json()).message ?? "无法启动实验");
-  if (!res.body) throw new Error("没有收到实验结果。");
+  if (!res.ok) throw new Error((await res.json()).message ?? t("Could not start the experiment.", "无法启动实验。"));
+  if (!res.body) throw new Error(t("The server returned no results.", "服务器未返回结果。"));
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   for (;;) {
@@ -34,18 +38,82 @@ async function run(request: RunRequest, update: (progress: Progress) => void, si
       if (event.type === "complete") return event.experiment;
       update(event);
     }
-    if (done) throw new Error("连接中断，请在实验记录中核实完成情况。");
+    if (done)
+      throw new Error(t("Connection lost. Check Experiment history to see if the run finished.", "连接已断开，可在实验记录中查看是否完成。"));
   }
 }
 
+export type RunScope = { label: string; caseIds: string[] };
 type RunProps = {
   cases: EvalCase[];
   task?: EvalCase;
+  scope?: RunScope;
   close: () => void;
   complete: (exp: Experiment) => void;
 };
+
+function useTaskSelection({ cases, task, scope }: RunProps) {
+  const { locale } = useLocale();
+  const changeLabels = getChangeLabels(locale);
+  const first = cases.find((c) => c.id === scope?.caseIds[0]);
+  const [split, setSplit] = useState<EvalCase["split"]>(task?.split ?? first?.split ?? "dev");
+  const tasks = cases.filter((c) => c.split === split);
+  const groups = Object.entries(changeLabels)
+    .map(([key, label]) => ({ key, label, tasks: tasks.filter((c) => c.change === key) }))
+    .filter((g) => g.tasks.length);
+  const fromLibrary = tasks.filter((c) => scope?.caseIds.includes(c.id));
+  const valid = scope && fromLibrary.length > 0 && fromLibrary.length === scope.caseIds.length;
+  // Reuse built-in options when the library passed exactly one task, a full type or a split.
+  const libraryRange = !valid
+    ? "invalid"
+    : fromLibrary.length === 1
+      ? fromLibrary[0].id
+      : fromLibrary.length === tasks.length
+        ? "all"
+        : (groups.find(
+            (g) =>
+              g.tasks.length === fromLibrary.length &&
+              g.tasks.every((t) => scope.caseIds.includes(t.id)),
+          )?.key ?? "library");
+  const [range, setRange] = useState(task?.id ?? (scope ? libraryRange : "all"));
+  const group = groups.find((g) => g.key === range);
+  const selected =
+    range === "all"
+      ? tasks
+      : range === "library" && valid
+        ? fromLibrary
+        : (group?.tasks ?? tasks.filter((c) => c.id === range));
+  const defaultName =
+    range === "library"
+      ? scope?.label
+      : (group?.label ?? (selected.length === 1 ? selected[0].title : undefined));
+
+  function switchSplit(next: EvalCase["split"]) {
+    if (split === next) return;
+    const choices = cases.filter((c) => c.split === next);
+    const sameType = choices.filter((c) => c.change === selected[0]?.change);
+    // An explicit choice is required to increase the number of tasks.
+    const keepGroup = group && sameType.length && sameType.length <= selected.length;
+    setSplit(next);
+    setRange(keepGroup ? group.key : ((sameType[0] ?? choices[0])?.id ?? "invalid"));
+  }
+  return {
+    split,
+    switchSplit,
+    range,
+    setRange,
+    tasks,
+    groups,
+    selected,
+    defaultName,
+    customScope: libraryRange === "library" ? scope : undefined,
+  };
+}
+
 export function CreateExperiment(props: RunProps) {
+  const { t } = useLocale();
   const { providerConfig, isConfigured, isLocalSimulation } = useLocalApiConfig();
+  const selection = useTaskSelection(props);
   const [remote, setRemote] = useState(false);
   const [progress, update] = useState<Progress>();
   const [error, setError] = useState("");
@@ -68,10 +136,11 @@ export function CreateExperiment(props: RunProps) {
     } catch (e) {
       setError(
         current.signal.aborted
-          ? "已中止请求，未保存部分结果。已发送的请求可能计费，请在实验记录中核实最终状态。"
+          ? t("Experiment stopped. Partial results were discarded.", "已停止实验，未保存本次结果。") +
+              (remote ? t(" Your provider may still charge for requests already sent.", "已发出的请求仍可能产生费用。") : "")
           : e instanceof Error
             ? e.message
-            : "实验失败，请检查连接。",
+            : t("Experiment failed. Check your connection.", "实验失败，请检查网络连接。"),
       );
     } finally {
       controller.current = null;
@@ -80,7 +149,7 @@ export function CreateExperiment(props: RunProps) {
   }
   return (
     <Popup
-      title="新建实验"
+      title={t("New experiment", "新建实验")}
       close={() => {
         if (!busy) props.close();
       }}
@@ -94,23 +163,26 @@ export function CreateExperiment(props: RunProps) {
             setError("");
           }}
         >
-          本地模拟
+          {t("Local", "本地运行")}
         </Action>
         <Action
           disabled={busy}
           aria-pressed={remote}
           onClick={() => {
+            if (!remote && selection.selected.length > 1) {
+              selection.setRange(selection.selected[0].id);
+            }
             setRemote(true);
             setError("");
           }}
         >
-          真实模型
+          {t("Live models", "调用模型")}
         </Action>
       </div>
       {config ? (
         <Plan
           key={config.provider}
-          {...props}
+          selection={selection}
           config={config}
           submit={submit}
           busy={busy}
@@ -120,9 +192,9 @@ export function CreateExperiment(props: RunProps) {
         />
       ) : (
         <div className="ev-box ev-stack">
-          真实调用需要在本浏览器保存 OpenAI 或 SiliconFlow 凭证。
+          {t("Save an OpenAI or SiliconFlow API key in this browser to run live models.", "请先在此浏览器中保存 OpenAI 或 SiliconFlow 的 API 密钥。")}
           <a href="#settings" className="ev-btn" onClick={props.close}>
-            前往 API 配置
+            {t("Open API settings", "打开 API 设置")}
           </a>
         </div>
       )}
@@ -131,15 +203,15 @@ export function CreateExperiment(props: RunProps) {
 }
 
 function Plan({
-  cases,
-  task,
+  selection,
   config,
   submit,
   busy,
   progress,
   error,
   abort,
-}: RunProps & {
+}: {
+  selection: ReturnType<typeof useTaskSelection>;
   abort: () => void;
   config: ApiProviderConfig;
   submit: (request: RunRequest) => void;
@@ -147,13 +219,17 @@ function Plan({
   progress?: Progress;
   error: string;
 }) {
+  const { locale, t } = useLocale();
+  const splits = getSplits(locale);
+  const strategies = getStrategies(locale);
+  const changeLabels = getChangeLabels(locale);
   const sim = config.provider === "lab_sim";
   const options = getModelOptionsForProvider(config.provider);
-  const [name, setName] = useState(task?.title ?? "多轮商品选型 · 工具对照");
-  const [split, setSplit] = useState<EvalCase["split"]>(task?.split ?? "dev");
-  const [id, setId] = useState(
-    task?.id ?? (sim ? "" : (cases.find((c) => c.split === split)?.id ?? "")),
-  );
+  const { split, switchSplit, range, setRange, tasks, groups, selected, defaultName, customScope } =
+    selection;
+  const caseIds = selected.map((c) => c.id);
+  const [customName, setName] = useState<string>();
+  const name = customName ?? (defaultName || t("Product selection · Tool comparison", "商品推荐 · 工具对比")).slice(0, 100);
   const [dual, setDual] = useState(sim);
   const [first, setFirst] = useState<string>(sim ? "specagent/lab-sim-fast" : options[0]);
   const [second, setSecond] = useState<string>(sim ? "specagent/lab-sim-balanced" : options[1]);
@@ -163,9 +239,9 @@ function Plan({
     getDefaultModelsForProvider(config.provider).judge,
   );
   const [priced, setPriced] = useState(false);
-  const tasks = cases.filter((c) => c.split === split);
   const models = (dual ? [first, second] : [first]).map((m) => m.trim());
-  const samples = (id ? 1 : tasks.length) * models.length * versions.length;
+  const armCount = models.length * versions.length;
+  const samples = selected.length * armCount;
   const requests = samples * (8 + Number(judge));
   const unique = [...new Set([...models, ...(judge ? [judgeName.trim()] : [])])];
   const valid =
@@ -181,7 +257,7 @@ function Plan({
           .filter((o) => !o.endsWith("auditor"))
           .map((o) => (
             <option key={o} value={o}>
-              {modelName(o)}
+              {modelName(o, locale)}
             </option>
           ))}
       </Pick>
@@ -210,12 +286,13 @@ function Plan({
             )
           : undefined;
         submit({
+          locale,
           name: name.trim(),
           split,
           models,
           strategies: versions,
           providerConfig: config,
-          caseIds: id ? [id] : undefined,
+          caseIds,
           judgeModel: judge ? judgeName.trim() : undefined,
           prices,
         });
@@ -223,18 +300,16 @@ function Plan({
     >
       <fieldset disabled={busy} className="ev-stack">
         <label>
-          实验名称
+          {t("Experiment name", "实验名称")}
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required />
         </label>
         <div className="ev-cols">
           <label>
-            评测集
+            {t("Dataset split", "数据集")}
             <Pick
+              aria-label={t("Dataset split", "数据集")}
               value={split}
-              onPick={(v) => {
-                setSplit(v as EvalCase["split"]);
-                setId(sim ? "" : (cases.find((c) => c.split === v)?.id ?? ""));
-              }}
+              onPick={(v) => switchSplit(v as EvalCase["split"])}
             >
               {Object.entries(splits).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -244,24 +319,54 @@ function Plan({
             </Pick>
           </label>
           <label>
-            题目范围
-            <Pick value={id} onPick={setId}>
-              <option value="">全部 {tasks.length} 题</option>
-              {tasks.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
+            {t("Task selection", "任务范围")}
+            <Pick aria-label={t("Task selection", "任务范围")} value={range} onPick={setRange}>
+              {range === "invalid" && (
+                <option value="invalid" disabled>
+                  {t("Choose tasks", "请选择任务")}
                 </option>
-              ))}
+              )}
+              {customScope && (
+                <optgroup label={t("From task library", "来自任务库")}>
+                  <option value="library">
+                    {customScope.label} ({customScope.caseIds.length})
+                  </option>
+                </optgroup>
+              )}
+              <option value="all">{t("All tasks", "全部任务")} ({tasks.length})</option>
+              <optgroup label={t("By task type", "按任务类型")}>
+                {groups.map((g) => (
+                  <option key={g.key} value={g.key}>
+                    {g.label} ({g.tasks.length})
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label={t("Individual tasks", "单个任务")}>
+                {tasks.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title} · {changeLabels[c.change]}
+                  </option>
+                ))}
+              </optgroup>
             </Pick>
           </label>
         </div>
+        {!selected.length && (
+          <Failure>{t("Some tasks are missing or belong to another split. Choose tasks again.", "部分任务不存在或不在当前数据集中，请重新选择。")}</Failure>
+        )}
+        {!sim && selected.length === 1 && (
+          <p className="ev-muted">
+            {t("One task selected. Choose a task type or all tasks to run a batch.", "已选 1 个任务。要批量运行，可选择一个类型或全部任务。")}
+          </p>
+        )}
         <div className="ev-row ev-wrap">
           <b>{getProviderLabel(config.provider)}</b>
+          <span className="ev-muted">{t("Tasks in English", "中文任务")}</span>
           <Action aria-pressed={!dual} onClick={() => setDual(false)}>
-            单模型
+            {t("One model", "单模型")}
           </Action>
           <Action aria-pressed={dual} onClick={() => setDual(true)}>
-            双模型
+            {t("Two models", "双模型")}
           </Action>
         </div>
         <datalist id="ev-models">
@@ -270,12 +375,15 @@ function Plan({
           ))}
         </datalist>
         <div className="ev-cols">
-          <label>模型 A{field(first, setFirst)}</label>
-          {dual && <label>模型 B{field(second, setSecond)}</label>}
+          <label>
+            {dual ? t("Model A", "模型 A") : t("Model", "模型")}
+            {field(first, setFirst)}
+          </label>
+          {dual && <label>{t("Model B", "模型 B")}{field(second, setSecond)}</label>}
         </div>
-        {dual && first.trim() === second.trim() && <Failure>请选择两个不同的模型。</Failure>}
+        {dual && first.trim() === second.trim() && <Failure>{t("Choose two different models.", "请选择两个不同的模型。")}</Failure>}
         <div className="ev-row ev-wrap">
-          <b>工具版本</b>
+          <b>{t("Tools", "工具版本")}</b>
           {(["original", "strict"] as const).map((v) => (
             <label key={v} className="ev-row">
               <input
@@ -289,21 +397,22 @@ function Plan({
             </label>
           ))}
         </div>
+        {!versions.length && <Failure>{t("Choose at least one tool version.", "请至少选择一个工具版本。")}</Failure>}
         <p className="ev-muted">
-          原版按相关性召回，改版要求商品满足全部标签。两者均限制类别与预算。
+          {t("Both tools filter by category and budget. The original allows partial matches. Strict requires every tag.", "两个版本都按品类和预算筛选。原版允许部分标签匹配，严格版要求匹配所有标签。")}
         </p>
         <label className="ev-row">
           <input type="checkbox" checked={judge} onChange={(e) => setJudge(e.target.checked)} />
-          解释质量评委{sim && "（规则模拟）"}
+          {sim ? t("Score explanations with local rules", "用本地规则评估回答中的解释") : t("Use a model to judge explanations", "用模型评估回答中的解释")}
         </label>
-        {!sim && judge && <label>评委模型{field(judgeName, setJudgeName)}</label>}
+        {!sim && judge && <label>{t("Judge model", "评分模型")}{field(judgeName, setJudgeName)}</label>}
         {!sim && judge && models.includes(judgeName.trim()) && (
-          <p className="ev-down">评委与受评模型相同，可能存在自评偏差。</p>
+          <p className="ev-down">{t("A model may favor its own answers.", "模型给自己的回答打分时，结果可能偏高。")}</p>
         )}
         {!sim && (
           <label className="ev-row">
             <input type="checkbox" checked={priced} onChange={(e) => setPriced(e.target.checked)} />
-            设置每百万 tokens 单价（美元）
+            {t("Estimate cost with rates in USD per million tokens", "按每百万 token 的美元单价估算费用")}
           </label>
         )}
         {priced &&
@@ -321,27 +430,37 @@ function Plan({
                     name={k + i}
                     required
                     aria-label={m + k}
-                    placeholder={k === "in" ? "输入单价" : "输出单价"}
+                    placeholder={k === "in" ? t("Input rate", "输入单价") : t("Output rate", "输出单价")}
                   />
                 ))}
               </div>
             </div>
           ))}
-        <div className="ev-box">
+        <div className="ev-box" aria-live="polite">
           <b>
-            {samples} 条会话 · {sim ? "0 次外部调用" : "预计最多 " + requests + " 次模型请求"}
+            {t(
+              `${selected.length} ${selected.length === 1 ? "task" : "tasks"} × ${armCount} ${armCount === 1 ? "group" : "groups"} = ${samples} ${samples === 1 ? "conversation" : "conversations"}`,
+              `${selected.length} 个任务 × ${armCount} 组 = ${samples} 次对话`,
+            )}
           </b>
+          <p>{sim ? t("Runs locally at no cost.", "本地运行，不产生费用。") : t(`Up to ${requests} model requests.`, `最多请求模型 ${requests} 次。`)}</p>
           {!sim && (
             <p>
-              每题每组 4 轮 × 2 次生成{judge && " + 1 次解释评审"}，会向{" "}
-              {config.baseURL || getProviderLabel(config.provider)} 发送题目与对话，可能产生费用。
+              {t(
+                `Each conversation has four turns with two calls per turn${judge ? " and one final review" : ""}. Prompts and responses go to ${config.baseURL || getProviderLabel(config.provider)}. Usage charges apply.`,
+                `每次对话共 4 轮，每轮调用模型 2 次${judge ? "，最后额外评分 1 次" : ""}。提示词和回答将发送给 ${config.baseURL || getProviderLabel(config.provider)}，按实际用量收费。`,
+              )}
             </p>
           )}
         </div>
         {!sim && (
           <label className="ev-row">
-            <input key={requests} type="checkbox" required />
-            我已核对请求量和费用，确认调用真实模型
+            <input
+              key={JSON.stringify([locale, caseIds, models, versions, judge && judgeName, priced])}
+              type="checkbox"
+              required
+            />
+            {t("I’ve reviewed the request count and agree to the charges.", "我已核对请求次数，同意承担相应费用。")}
           </label>
         )}
       </fieldset>
@@ -350,14 +469,14 @@ function Plan({
         <div role="status" className="ev-stack">
           <progress value={progress?.completed} max={samples} />
           {progress
-            ? `已完成 ${progress.completed} / ${samples} · ${progress.caseId} · ${progress.armId}`
-            : "正在运行，请保持页面打开…"}
-          <Action onClick={abort}>中止实验</Action>
+            ? t(`Completed ${progress.completed} of ${samples} · ${progress.caseId} · ${progress.armId}`, `已完成 ${progress.completed} / ${samples} · ${progress.caseId} · ${progress.armId}`)
+            : t("Running… Keep this page open.", "正在运行，请勿关闭页面。")}
+          <Action onClick={abort}>{t("Stop experiment", "停止实验")}</Action>
         </div>
       ) : (
         <Action primary type="submit" disabled={!valid}>
           <Play size={15} />
-          {sim ? "开始模拟实验" : "确认调用真实模型"}
+          {sim ? t("Run experiment", "运行实验") : t("Run live experiment", "调用模型并运行")}
         </Action>
       )}
     </form>

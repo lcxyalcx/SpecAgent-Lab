@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/locale";
 import { useEffect, useState } from "react";
 import { Action, Heading, Panel, Pick, Tag } from "@/components/studio/ui";
 import {
@@ -11,24 +12,21 @@ import type { AiProvider } from "@/lib/ai/catalog";
 
 const providerPresets = {
   lab_sim: {
-    label: "Lab Sim",
-    placeholder: "无需填写",
+    placeholder: "",
     baseURL: "",
-    helper: "本地模拟无需密钥，不会产生模型费用。",
+    helper: ["Run locally without a key or API charges.", "本地运行，无需密钥，不产生 API 费用。"],
     requiresKey: false,
   },
   openai: {
-    label: "OpenAI",
     placeholder: "sk-...",
     baseURL: "",
-    helper: "使用 OpenAI 官方接口，按实际调用计费。",
+    helper: ["OpenAI charges for API usage.", "OpenAI 按 API 用量收费。"],
     requiresKey: true,
   },
   siliconflow: {
-    label: "SiliconFlow",
     placeholder: "sk-...",
     baseURL: "https://api.siliconflow.cn/v1",
-    helper: "仅使用可信的 HTTPS 端点，密钥会随请求发送到该地址。",
+    helper: ["Your key goes to this endpoint. Only use a trusted HTTPS URL.", "密钥会发送到此地址，请仅使用可信的 HTTPS 地址。"],
     requiresKey: true,
   },
 } as const;
@@ -46,11 +44,12 @@ type ApiConfigCardProps = {
 };
 
 export function ApiConfigCard({ defaultProvider }: ApiConfigCardProps) {
+  const { t } = useLocale();
   const [formState, setFormState] = useState<ApiProviderConfig>(() =>
     buildDefaultConfig(defaultProvider),
   );
   const [isSaved, setIsSaved] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<[string, string] | null>(null);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -93,29 +92,29 @@ export function ApiConfigCard({ defaultProvider }: ApiConfigCardProps) {
     });
 
     if (!parsed.success) {
-      setStatusMessage("请填写有效的供应商、API Key，以及在需要时填写正确的 Base URL。");
+      setStatusMessage(["Check the provider, API key and base URL.", "请检查服务商、API 密钥和接口地址。"]);
       return;
     }
 
     if (parsed.data.baseURL) {
       const url = new URL(parsed.data.baseURL);
       if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
-        setStatusMessage("请使用不含账号、密码、参数和片段的 HTTPS 地址。");
+        setStatusMessage(["Use an HTTPS URL without credentials, query parameters or fragments.", "请使用 HTTPS 地址，不要包含用户名、密码、查询参数或片段。"]);
         return;
       }
     }
     try {
       window.localStorage.setItem(CLIENT_API_CONFIG_STORAGE_KEY, JSON.stringify(parsed.data));
     } catch {
-      setStatusMessage("无法保存。请检查浏览器的本地存储权限。");
+      setStatusMessage(["Could not save. Allow local storage in your browser.", "无法保存，请允许浏览器使用本地存储。"]);
       return;
     }
     window.dispatchEvent(new Event("specagent-api-config-changed"));
     setIsSaved(true);
     setStatusMessage(
       parsed.data.provider === "lab_sim"
-        ? "已切换到本地模拟。"
-        : "已保存。新建实验时可选择「真实模型」。",
+        ? ["Lab Sim is ready.", "Lab Sim 已就绪。"]
+        : ["Saved. Choose Live models in a new experiment.", "已保存。新建实验时选择「调用模型」即可。"],
     );
   }
 
@@ -123,36 +122,36 @@ export function ApiConfigCard({ defaultProvider }: ApiConfigCardProps) {
     try {
       window.localStorage.removeItem(CLIENT_API_CONFIG_STORAGE_KEY);
     } catch {
-      setStatusMessage("清除失败。请检查浏览器的本地存储权限。");
+      setStatusMessage(["Could not clear settings. Check your browser permissions.", "无法清除设置，请检查浏览器权限。"]);
       return;
     }
     window.dispatchEvent(new Event("specagent-api-config-changed"));
     setFormState(buildDefaultConfig(defaultProvider));
     setIsSaved(false);
-    setStatusMessage("已清除当前浏览器中的本地 API 配置。");
+    setStatusMessage(["Settings cleared in this browser.", "已清除此浏览器中的设置。"]);
   }
 
   const preset = providerPresets[formState.provider];
   return (
     <>
-      <Heading title="API 配置" info="选择本机使用的模型供应商。保存配置时不会调用模型。" />
-      <Panel title="模型供应商" actions={isSaved && <Tag tone="good">已保存</Tag>}>
+      <Heading title={t("API settings", "API 设置")} info={t("Choose a provider for this browser. Saving your settings makes no API calls.", "为此浏览器选择服务商。保存设置时不会调用 API。")} />
+      <Panel title={t("Model provider", "模型服务商")} actions={isSaved && <Tag tone="good">{t("Saved", "已保存")}</Tag>}>
         <div className="ev-pad ev-stack">
           <div className="ev-cols">
             <label>
-              供应商
+              {t("Provider", "服务商")}
               <Pick
                 value={formState.provider}
                 onPick={(key) => edit(buildDefaultConfig(key as AiProvider))}
               >
-                <option value="lab_sim">Lab Sim · 本地模拟</option>
+                <option value="lab_sim">{t("Lab Sim · Local", "Lab Sim · 本地")}</option>
                 <option value="openai">OpenAI</option>
                 <option value="siliconflow">SiliconFlow</option>
               </Pick>
             </label>
             {preset.requiresKey && (
               <label>
-                API Key
+                {t("API key", "API 密钥")}
                 <input
                   id="api-key"
                   type="password"
@@ -167,7 +166,7 @@ export function ApiConfigCard({ defaultProvider }: ApiConfigCardProps) {
           </div>
           {formState.provider === "siliconflow" && (
             <label>
-              Base URL
+              {t("Base URL", "接口地址")}
               <input
                 type="url"
                 spellCheck={false}
@@ -178,15 +177,15 @@ export function ApiConfigCard({ defaultProvider }: ApiConfigCardProps) {
             </label>
           )}
           <p className="ev-muted">
-            {preset.helper}
-            {preset.requiresKey && " 密钥会明文保存在此浏览器的本地存储中，请仅在可信设备上使用。"}
+            {t(preset.helper[0], preset.helper[1])}
+            {preset.requiresKey && t(" This browser stores your key in plain text. Use a trusted device.", "密钥会以明文保存在此浏览器中，请仅在可信设备上使用。")}
           </p>
           <div className="ev-row ev-wrap">
             <Action primary onClick={handleSave}>
-              保存本地配置
+              {t("Save settings", "保存设置")}
             </Action>
-            <Action onClick={handleClear}>清除配置</Action>
-            {statusMessage && <span role="status">{statusMessage}</span>}
+            <Action onClick={handleClear}>{t("Clear settings", "清除设置")}</Action>
+            {statusMessage && <span role="status">{t(...statusMessage)}</span>}
           </div>
         </div>
       </Panel>

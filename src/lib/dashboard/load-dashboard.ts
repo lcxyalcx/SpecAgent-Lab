@@ -3,6 +3,7 @@ import {
   buildMockDashboardPayload,
   normalizeDbRun,
 } from "@/lib/dashboard/build-payload";
+import type { Locale } from "@/lib/locale";
 import type { DashboardPayload } from "@/lib/dashboard/types";
 import {
   listFileRuns,
@@ -18,30 +19,28 @@ import {
 
 const RECENT_RUN_LIMIT = 250;
 
-export async function loadDashboardPayload(): Promise<DashboardPayload> {
+export async function loadDashboardPayload(locale: Locale = "en"): Promise<DashboardPayload> {
+  const fileStorage = buildStorageInfo("file", undefined, locale);
   const fileRows = await listFileRuns(RECENT_RUN_LIMIT);
   const normalizedFileRuns = normalizeRows(fileRows.map(toDashboardRunRow));
-  const databaseState = await getDatabaseState();
+  const databaseState = await getDatabaseState(locale);
 
   if (!databaseState.available) {
     if (normalizedFileRuns.length > 0) {
       return {
-        ...buildDashboardPayload(normalizedFileRuns, "file"),
+        ...buildDashboardPayload(normalizedFileRuns, "file", locale),
         databaseMessage: databaseState.message,
-        storage: buildStorageInfo(
-          "file",
-          databaseState.configured
-            ? `${buildStorageInfo("file").message} 当前数据库仍不可用：${databaseState.message}`
-            : buildStorageInfo("file").message,
-        ),
+        storage: databaseState.configured
+          ? { ...fileStorage, message: `${fileStorage.message} ${databaseState.message}` }
+          : fileStorage,
       };
     }
 
     return {
-      ...buildMockDashboardPayload(),
+      ...buildMockDashboardPayload(locale),
       source: databaseState.configured ? "unavailable" : "demo",
       databaseMessage: databaseState.message,
-      storage: buildStorageInfo("none"),
+      storage: buildStorageInfo("none", undefined, locale),
     };
   }
 
@@ -78,32 +77,29 @@ export async function loadDashboardPayload(): Promise<DashboardPayload> {
 
     if (combined.length === 0) {
       return {
-        ...buildMockDashboardPayload(),
+        ...buildMockDashboardPayload(locale),
         source: "mock",
         databaseMessage: null,
-        storage: buildStorageInfo("none"),
+        storage: buildStorageInfo("none", undefined, locale),
       };
     }
 
-    return buildDashboardPayload(combined, normalizedDatabaseRuns.length > 0 ? "database" : "file");
+    return buildDashboardPayload(combined, normalizedDatabaseRuns.length > 0 ? "database" : "file", locale);
   } catch (error) {
     if (normalizedFileRuns.length > 0) {
-      const message = formatDatabaseError(error);
+      const message = formatDatabaseError(error, locale);
       return {
-        ...buildDashboardPayload(normalizedFileRuns, "file"),
+        ...buildDashboardPayload(normalizedFileRuns, "file", locale),
         databaseMessage: message,
-        storage: buildStorageInfo(
-          "file",
-          `${buildStorageInfo("file").message} 当前数据库仍不可用：${message}`,
-        ),
+        storage: { ...fileStorage, message: `${fileStorage.message} ${message}` },
       };
     }
 
     return {
-      ...buildMockDashboardPayload(),
+      ...buildMockDashboardPayload(locale),
       source: "unavailable",
-      databaseMessage: formatDatabaseError(error),
-      storage: buildStorageInfo("none"),
+      databaseMessage: formatDatabaseError(error, locale),
+      storage: buildStorageInfo("none", undefined, locale),
     };
   }
 }

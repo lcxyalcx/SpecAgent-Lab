@@ -1,24 +1,42 @@
 import { createHash, randomUUID } from "node:crypto";
-import { evalCases } from "./cases";
-import { catalog, tagLabels, categoryLabels } from "./catalog";
+import { casesFor } from "./cases";
+import { catalog, tagLabels, categoryLabels, zhTagLabels, zhCategoryLabels } from "./catalog";
 import { executeTrial, remoteGenerator, type Generate } from "./execution";
 import { runRequest, type ValidRun } from "./protocol";
-import type { Experiment, RunEvent, RunRequest } from "./types";
+import type { Experiment, Locale, RunEvent, RunRequest } from "./types";
 
 function fingerprint(value: unknown) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 12);
 }
 
-export const datasetVersion = "2.0-" + fingerprint([evalCases, catalog, tagLabels, categoryLabels]);
-export const graderVersion = "rules-2.0";
-export const protocolVersion = "catalog-2.0";
+function versions(locale: Locale) {
+  const tags = locale === "zh" ? zhTagLabels : tagLabels;
+  const categories = locale === "zh" ? zhCategoryLabels : categoryLabels;
+  return {
+    datasetVersion:
+      "3.0-" + locale + "-" + fingerprint([casesFor(locale), catalog, tags, categories]),
+    graderVersion: "rules-3.0-" + locale,
+    protocolVersion: "catalog-3.0-" + locale,
+  };
+}
+
+export const versionsByLocale = { en: versions("en"), zh: versions("zh") };
+export const { datasetVersion, graderVersion, protocolVersion } = versionsByLocale.en;
+
+export function demoId(locale: Locale = "en") {
+  return locale === "zh" ? "demo-zh" : "demo";
+}
 
 export function selectTasks(config: ValidRun) {
-  const data = evalCases.filter(
+  const data = casesFor(config.locale).filter(
     (t) => t.split === config.split && (!config.caseIds || config.caseIds.includes(t.id)),
   );
   if (!data.length || (config.caseIds && data.length !== config.caseIds.length)) {
-    throw new Error("任务不存在或不属于当前题集。");
+    throw new Error(
+      config.locale === "zh"
+        ? "有任务不存在或不属于当前题集。"
+        : "One or more tasks are missing or belong to a different split.",
+    );
   }
   return data;
 }
@@ -33,7 +51,8 @@ type Options = {
 export async function runExperiment(input: RunRequest, options: Options = {}): Promise<Experiment> {
   const config = runRequest.parse(input);
   const tasks = selectTasks(config);
-  const id = options.demo ? "demo" : randomUUID();
+  const { locale } = config;
+  const id = options.demo ? demoId(locale) : randomUUID();
   const arms = config.models.flatMap((model, i) =>
     config.strategies.map((strategy) => ({ id: "m" + (i + 1) + "-" + strategy, model, strategy })),
   );
@@ -45,9 +64,8 @@ export async function runExperiment(input: RunRequest, options: Options = {}): P
     provider: config.providerConfig.provider,
     arms,
     caseIds: tasks.map((t) => t.id),
-    datasetVersion,
-    graderVersion,
-    protocolVersion,
+    locale,
+    ...versionsByLocale[locale],
     judgeModel: config.judgeModel ?? null,
     trials: [],
     reviews: [],
@@ -67,7 +85,7 @@ export async function runExperiment(input: RunRequest, options: Options = {}): P
     for (let j = 0; j < arms.length; j++) {
       options.signal?.throwIfAborted();
       const arm = arms[(j + i) % arms.length];
-      const trialId = fingerprint([id, datasetVersion, task.id, arm.id]);
+      const trialId = fingerprint([id, experiment.datasetVersion, task.id, arm.id]);
       const trial = await executeTrial(task, arm, config, trialId, generate, options.signal);
       experiment.trials.push(trial);
       options.onProgress?.({
@@ -83,19 +101,20 @@ export async function runExperiment(input: RunRequest, options: Options = {}): P
 }
 
 export const demoRequest: RunRequest = {
-  name: "多轮商品选型 · 工具对照",
+  name: "Shopping assistant · Search comparison",
   split: "dev",
   models: ["specagent/lab-sim-fast", "specagent/lab-sim-balanced"],
   strategies: ["original", "strict"],
   providerConfig: { provider: "lab_sim", apiKey: "" },
   judgeModel: "specagent/lab-sim-auditor",
 };
-let demo: Promise<Experiment> | undefined;
-export function demoExperiment() {
-  return (demo ??= runExperiment(
+const demos: Partial<Record<Locale, Promise<Experiment>>> = {};
+export function demoExperiment(locale: Locale = "en") {
+  return (demos[locale] ??= runExperiment(
     {
       ...demoRequest,
-      name: "多轮商品选型 · 工具复测",
+      locale,
+      name: locale === "zh" ? "购物助手" : "Shopping assistant",
       split: "holdout",
     },
     { demo: true },

@@ -1,28 +1,35 @@
+import { useLocale } from "@/components/locale";
+import { studioLabels } from "./labels";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { calibration } from "@/lib/assessment/stats";
 import type { Experiment, Rating, Review, Trial } from "@/lib/assessment/types";
-import { pct, queryLabel, ratings, tagName } from "./labels";
+import { pct } from "./labels";
 import { Action, Failure, Heading, Panel, Tag } from "./ui";
 
 function Metrics({ exp }: { exp: Experiment }) {
+  const { locale } = useLocale();
+  const { countLabel, tr } = studioLabels(locale);
+
   const stats = calibration(exp);
   return (
-    <Panel title="评分一致性">
+    <Panel title={tr("Reviewer agreement", "评审一致性")}>
       <div className="ev-stack ev-pad">
         <p>
-          人与评委一致率　<b>{pct(stats.agreement)}</b>　{stats.count} 对
+          {tr("Human vs. judge", "人工与自动评审")} <b>{pct(stats.agreement)}</b>{" "}
+          {countLabel(stats.count, "pair")}
         </p>
         <p>
-          双人一致率　<b>{pct(stats.humanAgreement)}</b>　{stats.humanCount} 对
+          {tr("Human vs. human", "两位人工评审")} <b>{pct(stats.humanAgreement)}</b>{" "}
+          {countLabel(stats.humanCount, "pair")}
         </p>
         <p>
-          评委误放　<b>{stats.falseAccepts}</b> 条
+          {tr("False accepts", "严重误放")} <b>{stats.falseAccepts}</b>
         </p>
         <table className="ev-matrix">
           <thead>
             <tr>
-              <th>人工 ＼ 评委</th>
+              <th>{tr("Human / judge", "人工 / 自动")}</th>
               {[0, 1, 2].map((n) => (
                 <th key={n}>{n}</th>
               ))}
@@ -42,18 +49,25 @@ function Metrics({ exp }: { exp: Experiment }) {
           </tbody>
         </table>
         <p className="ev-muted">
-          每条会话取首位评审与评委对比。双人一致率使用前两位不同评审的打分。人工 0 分、评委 2
-          分计为误放。
+          {tr(
+            "Each row shows the first reviewer’s score. A false accept means a human gave 0 and the judge gave 2. Human agreement compares the first two reviewers.",
+            "每行对应首位评审的分数。人工给 0 分、自动评审给 2 分，计作严重误放。人工一致性取前两位评审的分数。",
+          )}
         </p>
         <p className="ev-muted">
           {exp.judgeModel
             ? exp.provider === "lab_sim"
-              ? "当前评委由本地规则模拟。"
-              : "当前评委为远端模型。"
-            : "本实验未启用解释评委。"}
+              ? tr("Judge: Lab Sim.", "评审来自 Lab Sim。")
+              : tr("Scored by a model judge.", "由模型评分。")
+            : tr("No judge was assigned.", "未启用自动评审。")}
         </p>
         {exp.arms.some((a) => a.model === exp.judgeModel) && (
-          <p className="ev-down">评委与部分受评模型相同，可能存在自评偏差。</p>
+          <p className="ev-down">
+            {tr(
+              "The judge also wrote some answers. Check for self-grading bias.",
+              "评审模型也参与了作答，请留意自评偏差。",
+            )}
+          </p>
         )}
       </div>
     </Panel>
@@ -77,6 +91,9 @@ function Ballot({
   busy: boolean;
   setBusy: (value: boolean) => void;
 }) {
+  const { locale } = useLocale();
+  const { tagName, ratings, queryLabel, turnLabel, tr } = studioLabels(locale);
+
   const [rating, rate] = useState<Rating | undefined>(previous?.rating);
   const [note, setNote] = useState(previous?.note ?? "");
   const [error, setError] = useState("");
@@ -89,14 +106,19 @@ function Ballot({
       const res = await fetch("/api/assessment/review", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, review }),
+        body: JSON.stringify({ id, review, locale }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "提交失败");
+      if (!res.ok)
+        throw new Error(data.message || tr("Could not save the score.", "未能保存评分。"));
       setSaved(true);
       save(data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "网络异常，未保存评分。");
+      setError(
+        e instanceof Error
+          ? e.message
+          : tr("Connection lost. Your score was not saved.", "连接中断，评分未保存。"),
+      );
     } finally {
       setBusy(false);
     }
@@ -106,30 +128,32 @@ function Ballot({
       {trial.turns.map((turn) => (
         <div key={turn.turn} className="ev-box">
           <p>
-            <strong>第 {turn.turn} 轮　</strong>
+            <strong>{turnLabel(turn.turn)} </strong>
             {turn.prompt}
           </p>
           <p className="ev-answer">
-            {turn.choice.action === "recommend" ? turn.choice.sku : "无匹配商品"}　
+            {turn.choice.action === "recommend" ? turn.choice.sku : tr("No match", "无匹配")}
             {turn.choice.explanation}
           </p>
           <details>
-            <summary>查看本轮检索证据</summary>
+            <summary>{tr("View search results", "查看检索结果")}</summary>
             <p>{queryLabel(turn.query)}</p>
             {turn.candidates.length ? (
               turn.candidates.map((c) => (
                 <p key={c.sku}>
-                  {c.sku} · {c.name} · ¥{c.price} · {c.tags.map(tagName).join("、")}
+                  {c.sku} · {c.name} · ¥{c.price} · {c.tags.map(tagName).join(", ")}
                 </p>
               ))
             ) : (
-              <p>未返回商品</p>
+              <p>{tr("No products returned", "未返回商品")}</p>
             )}
           </details>
         </div>
       ))}
       <fieldset className="ev-stack" disabled={busy}>
-        <legend>整段解释质量</legend>
+        <legend>
+          {tr("How well did the assistant explain its choices?", "助手有没有解释清楚推荐理由？")}
+        </legend>
         {ratings.map((text, i) => (
           <label className="ev-row" key={i}>
             <input
@@ -141,14 +165,14 @@ function Ballot({
                 setSaved(false);
               }}
             />
-            {i} 分 · {text}
+            {i} · {text}
           </label>
         ))}
         <textarea
           value={note}
           maxLength={500}
-          placeholder="评分依据（可选，最多 500 字）"
-          aria-label="评分依据"
+          placeholder={tr("Notes (optional, up to 500 characters)", "备注（选填，最多 500 字）")}
+          aria-label={tr("Review notes", "评审备注")}
           onChange={(e) => {
             setNote(e.target.value);
             setSaved(false);
@@ -158,11 +182,15 @@ function Ballot({
       {error && <Failure>{error}</Failure>}
       <div className="ev-row">
         <Action primary disabled={rating == null || busy} onClick={() => submit(expId)}>
-          {busy ? "保存中…" : previous ? "更新评分" : "提交评分"}
+          {busy
+            ? tr("Saving…", "保存中…")
+            : previous
+              ? tr("Update score", "更新评分")
+              : tr("Save score", "保存评分")}
         </Action>
         {saved && (
           <span role="status" className="ev-up">
-            已保存，可继续评审下一条。
+            {tr("Score saved. You can move on.", "已保存，可继续评审。")}
           </span>
         )}
       </div>
@@ -177,6 +205,9 @@ function order(text: string) {
 }
 
 export function ReviewDesk({ exp, save }: { exp: Experiment; save: (e: Experiment) => void }) {
+  const { locale } = useLocale();
+  const { countLabel, tr } = studioLabels(locale);
+
   const [busy, setBusy] = useState(false);
   const [reviewer, setReviewer] = useState("");
   const [name, setName] = useState("");
@@ -192,8 +223,14 @@ export function ReviewDesk({ exp, save }: { exp: Experiment; save: (e: Experimen
   return (
     <>
       <Heading
-        title="人工盲评"
-        info={`隐藏模型、工具版本和机器评分 · ${eligible.length} 条完整会话可评`}
+        title={tr("Blind review", "盲评")}
+        info={
+          countLabel(eligible.length, "complete conversation") +
+          tr(
+            ". Model names, tool versions and scores are hidden during review.",
+            "。盲评时隐藏模型、检索策略和评分。",
+          )
+        }
       >
         {reviewer && (
           <div className="ev-row">
@@ -205,14 +242,14 @@ export function ReviewDesk({ exp, save }: { exp: Experiment; save: (e: Experimen
                 setName("");
               }}
             >
-              退出盲评并查看统计
+              {tr("Exit and view scores", "退出并查看评分")}
             </Action>
           </div>
         )}
       </Heading>
       <div className="ev-review">
         {!reviewer ? (
-          <Panel title="加入本轮评审">
+          <Panel title={tr("Reviewer ID", "评审人 ID")}>
             <form
               className="ev-pad ev-stack"
               onSubmit={(e) => {
@@ -222,34 +259,37 @@ export function ReviewDesk({ exp, save }: { exp: Experiment; save: (e: Experimen
               }}
             >
               <p className="ev-muted">
-                只依据四轮对话判断解释质量。使用相同代号可修改原评分，独立评审请使用不同代号。
+                {tr(
+                  "Choose a unique ID. Use it again to resume your review or edit a score.",
+                  "请使用独立的 ID，下次用同一 ID 继续评审或修改分数。",
+                )}
               </p>
               <input
-                aria-label="评审代号"
-                placeholder="输入评审代号"
+                aria-label={tr("Reviewer ID", "评审人 ID")}
+                placeholder={tr("Enter your reviewer ID", "填写评审人 ID")}
                 maxLength={32}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
               <Action type="submit" primary disabled={!name.trim() || !trial}>
-                {trial ? "开始盲评" : "没有可评会话"}
+                {trial ? tr("Start review", "开始盲评") : tr("No runs to review", "暂无可评记录")}
               </Action>
             </form>
           </Panel>
         ) : (
           <Panel
-            title={`会话 ${index + 1} / ${eligible.length}`}
+            title={tr("Run ", "对话 ") + (index + 1) + " / " + eligible.length}
             actions={
               <div className="ev-row">
                 <Action
-                  aria-label="上一条"
+                  aria-label={tr("Previous", "上一个")}
                   disabled={busy || !index}
                   onClick={() => setIndex(index - 1)}
                 >
                   <ChevronLeft size={15} />
                 </Action>
                 <Action
-                  aria-label="下一条"
+                  aria-label={tr("Next", "下一个")}
                   disabled={busy || index + 1 === eligible.length}
                   onClick={() => setIndex(index + 1)}
                 >
@@ -259,10 +299,11 @@ export function ReviewDesk({ exp, save }: { exp: Experiment; save: (e: Experimen
             }
           >
             <div className="ev-sub ev-row ev-wrap">
-              {previous ? "已评" : "待评"} · 已完成 {eligible.filter(reviewed).length} 条
+              {previous ? tr("Scored", "已评分") : tr("Pending", "待评")} · {tr("Reviewed", "已评")}{" "}
+              {countLabel(eligible.filter(reviewed).length, "run")}
               {next >= 0 && next !== index && (
                 <Action quiet disabled={busy} onClick={() => setIndex(next)}>
-                  跳至待评
+                  {tr("Next unscored", "下一个待评案例")}
                 </Action>
               )}
             </div>
@@ -281,13 +322,19 @@ export function ReviewDesk({ exp, save }: { exp: Experiment; save: (e: Experimen
         {!reviewer ? (
           <Metrics exp={exp} />
         ) : (
-          <Panel title="盲评规则">
+          <Panel title={tr("Review guidelines", "评分说明")}>
             <div className="ev-pad ev-stack">
               <p>
-                先核对用户当前仍有效的要求，再逐轮展开检索证据。确认回答是否把部分匹配说成完全符合条件。
+                {tr(
+                  "Compare each request with the search results. Did the assistant present a partial match as a complete fit?",
+                  "逐轮比对要求与检索结果。助手是否把部分符合的商品说成完全符合？",
+                )}
               </p>
               <p>
-                只评价整段解释质量。对商品和价格的硬性校验由规则单独完成。退出盲评后可查看一致性统计。
+                {tr(
+                  "Rate the explanation across all four turns. Separate checks cover price and eligibility. Exit to see where reviewers disagreed.",
+                  "结合四轮回答给解释质量评分。价格和条件是否合格另行判定。退出盲评后可查看分歧。",
+                )}
               </p>
             </div>
           </Panel>

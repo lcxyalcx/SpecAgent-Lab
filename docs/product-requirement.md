@@ -1,21 +1,23 @@
-# 商品选型 Agent 评测工作台
+# What the evaluation workspace needs to answer
 
-## 使用者与决策
+[简体中文](zh/product-requirement.md) · [Project home](../README.md)
 
-模型产品经理需要判断值得优先改进的能力，算法团队需要可回放的失败证据，评审需要互不提示的打分界面。第一版聚焦用户连续变更要求时的商品选型，帮助决定下一步应改检索、改约束追踪还是换模型。
+A shopper replaces a requirement halfway through a conversation. Did the assistant misunderstand the request, did search omit a good option, or did the assistant pick a poor result? Each cause suggests a different product change. The workspace keeps the evidence for all three.
 
-## 核心任务
+## Decisions and acceptance criteria
 
-| 使用者 | 操作 | 验收 |
-| --- | --- | --- |
-| 出题与评测人员 | 选择开发集或内部留出集，按条件变化筛选 | 可核对四轮约束并单题发起实验 |
-| 产品经理 | 配置同模型两种工具、同工具两个模型或四组联测 | 执行前能看到题量与外部调用上限，回看可确认来源与版本 |
-| 质量负责人 | 比较配对胜负、严重错误与分项分母 | 能看到净改善背后的新增退化，单题可进入诊断 |
-| 研发人员 | 逐轮查看请求、候选、标准条件、实际回答 | 可在同一题切换不同组并定位首次失败 |
-| 人工评审 | 隐藏模型身份并依据工具证据独立评分 | 保留备注与复评，退出盲评后检查矩阵和误放 |
+| Decision | What the reviewer can verify |
+| --- | --- |
+| Which capability should we test? | Browse by behavior or domain. Preview the four turns, check the split and run the selected IDs. |
+| Did a change help? | Compare two retrieval strategies with the model fixed, or two models with retrieval fixed. The run form shows the scope and maximum call count before submission. |
+| Is the improvement worth shipping? | Inspect paired outcomes, new false recommendations, uncertainty and the denominator behind each rate. |
+| What broke first? | Open a failed turn and compare the annotated requirements, submitted query, returned items, eligible products and answer. |
+| Can we trust explanation scores? | Hide the group and score during review. Compare independent ratings, inspect disagreements and count false accepts. |
 
-## 范围
+## Boundaries
 
-系统采用固定四轮脚本与只读商品快照，评估工具调用的参数生成和依据候选作出决策。模型必须经过同一条检索流程，任务不测自主选工具、下单操作或开放式用户满意度。新实验保存到本地文件。旧版工作流和 PostgreSQL 仍可独立使用。
+The shopping suite fixes the four user messages and the catalog snapshot. Every agent follows the same plan, search and answer sequence. This measures query construction and evidence use. Autonomous tool selection, purchases and customer satisfaction require separate studies.
 
-[评测集](dataset.md) · [指标定义](metric-design.md) · [复测报告](experiment-report.md) · [后续验证](roadmap.md)
+English and Chinese use matching task IDs with distinct prompts, run versions and reviews. Switching languages while reading a saved experiment preserves the recorded conversation. The [scenario suite](legacy.md) has its own workflows and scoring.
+
+[Dataset](dataset.md) · [Scoring](metric-design.md) · [Results](experiment-report.md) · [Next experiments](roadmap.md)

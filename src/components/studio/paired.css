@@ -59,7 +59,7 @@
 }
 .ev-pm-bar {
   display: grid;
-  grid-template-columns: 2em minmax(0, 1fr) 51px 40px;
+  grid-template-columns: 5.1em minmax(0, 1fr) 51px 40px;
   align-items: center;
   color: var(--muted);
   font-size: 13px;

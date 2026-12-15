@@ -5,8 +5,7 @@
 }
 .ev,
 .ev-wordmark {
-  --serif:
-    Georgia, "Times New Roman", "Noto Serif SC", "Songti SC", "Source Han Serif SC", SimSun, serif;
+  --serif: Georgia, "Times New Roman", serif;
 }
 .ev {
   --ink: #2d2a26;
@@ -24,10 +23,6 @@
     BlinkMacSystemFont,
     "Segoe UI",
     Arial,
-    "PingFang SC",
-    "Noto Sans SC",
-    "Microsoft YaHei",
-    "Noto Sans CJK SC",
     sans-serif;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -912,7 +907,7 @@
 }
 .ev-turn dl {
   display: grid;
-  grid-template-columns: 85px minmax(0, 1fr);
+  grid-template-columns: 103px minmax(0, 1fr);
   row-gap: 9px;
   font-size: 13px;
 }
@@ -1073,7 +1068,12 @@
     padding: 16px;
   }
   .ev-turn dl {
-    grid-template-columns: 72px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 3px;
+  }
+  .ev-turn dt {
+    margin-top: 8px;
+    font-weight: 600;
   }
   .ev.ev-pop {
     padding: 18px;
@@ -1415,5 +1415,81 @@
   }
   .ev-panel .ev-sub {
     font-size: 12px;
+  }
+}
+
+.language-switch,
+.ev-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.language-switch {
+  font:
+    500 13px/1.5 system-ui,
+    sans-serif;
+  color: #625e55;
+  gap: 7px;
+  white-space: nowrap;
+  padding: 7px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.language-switch:hover,
+.language-switch:focus-visible {
+  background: #ede9df;
+  color: #9b4028;
+}
+:lang(zh).ev,
+:lang(zh).ev-wordmark {
+  --serif: Georgia, "Times New Roman", "Songti SC", "Noto Serif SC", SimSun, serif;
+}
+.ev-end {
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  .ev-end {
+    gap: 6px;
+  }
+  .ev .language-switch {
+    padding: 8px 5px;
+  }
+  .ev .language-switch svg {
+    display: none;
+  }
+  .ev .ev-toolbar .ev-btn.ev-primary {
+    padding-inline: 9px;
+    white-space: nowrap;
+  }
+  .ev .ev-toolbar .ev-row {
+    gap: 4px;
+  }
+  .ev .ev-toolbar strong {
+    white-space: nowrap;
+    font-size: 13px;
+  }
+  .ev .ev-toolbar {
+    gap: 5px;
+  }
+  .ev .ev-toolbar .ev-find {
+    width: min(46vw, 238px);
+  }
+}
+@media (max-width: 530px) {
+  .ev .ev-toolbar .ev-btn.ev-primary svg {
+    display: none;
+  }
+  .ev .ev-toolbar .ev-btn.ev-primary {
+    font-size: 12px;
+  }
+  .ev .ev-toolbar .ev-export {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 385px) {
+  .ev .ev-toolbar .ev-row > strong {
+    max-width: 21vw;
+    white-space: normal;
+    line-height: 1.16;
   }
 }

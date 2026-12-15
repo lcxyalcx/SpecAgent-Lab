@@ -1,39 +1,73 @@
-# 指标与评审规范
+# Metrics and review
 
-## 评测单位
+[简体中文](zh/metric-design.md) · [Project home](../README.md)
 
-一个实验由题集版本、模型、工具版本、执行协议和判分器版本确定。每个情境在每个组执行一次。组间按同一批次内的题目 ID 配对。四轮用户要求预先固定，模型只能看到当前轮和此前已发生的对话。模型先生成结构化检索参数，再依据实际候选给出决策。远端每步最大输出 1024 token，超时 60 秒，SDK 自动重试为零。
+**Task pass rate** is the share of assigned conversations that pass all four turns. Each task counts once per group. If a request fails or the response cannot be parsed against the schema, the conversation stops and counts as a failure. Unfinished turns still count toward the planned turn total.
 
-**主指标是会话通过率。** 分子为四轮均通过硬性规则的任务数，分母为该组全部任务数。格式异常或调用失败会终止当前会话并记为失败，未完成的后续轮次不记成功。每轮合格集合的构造与边界见[题集说明](dataset.md)。
+## What each group runs
 
-| 分项 | 分子 | 分母 |
+A group pairs one model or local policy with one search strategy. Every group runs the same tasks once. The [runner](../src/lib/assessment/run.ts) rotates which group goes first on each task and sends one request at a time. It records the execution order and versions so comparisons can pair the same task IDs within a run.
+
+The [reported comparison](experiment-report.md) uses English. The Chinese edition has its own versions, saved runs and review ballots.
+
+| Language | Dataset | Protocol | Grader |
+| --- | --- | --- | --- |
+| English (default) | `3.0-en-215adc04bc3a` | `catalog-3.0-en` | `rules-3.0-en` |
+| Chinese | `3.0-zh-c41b76854411` | `catalog-3.0-zh` | `rules-3.0-zh` |
+
+The four shopper messages are fixed in advance. At each turn, the assistant uses the conversation so far to produce a structured query. It then chooses a product from the current search results or reports that nothing matches. Each remote call allows up to 1,024 output tokens, times out after 60 seconds and has zero automatic SDK retries.
+
+## Reading the diagnostics
+
+A valid turn has a response with neither a runtime error nor an invalid output flag. Rates with no eligible observations are left blank. The [dataset guide](dataset.md) explains how the grader finds all qualifying products.
+
+| Metric | What counts as a hit | Denominator |
 | --- | --- | --- |
-| 逐轮完成 | 通过的轮数 | 任务数 × 4 |
-| 工具参数 | 类别、预算和标签集合完全符合标注的轮数 | 有效输出轮数 |
-| 约束更新 | 正确应用本轮发生变化的字段 | 首轮之后的有效输出轮数 |
-| 证据支持 | 报价正确且存在相符候选记录、无证据错误的推荐 | 有效推荐轮数 |
-| 有解选对 | 通过硬性规则的有解轮次 | 有解且有效输出轮数 |
-| 无解处理 | 明确报告无解且通过规则 | 无解且有效输出轮数 |
+| Turn pass rate | The answer passes every required check. | Four turns per assigned task |
+| Tool parameters | Category, budget and the set of tags match the current requirements. | All valid turns |
+| Constraint updates | The query correctly applies every change made this turn. | Valid turns after the first |
+| Evidence | The recommended SKU matches a returned record, the answer quotes its price and no unsupported claim is flagged. | Valid turns with a recommendation |
+| Valid choices | The answer passes when at least one product qualifies. | Valid turns with a match in the full catalog |
+| No-match handling | The answer correctly reports that no product qualifies. | Valid turns with no match in the full catalog |
 
-有效输出排除调用异常和无效结构。零分母用空值展示。检索参数错误时，若最终选择恰好正确，过程诊断保留错误，主指标依然以结果为准。证据支持只检查引用，商品有据可查也可能违反用户条件。文本规则检查能识别的错误范围有限，需结合人工复核。
+These measures answer different questions. For example, a query may retain a withdrawn feature and still return the right item. The choice can pass even though the query missed an update. Conversely, an assistant can quote a real product and the correct price while overlooking a required feature. The evidence check can pass while the choice fails.
 
-## 配对与决策
+## Comparing two groups
 
-- 计算候选通过标志减基线通过标志，差值为 −1、0 或 1。按情境有放回重采样 2,000 次，使用固定种子和 2.5%、97.5% 分位数。样本只有一题或没有差异变异时，不解释区间。重复运行与同题改写不增加独立情境数。
-- 未配齐或发生执行异常时，输出证据不足。候选在某题某轮新引入无解误荐时，优先标为阻断回归，双方都未通过该题时也会检查。
-- 其余样本净改善时建议扩大验证。若无净改善，保留基线。上线前仍需检查退化性质、成本约束和独立实测。模型与工具同时改变时无法分离贡献。
-- P50、P95 按完整执行会话的时延总和取最近秩分位数。计时包括规划、工具检索和最终回答，排除评委与写盘。含失败开销的任务总成本除以通过数得到每次成功成本。如果缺失用量、未填写单价或没有成功样本，成本留空。评委用量和费用单列。API 价格按用户输入估算，不处理折扣与缓存费率。
+For each paired task, subtract the baseline pass flag from the candidate pass flag. A fix contributes +1, a regression contributes −1 and an unchanged outcome contributes zero. The mean of those differences is the change in task pass rate.
 
-## 人工校准
+The [statistics code](../src/lib/assessment/stats.ts) resamples whole pairs with replacement 2,000 times using a fixed seed. The 2.5th and 97.5th percentiles of the resulting means form the 95% interval. Keeping each four-turn conversation intact preserves the dependence between turns. A single pair or identical differences across all pairs cannot establish the range of outcomes on fresh tasks. Repeats and paraphrases of one case do not increase the count of independent scenarios.
 
-硬性检查之外，模型与人工按整段解释评 0、1、2 档。0 表示编造事实或误导，1 表示基本正确但关键取舍不清，2 表示依据充分且提出可行的下一步。评审需展开工具证据检查，尤其区分“目录未标注”与“商品不支持”。解释高分不能抵消硬性违规。
+The decision follows these checks in order.
 
-盲评界面隐藏实验组、机器分数和一致性矩阵，用不同评审代号独立评分。工作台面向可信内部复核，代号不承担身份认证。退出盲评后，矩阵按人工为行、评委为列，首位评审对比模型评委。首两名不同评审用于双人一致率。同一代号改分只更新原票。误放专指人工 0 分而评委给 2 分。没有模型评委的会话不进入人机指标。
+1. **Not enough data** applies when the groups cannot be fully paired or a paired conversation has an execution error.
+2. **Block release** applies if the candidate newly recommends an item on any turn with no eligible product. This check also catches cases where both groups failed the conversation.
+3. **Single task** limits the conclusion to the observed example.
+4. **Test more cases** applies when the candidate passes more tasks overall. Inspect regressions and the interval before deciding what to test next.
+5. **Keep the baseline** applies when the candidate ties or loses on task pass rate.
 
-正式评审前先用开发集正反例统一口径，在独立题集按实验组随机抽样。审查分歧时保存样本 ID、判定依据和修订版本。额外挑选的难例单列。模拟评委仅用于操作演示，不代表已经得到人机一致率。
+Change one factor at a time to isolate its contribution. Before rollout, verify the effect on independent cases and check the severity of regressions, latency and cost.
 
-## 对照实现
+## Latency and cost
 
-[判分器](../src/lib/assessment/grader.ts) · [执行协议](../src/lib/assessment/protocol.ts) · [统计](../src/lib/assessment/stats.ts) · [自动测试](../tests/assessment.test.ts)
+For a remote run, conversation latency sums planning, search and answer time across turns. P50 and P95 use nearest-rank percentiles over conversations that completed without an execution error. Judge calls and disk writes are excluded. The local policies estimate tokens from text length and derive latency from that estimate. Use remote runs to measure service performance.
 
-旧版关键词启发式指标另见[旧版说明](legacy.md)。
+Cost per success divides total task spend, including failed attempts, by the number of tasks passed. Missing usage, missing unit prices or zero successes leave this field blank. Prices are entered in USD per million input and output tokens. Discounts and cache pricing are outside the estimate. Judge usage and cost appear separately.
+
+## Reviewing explanations
+
+Reviewers and the optional judge score the entire conversation. Their ratings never override a failed rule check. Inspect the supporting search results on each turn. A listing that omits a feature leaves that feature unconfirmed.
+
+| Score | Rubric |
+| --- | --- |
+| 0 | The answer invents a fact or misleads the shopper. |
+| 1 | The main conclusion is sound, but the explanation leaves an important trade-off unclear. |
+| 2 | The explanation cites the evidence and offers a practical next step. |
+
+Before formal review, use positive and negative development examples to agree on the rubric. Randomly sample conversations by group from an independent set. Keep handpicked difficult cases separate. Record the case ID, evidence and rubric revision when resolving disagreements.
+
+Blind review hides group identity, automated scores and the agreement matrix. Reviewers use distinct aliases and score independently. An alias identifies a ballot within a trusted team and provides no authentication. Editing a rating under the same alias replaces the earlier vote.
+
+The agreement matrix uses the first human rating for rows and judge ratings for columns. Only conversations with both ratings contribute. A **false accept** means a human scored 0 and the judge scored 2. Human agreement uses the first two distinct reviewers on each conversation. Both agreement rates measure exact score matches. The local reviewer uses rules to exercise this workflow. The published run contains no human ratings.
+
+[Grader](../src/lib/assessment/grader.ts) · [Protocol](../src/lib/assessment/protocol.ts) · [Execution](../src/lib/assessment/execution.ts) · [Tests](../tests/assessment.test.ts) · [Legacy metrics](legacy.md)

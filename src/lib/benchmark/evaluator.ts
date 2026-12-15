@@ -1,3 +1,4 @@
+import type { Locale } from "@/lib/locale";
 import { generateText } from "ai";
 import { z } from "zod";
 
@@ -61,10 +62,16 @@ export type StructuredEvaluationScores = {
 
 export type BenchmarkEvaluationResult = StructuredEvaluationScores & {
   method: EvaluationMethod;
-  fallbackReason: "local_provider" | "invalid_response" | "request_failed" | "missing_credentials" | null;
+  fallbackReason:
+    | "local_provider"
+    | "invalid_response"
+    | "request_failed"
+    | "missing_credentials"
+    | null;
 };
 
 export type EvaluateBenchmarkOptions = {
+  locale?: Locale;
   /** When true, call a judge model (requires configured AI provider credentials). Falls back to heuristic if the call fails. */
   useLlmJudge?: boolean;
   /** AI SDK-compatible model id for the configured provider. */
@@ -161,9 +168,7 @@ function tokenize(text: string) {
     const normalized = segment.segment.trim().toLowerCase();
 
     if (/^[a-z0-9]+$/i.test(normalized)) {
-      return normalized.length >= 4 && !STOPWORDS.has(normalized)
-        ? [normalized]
-        : [];
+      return normalized.length >= 4 && !STOPWORDS.has(normalized) ? [normalized] : [];
     }
 
     const compact = normalized.replace(/[^\p{Letter}\p{Number}]+/gu, "");
@@ -211,14 +216,14 @@ function failureModePenalty(outputLower: string, failureModes: string[]) {
 
 function structureScore(output: string) {
   const words = tokenize(output).length;
-  const hasStructure =
-    /(^|\n)\s*(?:[-*•]|\d+\.)\s+/m.test(output) || /:\s*\n/.test(output);
+  const hasStructure = /(^|\n)\s*(?:[-*•]|\d+\.)\s+/m.test(output) || /:\s*\n/.test(output);
   const lengthFactor = Math.min(1, words / 120);
   return clamp(0.08 + (hasStructure ? 0.12 : 0) + lengthFactor * 0.35, 0, 0.55);
 }
 
 export function evaluateBenchmarkHeuristic(
   input: BenchmarkEvaluationInput,
+  locale: Locale = "en",
 ): StructuredEvaluationScores {
   const expectedTurns = input.expectedTurns ?? [];
   // Do not count a verbatim restatement as evidence of satisfying a request.
@@ -262,30 +267,45 @@ export function evaluateBenchmarkHeuristic(
     1,
   );
 
-  const completed = input.runStatus === "succeeded" && input.agentOutput.trim().length > 0 &&
-    turnOutputs.length >= expectedTurns.length && turnOutputs.every(Boolean);
-  const taskSuccessScore = completed ? clamp(
-    constraintSatisfactionScore * 0.72 +
-      reasoningQualityScore * 0.18 +
-      toolUseScore * 0.1 -
-      failPenalty -
-      toolErrorRate * 0.34,
-    0,
-    1,
-  ) : 0;
+  const completed =
+    input.runStatus === "succeeded" &&
+    input.agentOutput.trim().length > 0 &&
+    turnOutputs.length >= expectedTurns.length &&
+    turnOutputs.every(Boolean);
+  const taskSuccessScore = completed
+    ? clamp(
+        constraintSatisfactionScore * 0.72 +
+          reasoningQualityScore * 0.18 +
+          toolUseScore * 0.1 -
+          failPenalty -
+          toolErrorRate * 0.34,
+        0,
+        1,
+      )
+    : 0;
 
-  const explanation = [
-    `Heuristic keyword proxy. Rubric ${percent(rubricConstraintScore)}, turn overlap ${percent(turnConsistencyScore)}.`,
-    toolTotal > 0
-      ? `Tool calls ${toolTotal}, failures ${toolFailed} (${percent(toolErrorRate)} error rate).`
-      : "No tool calls recorded.",
-    failPenalty > 0
-      ? `Failure-mode overlap penalty applied (${round3(failPenalty)}).`
-      : "No strong failure-mode keyword overlap.",
-    input.runStatus === "failed" ? "Run reported failure status." : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const explanation =
+    locale === "zh"
+      ? [
+          `按关键词计算，评分标准覆盖率为 ${percent(rubricConstraintScore)}，逐轮内容匹配率为 ${percent(turnConsistencyScore)}。`,
+          toolTotal
+            ? `工具调用 ${toolTotal} 次，失败 ${toolFailed} 次，错误率为 ${percent(toolErrorRate)}。`
+            : "未调用工具。",
+          failPenalty > 0 ? `命中失败特征，扣分 ${round3(failPenalty)}。` : "",
+          input.runStatus === "failed" ? "运行失败。" : "",
+        ].join("")
+      : [
+          `Heuristic keyword proxy. Rubric ${percent(rubricConstraintScore)}, turn overlap ${percent(turnConsistencyScore)}.`,
+          toolTotal > 0
+            ? `Tool calls ${toolTotal}, failures ${toolFailed} (${percent(toolErrorRate)} error rate).`
+            : "No tool calls recorded.",
+          failPenalty > 0
+            ? `Failure-mode overlap penalty applied (${round3(failPenalty)}).`
+            : "No strong failure-mode keyword overlap.",
+          input.runStatus === "failed" ? "Run reported failure status." : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
 
   return {
     taskSuccessScore: round3(taskSuccessScore),
@@ -297,13 +317,15 @@ export function evaluateBenchmarkHeuristic(
 }
 
 const score = z.number().finite().min(0).max(1);
-const judgeResponse = z.object({
-  taskSuccessScore: score,
-  reasoningQualityScore: score,
-  constraintSatisfactionScore: score,
-  toolUseScore: score,
-  explanation: z.string().trim().min(1),
-}).strict();
+const judgeResponse = z
+  .object({
+    taskSuccessScore: score,
+    reasoningQualityScore: score,
+    constraintSatisfactionScore: score,
+    toolUseScore: score,
+    explanation: z.string().trim().min(1),
+  })
+  .strict();
 
 const judgeInstructions = [
   "Grade the full conversation against the rubric and expected outcome. Check each answer against only the user constraints available at that turn.",
@@ -325,14 +347,23 @@ export function buildJudgePrompt(input: BenchmarkEvaluationInput) {
       assistant: answers[index] ?? null,
       status: input.turnStatuses?.[index],
     })),
-    tools: input.toolCalls.map(({ turnNumber, toolName, input, output, success, error }) =>
-      ({ turnNumber, toolName, input, output, success, error })),
+    tools: input.toolCalls.map(({ turnNumber, toolName, input, output, success, error }) => ({
+      turnNumber,
+      toolName,
+      input,
+      output,
+      success,
+      error,
+    })),
   });
 }
 
 export function parseJudgeJson(text: string): StructuredEvaluationScores | null {
   try {
-    const raw = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+    const raw = text
+      .trim()
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/, "");
     return judgeResponse.parse(JSON.parse(raw));
   } catch {
     return null;
@@ -343,14 +374,18 @@ export async function evaluateBenchmarkRun(
   input: BenchmarkEvaluationInput,
   options: EvaluateBenchmarkOptions = {},
 ): Promise<BenchmarkEvaluationResult> {
-  function heuristic(fallbackReason: BenchmarkEvaluationResult["fallbackReason"]): BenchmarkEvaluationResult {
-    const scores = evaluateBenchmarkHeuristic(input);
+  function heuristic(
+    fallbackReason: BenchmarkEvaluationResult["fallbackReason"],
+  ): BenchmarkEvaluationResult {
+    const scores = evaluateBenchmarkHeuristic(input, options.locale);
     return {
       ...scores,
       method: "heuristic",
       fallbackReason,
       explanation: fallbackReason
-        ? `LLM judge fallback (${fallbackReason}). ${scores.explanation}`
+        ? options.locale === "zh"
+          ? `已改用规则评分（${fallbackReason}）。${scores.explanation}`
+          : `LLM judge fallback (${fallbackReason}). ${scores.explanation}`
         : scores.explanation,
     };
   }
@@ -361,15 +396,22 @@ export async function evaluateBenchmarkRun(
     const model = options.judgeModel ?? getDefaultAgentModels(options.providerConfig).judge;
     const { text } = await generateText({
       model: getLanguageModel(model, options.providerConfig),
-      system: judgeInstructions,
+      system:
+        judgeInstructions +
+        (options.locale === "zh"
+          ? " Write the explanation in Simplified Chinese."
+          : " Write the explanation in English."),
       prompt: buildJudgePrompt(input),
       maxOutputTokens: 512,
     });
     const scores = parseJudgeJson(text);
     if (!scores) return heuristic("invalid_response");
-    if (input.runStatus === "failed" || !input.agentOutput.trim() ||
-        input.turnStatuses?.includes("failed") ||
-        (input.turnOutputs?.length ?? 1) < (input.expectedTurns?.length ?? 0)) {
+    if (
+      input.runStatus === "failed" ||
+      !input.agentOutput.trim() ||
+      input.turnStatuses?.includes("failed") ||
+      (input.turnOutputs?.length ?? 1) < (input.expectedTurns?.length ?? 0)
+    ) {
       scores.taskSuccessScore = 0;
     }
     return { ...scores, method: "llm_judge", fallbackReason: null };

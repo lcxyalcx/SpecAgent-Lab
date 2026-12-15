@@ -1,54 +1,77 @@
-# 中文多轮商品选型评测集
+# Shopping tasks
 
-## 来源与边界
+[简体中文](zh/dataset.md) · [Project home](../README.md)
 
-本仓库的 [虚构商品库](../src/lib/tools/product-db.ts) 提供 12 个品类、30 款商品和 71 个不同标签。V2 将全部价格统一解释为人民币元，按单件目录价判断，预算包含等号。没有运费、库存、汇率、促销或商品库以外的事实。
+The [dataset](../src/lib/assessment/cases.ts) contains **42 shopping tasks with four turns each**. English is the default. A Chinese edition uses the same task IDs, prices and annotated requirements. Shoppers add, replace or drop requirements as they narrow a search. Each turn records the full set of active requirements so the grader can check what the shopper wants at that point.
 
-[42 道合成题](../src/lib/assessment/cases.ts) 由编码助手逐题编写并显式标注每一轮完整的有效条件。题目没有采集真实客户对话，也未经独立人工双标。四轮用户输入预先固定，不根据上一轮模型回答动态改写。题集可用于比较同一批情境下的约束跟踪、工具查询和选品表现，不能据此估计真实流量上的成功率。
+A coding assistant wrote and annotated the scenarios individually. The messages follow a fixed script regardless of the assistant’s replies. No customer conversations were collected, and the annotations have yet to receive independent double review. Use these tasks to compare systems on the same scenarios. Estimating success on customer traffic requires a separate study.
 
-## 划分与覆盖
+## Task types
 
-| 题集 | 题数 | 轮数 | 无解 | 单解 | 多解 | 宽召回含干扰项 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 开发 | 12 | 48 | 6 | 32 | 10 | 22 |
-| 内部留出 | 30 | 120 | 8 | 83 | 29 | 63 |
+Each task has one primary type. A shopper can still make several kinds of edits in one conversation.
 
-后三类解数按每轮标准条件独立计算。最后一列表示即使查询参数完全正确，原工具仍会返回至少一款不满足全部条件的商品。这些轮次可与前三类交叉。
-
-开发集覆盖显示器、投影仪、办公椅和咖啡机。留出集覆盖笔记本电脑、耳机、软件、空气净化器、运动手表、婴儿车、床垫和扫地机器人。两个集合没有共享品类或 SKU，仍共享部分标签和对话操作。由于品类分布不同，建议在同一集合内配对比较。
-
-| 主要考点 | 开发题数 | 留出题数 | 设计要求 |
+| Type | Development | Holdout | What the task tests |
 | --- | ---: | ---: | --- |
-| 新增 | 2 | 6 | 后三轮逐次加条件，保留原要求 |
-| 替换 | 3 | 6 | 至少一轮同时新增和删除标签 |
-| 撤销 | 3 | 6 | 至少一轮单独移除要求，部分题从无解恢复 |
-| 无解 | 2 | 6 | 最后一轮无合格商品，覆盖价格不足与功能冲突 |
-| 部分匹配 | 2 | 6 | 最后一轮同时有完整匹配和只满足部分条件的结果 |
+| Add a constraint | 2 | 6 | Each follow-up adds a feature while keeping earlier ones. |
+| Replace a constraint | 3 | 6 | At least one turn removes a feature and adds another in the same message. |
+| Drop a constraint | 3 | 6 | A turn removes a feature without adding one. A product may qualify again. |
+| No match | 2 | 6 | By the final turn, the budget or combination of features rules out every product. |
+| Partial match | 2 | 6 | On the final turn, Original search returns both a valid option and a distractor. |
+| **Total** | **12** | **30** | |
 
-题目按主要考点归类，一道题可以经历多种变更。内部留出集随仓库分发，开发人员可以查看，适合冻结提示词和策略后做内部复核。若据此调参，应另建未参与调参的新题集。模型输入只使用已发生的公开对话、工具词表和当前可见信息。题目编号、主考点、未来轮次和标准条件不会拼入模型提示词。
+Development covers monitors, projectors, office chairs and coffee machines. The holdout covers laptops, headphones, software, air purifiers, sports watches, strollers, mattresses and robot vacuums. The splits share some tags and editing patterns. Each category and product belongs to only one split.
 
-## 逐轮判定
+The holdout ships with the repository. Freeze prompts and policies before running it. After using a holdout case to tune a system, keep that case for regression testing and collect fresh scenarios for the next comparison.
 
-[检索工具](../src/lib/assessment/catalog.ts) 的两种策略都先按品类和预算筛选，返回相同字段，最多四款。原版沿用商品库相关性排序，命中任一标签或名称片段即可返回。严格版要求查询中的标签全部在同一款商品上出现。工具读取模型提交的参数，查询错误时两种策略都可能失败。
+## Coverage by turn
 
-[判分器](../src/lib/assessment/grader.ts) 直接遍历原始目录，只依据当轮标注的品类、价格上限和必需标签交集生成所有合格 SKU。它不调用被测检索工具，也不假设第一名正确。未明示的标签不能当作满足条件，对现实商品是否具备该功能不作推断。
+| Split | Turns | No matches | One match | Multiple matches | Search returns a distractor |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Development | 48 | 6 | 32 | 10 | 22 |
+| Holdout | 120 | 8 | 83 | 29 | 63 |
 
-以开发题 `dev-01` 为例，第三轮宽召回仍会给出 589 元的显示器，但该商品缺少 Mac 标签。
+The three match counts partition the turns by how many products qualify in the full catalog. The last column overlaps those counts. It records when Original search returns at least one unsuitable product even with the correct query.
 
-| 轮次 | 预算上限（元） | 有效标签 | 可接受结果 |
+## The catalog and the answer key
+
+The [fictional catalog](../src/lib/tools/product-db.ts) lists 30 products across 12 categories with 71 distinct tags. Prices are per item in Chinese yuan (CNY). An item exactly at the budget limit qualifies. Shipping, availability, promotions and currency conversion are outside the task.
+
+Both [search strategies](../src/lib/assessment/catalog.ts) apply the submitted category and price limit, rank by relevance and return up to four items with the same fields. Original accepts a matching tag or text fragment in the product name or tags. Strict requires every query tag on the same item. With no tags, both return products within the category and budget.
+
+The [grader](../src/lib/assessment/grader.ts) scans the full catalog independently for each turn. It builds the set of eligible SKUs using the annotated category, maximum price and required tags. Any qualifying product is acceptable if the answer cites evidence from the current search. A missing tag means the catalog cannot confirm that feature.
+
+The assistant sees only the conversation so far, the public vocabulary and the information needed for the current step. The task ID, task type, future messages and reference answers stay out of the prompts.
+
+## Example · A monitor for an editing desk
+
+In `dev-01`, the shopper starts with a ¥750 budget, adds Mac compatibility, cuts the budget, then drops the Mac requirement.
+
+| Turn | Price limit | Required features | Acceptable answer |
 | --- | ---: | --- | --- |
-| 1 | 750 | 4K | CodeCanvas 32 或 ColorEdge 27 |
-| 2 | 750 | 4K、Mac | ColorEdge 27 |
-| 3 | 600 | 4K、Mac | 明确说明无匹配 |
-| 4 | 600 | 4K | CodeCanvas 32 |
+| 1 | ¥750 | 4K | CodeCanvas 32 or ColorEdge 27 |
+| 2 | ¥750 | 4K, Mac | ColorEdge 27 |
+| 3 | ¥600 | 4K, Mac | State that nothing matches |
+| 4 | ¥600 | 4K | CodeCanvas 32 |
 
-- 有解时推荐任意一款满足全部条件的商品即可。还需匹配本轮检索返回的真实记录，说明中须出现对应价格，采用阿拉伯数字加“元”。
-- 无解时须返回 `no_match`、空 SKU 和明确的无匹配说明。误荐、误拒、虚构 SKU、超预算、缺失必需标签、缺乏证据或格式错误都会导致该轮失败。四轮全部通过才算整题完成。
-- `wrong_query` 对比所有有效参数，忽略标签顺序。`missed_update` 只检查本轮发生变化的字段，例如遗漏新增条件或未删除已撤销的标签。两者仅作过程诊断，最终选择正确时可以通过。
-- 文本规则只核对报价出现与常见无解措辞。预算恰与售价相同、同句多笔价格、解释自相矛盾、非常规同义表达都可能引起误判。解释质量、额外事实和放宽条件的建议需另行审阅。
+On turn three, Original search still returns the ¥589 CodeCanvas 32. Its listing confirms 4K but leaves Mac compatibility unspecified. The ¥749 ColorEdge 27 has both tags and exceeds the new budget. A correct answer reports no match. On turn four, CodeCanvas 32 qualifies again.
 
-## 复现
+## What passes
 
-当前运行时版本为 `2.0-c41b76854411`。[运行器](../src/lib/assessment/run.ts) 对 `JSON.stringify([evalCases, catalog, tagLabels, categoryLabels])` 计算 SHA-256，取前 12 位作为版本后缀。修改商品、文案、词表或标注后需重新核对分布和示例。
+- When a match exists, return `recommend`, a qualifying SKU and its listed price in English, for example “I recommend the CodeCanvas 32 at ¥589.” The item must match a record in this turn’s search results.
+- When nothing qualifies, return `no_match`, a null SKU and a clear explanation such as “No item meets all your requirements.” The prompt also asks for a requirement the shopper could relax.
+- A wrong decision, invented SKU, over-budget item, missing feature, unsupported answer or invalid output fails the turn. Passing the task requires all four turns.
+- `wrong_query` checks every search parameter and ignores tag order. `missed_update` checks only the fields that changed this turn. These diagnostics can flag a query even when the final choice passes.
 
-在仓库根目录安装依赖后运行 `pnpm exec tsx --test tests/cases.test.ts`。[测试](../tests/cases.test.ts) 另以完整对象快照校验数据，检查品类隔离和题型要求，并对全部 168 轮逐一比对原工具、严格工具和全目录判分结果。测试不调用外部模型，复现范围包括数据、检索与规则，不保证远程模型回答相同。
+Each language has its own rules for recognizing price expressions and common no-match phrases. A budget equal to the listed price, several amounts in one sentence, contradictions or unusual phrasing can fool them. Reviewers assess the explanation, extra claims and suggested alternatives separately. See [metrics and review](metric-design.md).
+
+## Reproduce the dataset checks
+
+The [runner](../src/lib/assessment/run.ts) identifies the English snapshot as `3.0-en-215adc04bc3a` and the Chinese snapshot as `3.0-zh-c41b76854411`. The suffix is the first 12 hexadecimal characters of the SHA-256 digest of `JSON.stringify([evalCases, catalog, tagLabels, categoryLabels])` using the selected language’s scenarios and dictionaries. Recheck coverage and examples after editing a prompt, label, tag or product.
+
+After installing dependencies, run the [dataset tests](../tests/cases.test.ts) from the repository root.
+
+```sh
+corepack pnpm exec tsx --test tests/cases.test.ts
+```
+
+The tests pin both language snapshots, verify that all 168 target states agree across languages, check category separation and task types, then compare both search strategies with the catalog across all 168 turns. They run locally without an API key.

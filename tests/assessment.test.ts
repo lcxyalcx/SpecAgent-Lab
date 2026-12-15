@@ -7,10 +7,13 @@ import { runExperiment, demoRequest, demoExperiment } from "../src/lib/assessmen
 import { calibration, compare, summarize } from "../src/lib/assessment/stats";
 import { experimentStore } from "../src/lib/assessment/store";
 import { runRequest } from "../src/lib/assessment/protocol";
-import { evalCases } from "../src/lib/assessment/cases";
+import { evalCases, zhEvalCases } from "../src/lib/assessment/cases";
 import type { Generate } from "../src/lib/assessment/execution";
-import type { Review, RunRequest } from "../src/lib/assessment/types";
+import type { Experiment, Review, RunRequest, StudioData } from "../src/lib/assessment/types";
 import { simulateQuery, simulateChoice } from "../src/lib/assessment/sim";
+
+import { GET, POST } from "../src/app/api/assessment/route";
+import { POST as submitReview } from "../src/app/api/assessment/review/route";
 
 const remote: RunRequest = {
   ...demoRequest,
@@ -22,13 +25,13 @@ const remote: RunRequest = {
   providerConfig: { provider: "openai", apiKey: "test-only-secret" },
 };
 
-test("两套题 × 两种策略 × 两种工具，工作流不需要凭证，所有回合都能复现", async () => {
+test("both splits, policies and tools reproduce every turn without credentials", async () => {
   for (const split of ["dev", "holdout"] as const) {
     const progress: number[] = [];
     const input = { ...demoRequest, split };
     const a = await runExperiment(input, {
       onProgress: (e) => progress.push(e.completed),
-      generate: async () => assert.fail("不应外呼"),
+      generate: async () => assert.fail("Unexpected external request"),
     });
     const b = await runExperiment({ ...input, judgeModel: undefined });
     assert.equal(a.trials.length, split === "dev" ? 48 : 120);
@@ -42,20 +45,31 @@ test("两套题 × 两种策略 × 两种工具，工作流不需要凭证，所
     assert.ok(b.trials.every((t) => !t.judge));
     assert.ok(a.trials.every((t) => t.pass === t.turns.every((u) => u.grade.pass)));
     assert.ok(!JSON.stringify(a).includes("apiKey"));
+    assert.doesNotMatch(JSON.stringify(a), /\p{Script=Han}/u);
   }
 });
 
-test("按情境配对统计、有方向的严重退化拦截、无同组自比", async () => {
+test("the English planner follows visible edits in a new conversation", () => {
+  const first = simulateQuery("Find me a portable projector under CNY 1,100 with USB.");
+  assert.deepEqual(first, { category: "projector", maxPrice: 1100, tags: ["portable", "usb"] });
+  const next = simulateQuery("Replace USB with HDMI and raise the limit to 1,250 yuan.", first);
+  assert.deepEqual(next, { category: "projector", maxPrice: 1250, tags: ["portable", "hdmi"] });
+  const last = simulateQuery("Drop the portable requirement. I can spend ¥850.", next);
+  assert.deepEqual(last, { category: "projector", maxPrice: 850, tags: ["hdmi"] });
+  assert.deepEqual(first.tags, ["portable", "usb"]);
+});
+
+test("paired comparisons guard against new critical errors and reject self-comparisons", async () => {
   const d = await runExperiment(demoRequest);
   const [a, b] = d.arms;
   const diff = compare(d, a.id, b.id);
   assert.equal(diff.total, 12);
   assert.equal(diff.bothFail + diff.bothPass + diff.fixed.length + diff.regressed.length, 12);
   assert.ok(diff.fixed.includes("dev-01"));
-  assert.equal(compare(d, b.id, a.id).decision, "阻断回归");
+  assert.equal(compare(d, b.id, a.id).decision, "Block release");
   assert.equal(compare(d, a.id, a.id).total, 0);
   assert.deepEqual(compare(d, a.id, b.id), diff);
-  assert.equal(summarize(d, a.id).dimensions["约束更新"].total, 36);
+  assert.equal(summarize(d, a.id).dimensions["Constraint updates"].total, 36);
   assert.equal(summarize(d, a.id).costPerSuccess, null);
   const demo = await demoExperiment();
   const replay = compare(demo, a.id, b.id);
@@ -65,11 +79,12 @@ test("按情境配对统计、有方向的严重退化拦截、无同组自比",
   assert.ok(replay.interval[0] < 0 && replay.interval[1] > 0);
 });
 
-test("远程协议只给当轮信息，独立评委看完整对话与工具，不见来源和标准答案", async () => {
+test("the model sees only the current context and the judge sees anonymized evidence without answer keys", async () => {
   const history = evalCases[0].turns;
   let call = 0;
   const generate: Generate = async (model, msg) => {
     const p = JSON.parse(msg.prompt);
+    assert.doesNotMatch(msg.system + msg.prompt, /\p{Script=Han}/u);
     const send = (data: unknown) => ({
       text: JSON.stringify(data),
       inputTokens: 10,
@@ -82,7 +97,10 @@ test("远程协议只给当轮信息，独立评委看完整对话与工具，�
     if (model === "model-j") {
       assert.equal(p.length, 4);
       assert.equal(p[0].candidates.length, 2);
-      return send({ rating: 0, reason: "独立软评分，不应影响硬规则" });
+      return send({
+        rating: 0,
+        reason: "The independent rating cannot change rule-based outcomes.",
+      });
     }
     const i = Math.floor(call++ / 2);
     assert.equal(p.history.length, i);
@@ -104,7 +122,7 @@ test("远程协议只给当轮信息，独立评委看完整对话与工具，�
   assert.ok(!JSON.stringify(exp).includes("test-only-secret"));
 });
 
-test("真实配置缺失、重复模型、跨集选题和错配的模型显式失败", async () => {
+test("reject missing credentials, duplicate models, mixed splits and incompatible providers", async () => {
   assert.equal(
     runRequest.safeParse({ ...remote, providerConfig: { provider: "openai" } }).success,
     false,
@@ -117,7 +135,7 @@ test("真实配置缺失、重复模型、跨集选题和错配的模型显式�
   await assert.rejects(runExperiment(demoRequest, { signal: abort.signal }));
 });
 
-test("格式异常、远端错误和评委失败保留独立标记，不回退到模拟结果", async () => {
+test("separate format, network and judge errors without falling back to local execution", async () => {
   for (const stage of ["format", "network", "judge"]) {
     const generate: Generate = async (model, msg) => {
       if (stage === "network" || model === "model-j") throw Error("test-only-secret");
@@ -141,24 +159,24 @@ test("格式异常、远端错误和评委失败保留独立标记，不回退�
     else {
       assert.equal(t.turns.length, 1);
       assert.equal(t.turns[0].grade.issues[0], stage === "format" ? "invalid_output" : "runtime");
-      assert.equal(summarize(e, t.armId).dimensions["逐轮完成"].total, 4);
+      assert.equal(summarize(e, t.armId).dimensions["Turn pass rate"].total, 4);
       assert.equal(summarize(e, t.armId).p95, 0);
     }
   }
 });
 
-test("并发盲评独立落盘，同人复评覆盖单票，首评与双人一致性使用不同分母", async () => {
+test("concurrent ratings persist independently and each reviewer gets one vote per trial", async () => {
   const dir = await mkdtemp(join(tmpdir(), "assessment-test-"));
   try {
     const store = experimentStore(dir);
     const exp = await runExperiment({ ...demoRequest, caseIds: ["dev-01"] });
     await store.save(exp);
     const trialId = exp.trials.find((t) => t.judge?.rating === 2)!.id;
-    const review: Review = { trialId, reviewer: "甲", rating: 1, note: "缺少解释" };
+    const review: Review = { trialId, reviewer: "A", rating: 1, note: "Missing rationale" };
     await store.review(exp.id, review);
     await Promise.all([
       store.review(exp.id, { ...review, rating: 0 }),
-      store.review(exp.id, { ...review, reviewer: "乙", rating: 2 }),
+      store.review(exp.id, { ...review, reviewer: "B", rating: 2 }),
     ]);
     const saved = (await store.get(exp.id))!;
     assert.equal(saved.reviews.length, 2);
@@ -173,5 +191,89 @@ test("并发盲评独立落盘，同人复评覆盖单票，首评与双人一�
     assert.equal(c.falseAccepts, 1);
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("Chinese runs plan and grade both splits in Chinese and use distinct experiment versions", async () => {
+  assert.equal(runRequest.parse(demoRequest).locale, "en");
+  assert.equal(runRequest.safeParse({ ...demoRequest, locale: "fr" }).success, false);
+  const en = await demoExperiment();
+  const zh = await demoExperiment("zh");
+  assert.equal(en.id, "demo");
+  assert.equal(zh.id, "demo-zh");
+  assert.notEqual(en.datasetVersion, zh.datasetVersion);
+  assert.notEqual(en.protocolVersion, zh.protocolVersion);
+  assert.notEqual(en.graderVersion, zh.graderVersion);
+  const dev = await runExperiment({ ...demoRequest, locale: "zh" });
+  for (const exp of [dev, zh]) {
+    assert.equal(exp.locale, "zh");
+    assert.equal(exp.trials.length, exp.split === "dev" ? 48 : 120);
+    for (const t of exp.trials) {
+      assert.equal(t.error, undefined);
+      assert.match(t.judge!.reason, /\p{Script=Han}/u);
+      const task = zhEvalCases.find((c) => c.id === t.caseId)!;
+      assert.equal(t.turns.length, 4);
+      for (const [i, turn] of t.turns.entries()) {
+        assert.equal(turn.prompt, task.turns[i].prompt);
+        assert.match(turn.choice.explanation, /\p{Script=Han}/u);
+        assert.match(turn.grade.reason, /\p{Script=Han}/u);
+      }
+    }
+  }
+  assert.equal(summarize(zh, zh.arms[0].id).dimensions["单轮通过率"].total, 120);
+  assert.match(compare(zh, zh.arms[0].id, zh.arms[1].id).decision, /\p{Script=Han}/u);
+  const first = simulateQuery("我要一台便携投影仪，预算 1100 元，需要 USB。", undefined, "zh");
+  const changed = simulateQuery("把 USB 换成 HDMI，预算降到 850 元。", first, "zh");
+  assert.deepEqual(changed, { category: "projector", maxPrice: 850, tags: ["portable", "hdmi"] });
+});
+
+test("API defaults to English, filters saved runs by language and isolates demo ballots", async () => {
+  const root = await mkdtemp(join(tmpdir(), "specagent-locales-"));
+  const previous = process.env.SPECAGENT_DATA_DIR;
+  process.env.SPECAGENT_DATA_DIR = root;
+  const url = "http://localhost/api/assessment";
+  const get = async (query = ""): Promise<StudioData> =>
+    (await GET(new Request(url + query))).json();
+  const request = (body: unknown) =>
+    new Request(url, { method: "POST", body: JSON.stringify(body) });
+  try {
+    const en = await get();
+    const zh = await get("?locale=zh");
+    assert.equal(en.demo.locale, "en");
+    assert.equal(zh.demo.locale, "zh");
+    assert.deepEqual(en.cases, evalCases);
+    assert.deepEqual(zh.cases, zhEvalCases);
+    assert.equal((await GET(new Request(url + "?locale=other"))).status, 400);
+    assert.equal((await POST(request({ ...demoRequest, locale: "other" }))).status, 400);
+    for (const locale of ["en", "zh"] as const) {
+      const response = await POST(request({ ...demoRequest, locale, caseIds: ["dev-01"] }));
+      assert.equal(response.status, 200);
+      const complete = JSON.parse((await response.text()).trim().split("\n").at(-1)!);
+      assert.equal(complete.type, "complete");
+      const exp: Experiment = complete.experiment;
+      const data = locale === "en" ? en : zh;
+      assert.equal(exp.locale, locale);
+      assert.equal(exp.trials[0].turns[0].prompt, data.cases[0].turns[0].prompt);
+      const saved = await GET(new Request(url + "?id=" + exp.id));
+      assert.deepEqual(await saved.json(), exp);
+    }
+    assert.deepEqual(
+      (await get()).history.map((r) => r.locale),
+      ["en"],
+    );
+    assert.deepEqual(
+      (await get("?locale=zh")).history.map((r) => r.locale),
+      ["zh"],
+    );
+    const review = { reviewer: "A", trialId: zh.demo.trials[0].id, rating: 1, note: "复核" };
+    assert.equal((await submitReview(request({ id: "demo", review }))).status, 404);
+    assert.equal((await submitReview(request({ id: "demo-zh", review }))).status, 200);
+    assert.deepEqual((await get()).demo.reviews, []);
+    assert.deepEqual((await get("?locale=zh")).demo.reviews, [review]);
+    await assert.rejects(experimentStore().save(zh.demo), /Invalid experiment ID/);
+  } finally {
+    if (previous === undefined) delete process.env.SPECAGENT_DATA_DIR;
+    else process.env.SPECAGENT_DATA_DIR = previous;
+    await rm(root, { recursive: true, force: true });
   }
 });

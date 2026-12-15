@@ -1,3 +1,4 @@
+import { translate, type Locale } from "@/lib/locale";
 import { PrismaClient } from "@prisma/client";
 
 import {
@@ -15,7 +16,7 @@ const DATABASE_OPERATION_TIMEOUT_MS = 3_000;
 
 let databaseStateCache:
   | {
-      state: DatabaseState;
+      state: Record<Locale, DatabaseState>;
       expiresAt: number;
     }
   | undefined;
@@ -51,46 +52,43 @@ export function getPrisma(): PrismaClient {
   return globalForPrisma.prisma;
 }
 
-export async function getDatabaseState(options?: {
-  force?: boolean;
-}): Promise<DatabaseState> {
+export async function getDatabaseState(options?: { force?: boolean; locale?: Locale } | Locale): Promise<DatabaseState> {
+  const { force, locale = "en" } = typeof options === "string" ? { locale: options } : options ?? {};
   if (!isDatabaseConfigured()) {
-    return buildDatabaseState(
-      "not_configured",
-      "当前尚未配置 DATABASE_URL，因此运行结果无法持久化。",
-    );
+    return buildDatabaseState("not_configured", null, locale);
   }
 
   const now = Date.now();
 
   if (
-    !options?.force &&
+    !force &&
     databaseStateCache &&
     databaseStateCache.expiresAt > now
   ) {
-    return databaseStateCache.state;
+    return databaseStateCache.state[locale];
   }
 
   try {
     const prisma = getPrisma();
     await withDatabaseTimeout(prisma.$queryRaw`SELECT 1`);
 
-    const state = buildDatabaseState("ready");
+    const ready = buildDatabaseState("ready");
+    const state = { en: ready, zh: ready };
     databaseStateCache = {
       state,
       expiresAt: now + DATABASE_STATE_TTL_MS,
     };
-    return state;
+    return state[locale];
   } catch (error) {
-    const state = buildDatabaseState(
-      "unavailable",
-      formatDatabaseError(error),
-    );
+    const state = {
+      en: buildDatabaseState("unavailable", formatDatabaseError(error)),
+      zh: buildDatabaseState("unavailable", formatDatabaseError(error, "zh")),
+    };
     databaseStateCache = {
       state,
       expiresAt: now + DATABASE_STATE_TTL_MS,
     };
-    return state;
+    return state[locale];
   }
 }
 
@@ -123,7 +121,8 @@ export async function withDatabaseTimeout<T>(
   }
 }
 
-export function formatDatabaseError(error: unknown) {
+export function formatDatabaseError(error: unknown, locale: Locale = "en") {
+  const t = translate(locale);
   const message =
     error instanceof Error
       ? error.message
@@ -135,20 +134,20 @@ export function formatDatabaseError(error: unknown) {
     /Can't reach database server at `([^`]+)`/,
   );
   if (unreachableMatch) {
-    return `已检测到 DATABASE_URL，但当前无法连接到数据库服务器 ${unreachableMatch[1]}。请确认数据库实例已启动，并且当前连接串可从应用运行环境访问。`;
+    return t(`Could not reach ${unreachableMatch[1]}. Check that the database is running and accessible from this server.`, `无法连接 ${unreachableMatch[1]}，请检查数据库是否正常运行，以及当前服务器能否访问。`);
   }
 
   if (/authentication/i.test(message) || /password/i.test(message)) {
-    return "已检测到 DATABASE_URL，但数据库认证失败。请检查连接串中的用户名、密码和访问权限。";
+    return t("Database authentication failed. Check the credentials and permissions for DATABASE_URL.", "数据库验证失败，请检查 DATABASE_URL 中的账号、密码和权限。");
   }
 
   if (/DATABASE_URL is not set/i.test(message)) {
-    return "当前尚未配置 DATABASE_URL，因此运行结果无法持久化。";
+    return t("Set DATABASE_URL to save runs to the database.", "设置 DATABASE_URL 后即可将结果保存到数据库。");
   }
 
   if (/timed out after \d+ms/i.test(message)) {
-    return "已检测到 DATABASE_URL，但数据库连接在超时时间内没有响应。系统会尽快回退到本地文件存储，请同时检查数据库网络和实例状态。";
+    return t("The database connection timed out. The app will try local files. Check the server and network.", "数据库连接超时，将尝试使用本地文件。请检查数据库服务和网络。");
   }
 
-  return "已检测到 DATABASE_URL，但当前无法读取数据库。请确认数据库服务可达，并检查连接串、网络权限和迁移状态。";
+  return t("Could not read the database. Check DATABASE_URL, network access and migration status.", "无法读取数据库，请检查 DATABASE_URL、网络连接和迁移状态。");
 }

@@ -1,3 +1,5 @@
+import { translate, type Locale } from "@/lib/locale";
+
 export type DatabaseStatus = "ready" | "not_configured" | "unavailable";
 
 export type DatabaseState = {
@@ -10,12 +12,16 @@ export type DatabaseState = {
 export function buildDatabaseState(
   status: DatabaseStatus,
   message: string | null = null,
+  locale: Locale = "en",
 ): DatabaseState {
+  const t = translate(locale);
   return {
     status,
     configured: status !== "not_configured",
     available: status === "ready",
-    message,
+    message: message ?? (status === "not_configured"
+      ? t("Set DATABASE_URL to save runs to the database.", "设置 DATABASE_URL 后即可将结果保存到数据库。")
+      : null),
   };
 }
 

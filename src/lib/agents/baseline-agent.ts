@@ -37,6 +37,7 @@ const MAX_AGENT_OUTPUT_TOKENS = 320;
 export type EnabledToolName = keyof typeof specAgentTools;
 
 export type BaselineAgentInput = {
+ locale?: import("@/lib/locale").Locale;
   systemPrompt: string;
   userPrompt: string;
   conversation?: ConversationMessage[];

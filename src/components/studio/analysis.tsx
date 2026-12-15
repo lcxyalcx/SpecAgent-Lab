@@ -1,3 +1,5 @@
+import { useLocale } from "@/components/locale";
+import { studioLabels } from "./labels";
 import { useState } from "react";
 import {
   ArrowDown,
@@ -11,11 +13,11 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { compare, changeLabels, issueLabels, summarize } from "@/lib/assessment/stats";
+import { compare, summarize } from "@/lib/assessment/stats";
 import { getProviderLabel } from "@/lib/ai/catalog";
 import type { Comparison, EvalCase, ExperimentSummary, Experiment } from "@/lib/assessment/types";
-import { armName, date, pct, pp, queryLabel, splits, time, usd, type ViewData } from "./labels";
-import { Action, Heading, Panel, Pick, Popup, Tag } from "./ui";
+import { pct, time, usd, type ViewData } from "./labels";
+import { Action, Heading, Panel, Pick, Tag } from "./ui";
 import "./paired.css";
 
 export function History({
@@ -27,35 +29,44 @@ export function History({
   exp: Experiment;
   open: (id: string) => void;
 }) {
+  const { locale } = useLocale();
+  const { splits, armName, date, countLabel, tr } = studioLabels(locale);
+
   const [q, search] = useState("");
   const visible = history.filter((e) =>
     [e.name, e.id, ...e.arms.map(armName)].join(" ").toLowerCase().includes(q.trim().toLowerCase()),
   );
   return (
     <>
-      <Heading title="实验记录" info="打开一条记录，即可在同一批题目上比较实验组或继续盲评。">
+      <Heading
+        title={tr("Experiment history", "实验记录")}
+        info={tr(
+          "Open a product evaluation to see its results or resume a review.",
+          "打开一次实验，查看结果或继续盲评。",
+        )}
+      >
         <label className="ev-search">
           <Search size={15} />
           <input
             type="search"
-            aria-label="搜索实验"
-            placeholder="搜索名称、模型或 ID"
+            aria-label={tr("Search experiments", "搜索实验")}
+            placeholder={tr("Search by name, model or ID", "搜索实验名、模型或编号")}
             value={q}
             onChange={(e) => search(e.target.value)}
           />
         </label>
       </Heading>
-      <Panel title={visible.length + " 个实验"}>
+      <Panel title={countLabel(visible.length, "experiment")}>
         <div className="ev-scroll">
           <table>
             <thead>
               <tr>
-                <th>实验名称</th>
-                <th>来源</th>
-                <th>数据分区</th>
-                <th>题目 × 实验组</th>
-                <th>创建时间</th>
-                <th>操作</th>
+                <th>{tr("Experiment", "实验名称")}</th>
+                <th>{tr("Provider", "服务商")}</th>
+                <th>{tr("Split", "分区")}</th>
+                <th>{tr("Tasks × groups", "题数 × 组数")}</th>
+                <th>{tr("Created", "创建时间")}</th>
+                <th>{tr("Actions", "操作")}</th>
               </tr>
             </thead>
             <tbody>
@@ -65,10 +76,10 @@ export function History({
                     <button className="ev-link" onClick={() => open(e.id)}>
                       {e.name}
                     </button>
-                    {exp.id === e.id && <Tag tone="good">当前</Tag>}
+                    {exp.id === e.id && <Tag tone="good">{tr("Active", "当前")}</Tag>}
                     <small>{e.id}</small>
                   </td>
-                  <td>{e.provider === "lab_sim" ? "本地模拟" : getProviderLabel(e.provider)}</td>
+                  <td>{e.provider === "lab_sim" ? "Lab Sim" : getProviderLabel(e.provider)}</td>
                   <td>{splits[e.split]}</td>
                   <td>
                     {e.caseIds.length} × {e.arms.length}
@@ -76,7 +87,7 @@ export function History({
                   <td>{date(e.createdAt)}</td>
                   <td>
                     <Action onClick={() => open(e.id)}>
-                      打开
+                      {tr("Open", "打开")}
                       <ArrowRight size={14} />
                     </Action>
                   </td>
@@ -85,130 +96,18 @@ export function History({
             </tbody>
           </table>
         </div>
-        {!visible.length && <div className="ev-pad">没有匹配的记录。</div>}
-      </Panel>
-    </>
-  );
-}
-
-export function Dataset({
-  cases,
-  create,
-}: {
-  cases: EvalCase[];
-  create: (task: EvalCase) => void;
-}) {
-  const [split, setSplit] = useState("dev");
-  const [change, setChange] = useState("");
-  const [task, setTask] = useState<EvalCase>();
-  const part = cases.filter((c) => c.split === split);
-  const visible = part.filter((c) => !change || c.change === change);
-  return (
-    <>
-      <Heading
-        title="多轮商品推荐"
-        info={`${cases.length} 道题 · 每题 4 轮 · 所有轮次通过才算会话成功`}
-      >
-        <div className="ev-row">
-          <Pick
-            aria-label="切换数据分区"
-            value={split}
-            onPick={(v) => {
-              setSplit(v);
-              setChange("");
-            }}
-          >
-            {Object.entries(splits).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v} · {cases.filter((c) => c.split === k).length} 题
-              </option>
-            ))}
-          </Pick>
-          <Pick aria-label="筛选约束变化" value={change} onPick={setChange}>
-            <option value="">全部类型</option>
-            {[...new Set(part.map((c) => c.change))].map((k) => (
-              <option key={k} value={k}>
-                {changeLabels[k]}
-              </option>
-            ))}
-          </Pick>
-        </div>
-      </Heading>
-      <Panel title={"题目列表 · " + visible.length}>
-        {split === "holdout" && (
-          <p className="ev-sub">
-            仅用于内部复测。查看题目或据此调整方案后，请另选独立样本验证泛化效果。
-          </p>
+        {!visible.length && (
+          <div className="ev-pad">
+            {tr(
+              "No matches. Try a model or experiment name.",
+              "没有匹配的实验，请换个模型名或实验名。",
+            )}
+          </div>
         )}
-        <div className="ev-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>题目 ID</th>
-                <th>场景</th>
-                <th>约束变化</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((c) => (
-                <tr key={c.id}>
-                  <td>
-                    <code>{c.id}</code>
-                  </td>
-                  <td>
-                    <button className="ev-link" onClick={() => setTask(c)}>
-                      {c.title}
-                    </button>
-                  </td>
-                  <td>
-                    <Tag>{changeLabels[c.change]}</Tag>
-                  </td>
-                  <td>
-                    <Action quiet onClick={() => setTask(c)}>
-                      题目详情
-                      <ArrowRight size={14} />
-                    </Action>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       </Panel>
-      {task && (
-        <Popup title={task.title} close={() => setTask(undefined)}>
-          <p className="ev-muted">
-            {task.id} · {splits[task.split]} · {changeLabels[task.change]}
-          </p>
-          {task.turns.map(({ prompt, target }, i) => (
-            <div className="ev-box" key={i}>
-              <b>第 {i + 1} 轮</b>
-              <p>{prompt}</p>
-              <p className="ev-muted">目标约束　{queryLabel(target)}</p>
-            </div>
-          ))}
-          <Action
-            primary
-            onClick={() => {
-              create(task);
-              setTask(undefined);
-            }}
-          >
-            用这道题新建实验
-          </Action>
-        </Popup>
-      )}
     </>
   );
 }
-
-const outcomes = {
-  fixed: { label: "修复", icon: ArrowUp },
-  regressed: { label: "退化", icon: ArrowDown },
-  bothPass: { label: "均通过", icon: Check },
-  bothFail: { label: "均失败", icon: X },
-} as const;
 
 function PairMap({
   exp,
@@ -223,6 +122,15 @@ function PairMap({
   cases: EvalCase[];
   diff: Comparison;
 }) {
+  const { locale } = useLocale();
+  const { issueLabels, turnLabel, tr } = studioLabels(locale);
+
+  const outcomes = {
+    fixed: { label: tr("Fixed", "修复"), icon: ArrowUp },
+    regressed: { label: tr("Regressed", "退化"), icon: ArrowDown },
+    bothPass: { label: tr("Both passed", "都通过"), icon: Check },
+    bothFail: { label: tr("Both failed", "都失败"), icon: X },
+  } as const;
   const [preview, setPreview] = useState<string>();
   const index = (id: string) =>
     new Map(exp.trials.filter((t) => t.armId === id).map((t) => [t.caseId, t]));
@@ -242,7 +150,7 @@ function PairMap({
     const trial = state === "fixed" ? a : b;
     const failure = trial.turns.find((turn) => !turn.grade.pass);
     const issue = failure?.grade.issues[0];
-    const reason = trial.error ? "执行异常" : issue ? issueLabels[issue] : "";
+    const reason = trial.error ? tr("Run failed", "运行失败") : issue ? issueLabels[issue] : "";
     return [
       {
         id,
@@ -250,7 +158,11 @@ function PairMap({
         title: cases.find((c) => c.id === id)?.title ?? id,
         critical: diff.newSevere.includes(id),
         detail: failure
-          ? (trial === a ? "基线" : "候选") + "第 " + failure.turn + " 轮 · " + reason
+          ? (trial === a ? tr("Baseline", "基线组") : tr("Candidate", "候选组")) +
+            " · " +
+            turnLabel(failure.turn) +
+            " · " +
+            reason
           : outcomes[state].label,
         open: () => inspect({ all: true, caseId: id, armId: trial.armId }),
       },
@@ -258,11 +170,14 @@ function PairMap({
   });
   const initial = diff.newSevere[0] ?? diff.regressed[0] ?? diff.fixed[0];
   const selected = tiles.find((t) => t.id === (preview ?? initial)) ?? tiles[0];
-  if (!selected) return <p className="ev-muted">当前实验组没有可配对的会话。</p>;
+  if (!selected)
+    return (
+      <p className="ev-muted">{tr("No shared tasks in these groups.", "两组没有共同任务。")}</p>
+    );
   return (
     <div className="ev-pm">
       <div className="ev-pm-head">
-        <h2>逐题对照</h2>
+        <h2>{tr("Outcomes by task", "逐题结果")}</h2>
         <div className="ev-pm-key">
           {Object.entries(outcomes).map(([state, { label, icon: Icon }]) => (
             <span key={state} data-outcome={state}>
@@ -277,7 +192,10 @@ function PairMap({
       <div
         className={"ev-pm-grid" + (tiles.length <= 12 ? " ev-pm-small" : "")}
         role="group"
-        aria-label="每格对应一道题。用方向键浏览，按回车查看诊断"
+        aria-label={tr(
+          "Each tile represents one task. Use arrow keys to browse and Enter to review.",
+          "每格代表一道题，用方向键浏览，按回车查看详情。",
+        )}
       >
         {tiles.map((tile, i) => {
           const { icon: Icon, label } = outcomes[tile.state];
@@ -291,12 +209,12 @@ function PairMap({
                 tile.id,
                 tile.title,
                 label,
-                tile.critical && "新增无解误荐",
+                tile.critical && tr("New false recommendations", "新增无解误荐"),
                 tile.detail !== label && tile.detail,
-                "查看诊断",
+                tr("Review task", "查看任务"),
               ]
                 .filter(Boolean)
-                .join("，")}
+                .join(", ")}
               tabIndex={tile === selected ? 0 : -1}
               style={{ animationDelay: i * 6 + "ms" }}
               onMouseEnter={() => setPreview(tile.id)}
@@ -328,10 +246,12 @@ function PairMap({
         <span>
           <code>{selected.id}</code>
           <b>{selected.title}</b>
-          <span>{selected.critical ? "新增无解误荐" : selected.detail}</span>
+          <span>
+            {selected.critical ? tr("New false recommendations", "新增无解误荐") : selected.detail}
+          </span>
         </span>
         <strong>
-          案例诊断 <ArrowRight size={14} />
+          {tr("Case review", "案例诊断")} <ArrowRight size={14} />
         </strong>
       </button>
     </div>
@@ -339,6 +259,9 @@ function PairMap({
 }
 
 function Difference({ value }: { value: number | null }) {
+  const { locale } = useLocale();
+  const { pp } = studioLabels(locale);
+
   if (value == null) return "—";
   return (
     <span className={value > 0 ? "ev-pm-up" : value < 0 ? "ev-pm-down" : ""}>{pp(value)}</span>
@@ -346,47 +269,55 @@ function Difference({ value }: { value: number | null }) {
 }
 
 export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cases: EvalCase[] }) {
+  const { locale } = useLocale();
+  const { splits, armName, countLabel, pp, tr } = studioLabels(locale);
+
   const { base, candidate } = pair;
   if (!base)
     return (
-      <Panel title="需要两个实验组">
+      <Panel title={tr("One group only", "当前只有一组结果")}>
         <div className="ev-pad ev-stack">
-          <p>当前实验只有一组。请新建实验，选择两个模型或两种工具版本。</p>
+          <p>
+            {tr(
+              "Choose an experiment with multiple groups, or run two models or retrieval strategies on the same tasks.",
+              "请选择多组实验，或在同一批任务上运行两种模型或检索策略。",
+            )}
+          </p>
           <div>
             <a className="ev-btn" href="#history">
-              切换实验
+              {tr("Switch experiment", "切换实验")}
               <ArrowRight size={14} />
             </a>
           </div>
         </div>
       </Panel>
     );
-  const diff = compare(exp, base.id, candidate.id);
-  const a = summarize(exp, base.id);
-  const b = summarize(exp, candidate.id);
+  const diff = compare(exp, base.id, candidate.id, locale);
+  const a = summarize(exp, base.id, locale);
+  const b = summarize(exp, candidate.id, locale);
   const incomplete = diff.total !== exp.caseIds.length;
   const warn = incomplete || a.errors + b.errors > 0 || diff.newSevere.length > 0;
   const Signal = warn ? TriangleAlert : Radar;
   const groups = (
     [
-      { label: "修复", ids: diff.fixed, tone: "good" },
-      { label: "退化", ids: diff.regressed, tone: "bad" },
-      { label: "新增无解误荐", ids: diff.newSevere, tone: "warn" },
+      { label: tr("Fixed", "修复"), ids: diff.fixed, tone: "good" },
+      { label: tr("Regressed", "退化"), ids: diff.regressed, tone: "bad" },
+      { label: tr("New false recommendations", "新增无解误荐"), ids: diff.newSevere, tone: "warn" },
     ] as const
   ).filter((g) => g.ids.length);
   return (
     <>
       <Heading
-        title="同题配对比较"
-        info={exp.name + " · " + splits[exp.split] + " · " + diff.total + " 对会话"}
+        title={tr("Compare", "对比分析")}
+        info={exp.name + " · " + splits[exp.split] + " · " + countLabel(diff.total, "paired task")}
       >
         <a className="ev-btn" href="#history">
-          切换实验
+          {tr("Switch experiment", "切换实验")}
         </a>
       </Heading>
       <div className="ev-pair ev-pm-controls">
         <label>
-          基线
+          {tr("Baseline", "基线组")}
           <Pick
             value={base.id}
             onPick={(id) => setPair({ base: exp.arms.find((a) => a.id === id)!, candidate })}
@@ -399,13 +330,13 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
           </Pick>
         </label>
         <Action
-          aria-label="交换基线和候选"
+          aria-label={tr("Swap baseline and candidate", "交换基线组和候选组")}
           onClick={() => setPair({ base: candidate, candidate: base })}
         >
           <ArrowLeftRight size={16} />
         </Action>
         <label>
-          候选
+          {tr("Candidate", "候选组")}
           <Pick
             value={candidate.id}
             onPick={(id) => setPair({ candidate: exp.arms.find((a) => a.id === id)!, base })}
@@ -421,13 +352,13 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
       <Panel className="ev-pm-board">
         <div className="ev-pm-content">
           <div className="ev-pm-summary">
-            <h2>会话通过率变化</h2>
+            <h2>{tr("Change in pass rate", "通过率变化")}</h2>
             <b>
               <Difference value={diff.total ? diff.delta : null} />
             </b>
             {[
-              { label: "基线", hits: diff.bothPass + diff.regressed.length },
-              { label: "候选", hits: diff.bothPass + diff.fixed.length },
+              { label: tr("Baseline", "基线组"), hits: diff.bothPass + diff.regressed.length },
+              { label: tr("Candidate", "候选组"), hits: diff.bothPass + diff.fixed.length },
             ].map(({ label, hits }) => (
               <div className="ev-pm-bar" key={label}>
                 <span>{label}</span>
@@ -442,10 +373,14 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
             ))}
             <p className="ev-muted">
               {diff.total <= 1 || diff.interval[0] === diff.interval[1] ? (
-                "样本或差异不足，区间不可解释"
+                tr(
+                  "Too few tasks or too little variation to estimate an interval.",
+                  "样本或结果差异不足，无法估计区间。",
+                )
               ) : (
                 <>
-                  95% 区间　{pp(diff.interval[0])} 至 {pp(diff.interval[1])}
+                  {tr("95% CI", "95% 置信区间")} {pp(diff.interval[0])} {tr("to", "至")}{" "}
+                  {pp(diff.interval[1])}
                 </>
               )}
             </p>
@@ -469,20 +404,25 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
             {diff.reason}
             {incomplete && (
               <p>
-                仅显示 {diff.total} 对完整配对，{exp.caseIds.length - diff.total} 题未配齐。
+                {tr("Paired results", "已配对")} · {diff.total} / {exp.caseIds.length}
               </p>
             )}
             {base.strategy !== candidate.strategy && base.model !== candidate.model && (
-              <p>模型与工具同时变化，无法单独归因。</p>
+              <p>
+                {tr(
+                  "Both the model and the tool changed, so this comparison cannot separate their effects.",
+                  "模型和检索策略同时改变，无法单独归因。",
+                )}
+              </p>
             )}
           </div>
         </div>
       </Panel>
       <Panel
-        title="变化案例"
+        title={tr("What changed", "结果发生变化的任务")}
         actions={
           <Action quiet onClick={() => inspect({ all: true })}>
-            所有案例
+            {tr("All tasks", "全部任务")}
             <ArrowRight size={14} />
           </Action>
         }
@@ -490,7 +430,12 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
         <div className="ev-pad ev-pm-changes">
           {!groups.length && (
             <p className="ev-muted">
-              {diff.total ? "已配对的会话通过状态一致，没有新增无解误荐。" : "暂无完整配对。"}
+              {diff.total
+                ? tr(
+                    "No task changed outcome or gained a false recommendation.",
+                    "所有任务的结果都没变，也没有新增无解误荐。",
+                  )
+                : tr("No shared tasks to compare.", "没有可比较的共同任务。")}
             </p>
           )}
           {groups.map((g) => (
@@ -521,20 +466,20 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
           ))}
         </div>
       </Panel>
-      <Panel title="分项表现" className="ev-pm-metrics">
+      <Panel title={tr("Metrics", "分项指标")} className="ev-pm-metrics">
         <div className="ev-scroll">
           <table>
             <thead>
               <tr>
-                <th>评测指标</th>
-                <th>基线</th>
-                <th>候选</th>
-                <th>变化</th>
+                <th>{tr("Metric", "指标")}</th>
+                <th>{tr("Baseline", "基线组")}</th>
+                <th>{tr("Candidate", "候选组")}</th>
+                <th>{tr("Change", "变化")}</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>会话通过率</td>
+                <td>{tr("Task pass rate", "任务通过率")}</td>
                 <td>{a.total ? pct(a.passRate) : "—"}</td>
                 <td>{b.total ? pct(b.passRate) : "—"}</td>
                 <td>
@@ -569,13 +514,13 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
                 );
               })}
               <tr>
-                <td>P95 耗时</td>
+                <td>{tr("P95 latency", "P95 延迟")}</td>
                 <td>{time(a.p95)}</td>
                 <td>{time(b.p95)}</td>
                 <td>{a.p95 && b.p95 ? Math.round(b.p95 - a.p95) + " ms" : "—"}</td>
               </tr>
               <tr>
-                <td>每次成功成本</td>
+                <td>{tr("Cost per pass", "每次通过成本")}</td>
                 <td>{usd(a.costPerSuccess)}</td>
                 <td>{usd(b.costPerSuccess)}</td>
                 <td>
@@ -588,7 +533,10 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
           </table>
         </div>
         <p className="ev-foot">
-          pp 表示百分点。按整道题配对重采样 2,000 次估计区间。分项括号中为命中数 / 适用轮数。
+          {tr(
+            "pp = percentage points. The interval uses 2,000 paired bootstrap samples. Counts show correct turns out of eligible turns.",
+            "置信区间采用 2,000 次配对自助抽样估计。分项计数为正确轮数 / 适用轮数。",
+          )}
         </p>
       </Panel>
     </>

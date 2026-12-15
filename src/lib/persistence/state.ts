@@ -1,3 +1,5 @@
+import { translate, type Locale } from "@/lib/locale";
+
 export type StorageTarget = "database" | "file" | "mixed" | "none";
 
 export type StorageInfo = {
@@ -11,16 +13,19 @@ function isEphemeralFileStorage() {
   return process.env.VERCEL === "1";
 }
 
-function defaultFileMessage(ephemeral: boolean) {
+function defaultFileMessage(ephemeral: boolean, locale: Locale) {
+  const t = translate(locale);
   return ephemeral
-    ? "当前结果已回退保存到运行实例的临时文件。在当前实例存活期间，/runs/[id] 与结果总览仍可继续查看；实例重启或扩缩容后，这些记录可能丢失。"
-    : "当前结果已回退保存到项目本地文件。即使没有 PostgreSQL，也可以继续在 /runs/[id] 与结果总览中查看历史记录。";
+    ? t("Temporary files are available in Run details and Dashboard on this instance. Restarting or scaling may erase them.", "可在当前实例的运行详情和评测结果页中查看临时文件。服务重启或扩容后，文件可能丢失。")
+    : t("Run details and Dashboard can read local files without a PostgreSQL connection.", "无需连接 PostgreSQL，运行详情和评测结果页都能读取本地文件。");
 }
 
 export function buildStorageInfo(
   target: StorageTarget,
   message?: string | null,
+  locale: Locale = "en",
 ): StorageInfo {
+  const t = translate(locale);
   const ephemeral = target === "file" || target === "mixed"
     ? isEphemeralFileStorage()
     : false;
@@ -28,10 +33,10 @@ export function buildStorageInfo(
   if (target === "database") {
     return {
       target,
-      label: "数据库",
+      label: t("Database", "数据库"),
       message:
         message ??
-        "当前结果已保存到数据库，可直接在 /runs/[id] 和结果总览中继续查看。",
+        t("Open Run details or Dashboard to review the saved results.", "结果已保存，可在运行详情或评测结果页中查看。"),
       ephemeral: false,
     };
   }
@@ -39,8 +44,8 @@ export function buildStorageInfo(
   if (target === "file") {
     return {
       target,
-      label: ephemeral ? "临时文件" : "本地文件",
-      message: message ?? defaultFileMessage(ephemeral),
+      label: ephemeral ? t("Temporary files", "临时文件") : t("Local files", "本地文件"),
+      message: message ?? defaultFileMessage(ephemeral, locale),
       ephemeral,
     };
   }
@@ -48,18 +53,18 @@ export function buildStorageInfo(
   if (target === "mixed") {
     return {
       target,
-      label: ephemeral ? "数据库 + 临时文件" : "数据库 + 本地文件",
+      label: ephemeral ? t("Database + temporary files", "数据库和临时文件") : t("Database + local files", "数据库和本地文件"),
       message:
         message ??
-        `本次结果部分写入数据库，部分因数据库异常回退到${ephemeral ? "临时文件" : "本地文件"}。`,
+        t(`Some runs were saved to the database. The rest were saved to ${ephemeral ? "temporary files" : "local files"} when the database was unavailable.`, `部分结果保存在数据库，其余结果在数据库不可用时保存到了${ephemeral ? "临时文件" : "本地文件"}。`),
       ephemeral,
     };
   }
 
   return {
     target: "none",
-    label: "未保存",
-    message: message ?? "当前结果未能成功持久化，刷新后可能丢失。",
+    label: t("Not saved", "未保存"),
+    message: message ?? t("Could not save the results. Copy them before refreshing.", "结果未能保存，请在刷新前复制。"),
     ephemeral: false,
   };
 }

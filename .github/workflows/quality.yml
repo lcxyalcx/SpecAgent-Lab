@@ -24,5 +24,7 @@ jobs:
       - run: pnpm test
       - run: pnpm run eval --split dev
       - run: pnpm run eval --split holdout
+      - run: pnpm run eval --locale zh --split dev
+      - run: pnpm run eval --locale zh --split holdout
       - run: pnpm run verify:spec-workflow --all
       - run: pnpm run build
