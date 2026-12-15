@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { ArrowRight, CircleCheck, CircleX, Clock3, Coins, GitCompareArrows } from "lucide-react";
-import { issueLabels, summarize } from "@/lib/assessment/stats";
+import { useMemo, useState } from "react";
+import { ArrowRight, ArrowUpRight, GitCompareArrows, ChevronRight } from "lucide-react";
+import { compare, issueLabels, summarize } from "@/lib/assessment/stats";
 import type { Arm, Experiment, Issue, Summary } from "@/lib/assessment/types";
 import {
   armName,
@@ -17,14 +17,13 @@ import {
   type Pair,
   type ViewData,
 } from "./labels";
-import { Action, Heading, Panel, Pick, Tag } from "./ui";
+import { Action, Panel, Pick, Tag } from "./ui";
 
 function Metrics({ summary, baseline }: { summary: Summary; baseline?: Summary }) {
   const items = [
     {
       label: "会话通过率",
       value: pct(summary.passRate),
-      icon: CircleCheck,
       detail: baseline ? (
         <span className={summary.passRate >= baseline.passRate ? "ev-up" : "ev-down"}>
           {pp(summary.passRate - baseline.passRate)} <span className="ev-muted">较基线</span>
@@ -36,30 +35,28 @@ function Metrics({ summary, baseline }: { summary: Summary; baseline?: Summary }
     {
       label: "失败案例",
       value: summary.total - summary.passed,
-      icon: CircleX,
-      detail: "共 " + summary.total + " 条会话 · " + summary.errors + " 次异常",
+      detail:
+        "共 " +
+        summary.total +
+        " 条会话" +
+        (summary.errors ? " · " + summary.errors + " 次异常" : ""),
     },
     {
       label: "P95 耗时",
       value: time(summary.p95),
-      icon: Clock3,
       detail: "P50  " + time(summary.p50),
     },
     {
       label: "平均用量",
       value: summary.avgTokens?.toLocaleString() ?? "—",
-      icon: Coins,
       detail: "tokens / 会话",
     },
   ];
   return (
     <div className="ev-metrics">
-      {items.map(({ label, value, icon: Icon, detail }) => (
+      {items.map(({ label, value, detail }) => (
         <div key={label}>
-          <span>
-            <Icon size={16} />
-            {label}
-          </span>
+          <span>{label}</span>
           <b>{value}</b>
           <div>{detail}</div>
         </div>
@@ -111,7 +108,7 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
           </span>
         ))}
       </div>
-      <div className="ev-chart" onMouseLeave={() => setHover(null)}>
+      <div className="ev-chart" key={mode + pair.candidate.id} onMouseLeave={() => setHover(null)}>
         {[0, 1, 2, 3, 4].map((i) => (
           <div key={i} className="ev-gridline" style={{ top: i * 25 + "%" }}>
             <span>{Math.round((1 - i * step) * 100)}%</span>
@@ -120,8 +117,8 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
         <svg viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <linearGradient id="ev-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop stopColor="#10a594" stopOpacity=".18" />
-              <stop offset="1" stopColor="#10a594" stopOpacity=".015" />
+              <stop stopColor="#c76540" stopOpacity=".18" />
+              <stop offset="1" stopColor="#c76540" stopOpacity=".015" />
             </linearGradient>
           </defs>
           {series.map(({ arm, candidate, values }) => {
@@ -131,9 +128,9 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
                 {candidate && <path d={line + " L300 100 H0Z"} fill="url(#ev-fill)" />}
                 <path
                   d={line}
-                  stroke={candidate ? "#0b9988" : "#8585d6"}
+                  stroke={candidate ? "var(--accent-ink)" : "var(--baseline)"}
                   vectorEffect="non-scaling-stroke"
-                  strokeWidth="2.4"
+                  strokeWidth="2.1"
                   strokeDasharray={candidate ? undefined : "5 5"}
                   fill="none"
                 />
@@ -179,17 +176,18 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
 }
 
 const palette = [
-  "#0c9586",
-  "#8885d6",
-  "#ecaa5a",
-  "#ec7a76",
-  "#639fd7",
-  "#c382be",
-  "#6691a3",
-  "#90b677",
-  "#989fab",
+  "#c76746",
+  "#6b8176",
+  "#cd9849",
+  "#817692",
+  "#588594",
+  "#987258",
+  "#626966",
+  "#93a267",
+  "#aea9a0",
 ];
 function Errors({ exp, inspect }: Pick<ViewData, "exp" | "inspect">) {
+  const [focus, setFocus] = useState<Issue | null>(null);
   const counts = new Map<Issue, number>();
   for (const trial of exp.trials.filter((t) => !t.pass)) {
     const issue = primaryIssue(trial);
@@ -199,7 +197,8 @@ function Errors({ exp, inspect }: Pick<ViewData, "exp" | "inspect">) {
   const total = data.reduce((s, entry) => s + entry[1], 0);
   const segments = data.map(([, n], i) => {
     const before = data.slice(0, i).reduce((s, entry) => s + entry[1], 0);
-    return `${palette[i]} ${(100 * before) / total}% ${(100 * (before + n)) / total - (data.length > 1 ? 0.65 : 0)}%, white 0 ${(100 * (before + n)) / total}%`;
+    const color = focus && data[i][0] !== focus ? "#e9e6df" : palette[i];
+    return `${color} ${(100 * before) / total}% ${(100 * (before + n)) / total - (data.length > 1 ? 0.65 : 0)}%, white 0 ${(100 * (before + n)) / total}%`;
   });
   return (
     <Panel
@@ -211,19 +210,27 @@ function Errors({ exp, inspect }: Pick<ViewData, "exp" | "inspect">) {
         </Action>
       }
     >
-      <div className="ev-sub">全部实验组 · 按每条会话首次失败的首个原因归类</div>
+      <div className="ev-sub">全部实验组 · 按首次失败主因统计</div>
       <div className="ev-breakdown">
         <div
           className="ev-ring"
-          style={{ background: total ? "conic-gradient(" + segments.join(",") + ")" : "#eaeff1" }}
+          style={{ background: total ? "conic-gradient(" + segments.join(",") + ")" : "#eae7df" }}
         >
           <div>
-            <b>{total}</b>失败会话
+            <b>{focus && total ? pct((counts.get(focus) ?? 0) / total) : total}</b>
+            {focus ? issueLabels[focus] : "失败会话"}
           </div>
         </div>
         <div className="ev-causes">
           {data.map(([issue, n], i) => (
-            <button key={issue} onClick={() => inspect({ issue })}>
+            <button
+              key={issue}
+              onMouseEnter={() => setFocus(issue)}
+              onMouseLeave={() => setFocus(null)}
+              onFocus={() => setFocus(issue)}
+              onBlur={() => setFocus(null)}
+              onClick={() => inspect({ issue })}
+            >
               <i style={{ background: palette[i] }} />
               {issueLabels[issue]}
               <b>{n}</b>
@@ -236,44 +243,84 @@ function Errors({ exp, inspect }: Pick<ViewData, "exp" | "inspect">) {
   );
 }
 
+function Scout({
+  exp,
+  pair: { candidate, base },
+  inspect,
+}: Pick<ViewData, "exp" | "pair" | "inspect">) {
+  const comparison = useMemo(
+    () => (base ? compare(exp, base.id, candidate.id) : null),
+    [exp, base, candidate],
+  );
+  const trials = exp.trials.filter((t) => t.armId === candidate.id);
+  const failure = trials.find((t) => !t.pass);
+  const eligible = comparison?.regressed ?? [];
+  const regression = eligible.length > 0 && comparison?.decision !== "证据不足";
+  const label = regression
+    ? `发现 ${eligible.length} 道退化题`
+    : failure
+      ? "查看首个失败"
+      : "回看通过案例";
+  return (
+    <button
+      className="ev-scout"
+      aria-label={`小谱 · ${label}`}
+      type="button"
+      onClick={() =>
+        inspect({
+          armId: candidate.id,
+          caseId: regression ? eligible[0] : (failure?.caseId ?? trials[0]?.caseId),
+          all: !failure,
+        })
+      }
+    >
+      <span>
+        {label}
+        <ArrowUpRight size={15} />
+      </span>
+      <i aria-hidden="true" />
+    </button>
+  );
+}
+
 export function Overview({ exp, pair, setPair, inspect }: ViewData) {
   const { candidate, base } = pair;
   const summary = summarize(exp, candidate.id);
   return (
     <>
-      <Heading
-        title={
-          <>
-            {exp.name}{" "}
-            <Tag tone={exp.provider === "lab_sim" ? "blue" : "good"}>
-              {exp.provider === "lab_sim" ? "本地模拟" : "真实调用"}
-            </Tag>
-          </>
-        }
-        info={
-          <>
-            {exp.id === "demo" && "内部回放 · "}
-            {splits[exp.split]} · {exp.caseIds.length} 道题 × {exp.arms.length} 个实验组 ·{" "}
-            {date(exp.createdAt)}
-          </>
-        }
-      >
-        <Pick
-          aria-label="候选组"
-          value={candidate.id}
-          onPick={(id) => setPair(pairFor(exp, exp.arms.find((a) => a.id === id)!))}
-        >
-          {exp.arms.map((a) => (
-            <option key={a.id} value={a.id}>
-              {armName(a)}
-            </option>
-          ))}
-        </Pick>
-      </Heading>
+      <section className="ev-intro">
+        <div className="ev-intro-copy">
+          <div className="ev-kicker">
+            <span>{exp.provider === "lab_sim" ? "本地模拟" : "真实调用"}</span>
+            {splits[exp.split]} · {exp.caseIds.length} 道题 · {exp.arms.length} 组
+            {exp.id !== "demo" && <time dateTime={exp.createdAt}>{date(exp.createdAt)}</time>}
+          </div>
+          <h1>
+            {exp.name.split(" · ").map((part, i) => (
+              <span key={i}>
+                {i > 0 && <span className="ev-divider"> · </span>}
+                {part}
+              </span>
+            ))}
+          </h1>
+          <Pick
+            aria-label="候选组"
+            value={candidate.id}
+            onPick={(id) => setPair(pairFor(exp, exp.arms.find((a) => a.id === id)!))}
+          >
+            {exp.arms.map((a) => (
+              <option key={a.id} value={a.id}>
+                {armName(a)}
+              </option>
+            ))}
+          </Pick>
+        </div>
+        <Scout exp={exp} pair={pair} inspect={inspect} />
+      </section>
       <Metrics summary={summary} baseline={base && summarize(exp, base.id)} />
       <div className="ev-charts">
         <RoundChart exp={exp} pair={pair} />
-        <Errors exp={exp} inspect={inspect} />
+        <Errors key={exp.id} exp={exp} inspect={inspect} />
       </div>
       <Panel
         title="实验组表现"
@@ -333,7 +380,7 @@ export function Overview({ exp, pair, setPair, inspect }: ViewData) {
                     </td>
                     <td>
                       <button className="ev-link" onClick={() => inspect({ armId: arm.id })}>
-                        {s.total - s.passed} 条 <ArrowRight size={13} />
+                        {s.total - s.passed} 条 <ChevronRight size={13} />
                       </button>
                     </td>
                   </tr>

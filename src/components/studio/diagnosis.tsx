@@ -1,36 +1,67 @@
 import { useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check, ChevronDown, ListFilter, X } from "lucide-react";
+import { categoryLabels } from "@/lib/assessment/catalog";
 import { issueLabels } from "@/lib/assessment/stats";
 import type { EvalCase, Experiment, Trace, Trial } from "@/lib/assessment/types";
 import { armName, primaryIssue, queryLabel, tagName, time, usd, type CaseFilter } from "./labels";
 import { Action, Failure, Heading, Panel, Pick, Tag } from "./ui";
 
-function Turn({ trace }: { trace: Trace }) {
+function Turn({ trace, initial }: { trace: Trace; initial: boolean }) {
   const { grade, prompt, target, query, candidates, choice } = trace;
   return (
-    <div className="ev-turn">
-      <div className="ev-row ev-wrap">
-        <h3>第 {trace.turn} 轮</h3>
-        {grade.pass ? (
-          <Tag tone="good">通过</Tag>
-        ) : (
-          grade.issues.map((i) => (
-            <Tag key={i} tone="bad">
-              {issueLabels[i]}
-            </Tag>
-          ))
-        )}
-        <span className="ev-muted">
-          {time(trace.latencyMs)} · {trace.tokens ?? "—"} tokens
+    <details className="ev-turn" open={initial}>
+      <summary>
+        <span className="ev-row ev-wrap">
+          <strong>第 {trace.turn} 轮</strong>
+          {grade.pass ? (
+            <Tag tone="good">通过</Tag>
+          ) : (
+            grade.issues.map((i) => (
+              <Tag key={i} tone="bad">
+                {issueLabels[i]}
+              </Tag>
+            ))
+          )}
         </span>
-      </div>
-      <p>{prompt}</p>
+        <span className="ev-prompt">{prompt}</span>
+        <ChevronDown size={16} aria-hidden />
+      </summary>
       <dl>
         <dt>目标约束</dt>
         <dd>{queryLabel(target)}</dd>
         <dt>工具参数</dt>
-        <dd className={grade.issues.includes("wrong_query") ? "ev-down" : ""}>
-          {query.category ? queryLabel(query) : "未取得有效参数"}
+        <dd>
+          {query.category ? (
+            <>
+              {query.category !== target.category ? (
+                <mark>{categoryLabels[query.category]}</mark>
+              ) : (
+                categoryLabels[query.category]
+              )}
+              {" · "}
+              {query.maxPrice !== target.maxPrice ? (
+                <mark>≤ ¥{query.maxPrice}</mark>
+              ) : (
+                "≤ ¥" + query.maxPrice
+              )}
+              {query.tags.map((tag) => (
+                <span key={tag}>
+                  {" "}
+                  · {target.tags.includes(tag) ? tagName(tag) : <mark>{tagName(tag)}</mark>}
+                </span>
+              ))}
+              {target.tags
+                .filter((tag) => !query.tags.includes(tag))
+                .map((tag) => (
+                  <span key={tag}>
+                    {" "}
+                    · <mark>遗漏{tagName(tag)}</mark>
+                  </span>
+                ))}
+            </>
+          ) : (
+            "未取得有效参数"
+          )}
         </dd>
         <dt>返回证据</dt>
         <dd>
@@ -59,8 +90,12 @@ function Turn({ trace }: { trace: Trace }) {
         </dd>
         <dt>评分理由</dt>
         <dd className={grade.pass ? "ev-up" : "ev-down"}>{grade.reason}</dd>
+        <dt>耗时与用量</dt>
+        <dd>
+          {time(trace.latencyMs)} · {trace.tokens ?? "—"} tokens
+        </dd>
       </dl>
-    </div>
+    </details>
   );
 }
 
@@ -75,28 +110,33 @@ function Details({
   task?: EvalCase;
   choose: (id: string) => void;
 }) {
+  const focusTurn = trial.turns.find((t) => !t.grade.pass) ?? trial.turns[0];
+  const siblings = exp.trials.filter((t) => t.caseId === trial.caseId);
   return (
     <Panel
       title={task?.title ?? trial.caseId}
       actions={<Tag tone={trial.pass ? "good" : "bad"}>{trial.pass ? "通过" : "失败"}</Tag>}
     >
       <div className="ev-sub ev-stack">
-        <div className="ev-row ev-wrap">
-          {exp.trials
-            .filter((t) => t.caseId === trial.caseId)
-            .map((t) => (
-              <Action key={t.id} aria-pressed={t.id === trial.id} onClick={() => choose(t.id)}>
-                {t.pass ? (
-                  <Check size={14} className="ev-up" />
-                ) : (
-                  <X size={14} className="ev-down" />
-                )}
-                {armName(exp.arms.find((a) => a.id === t.armId)!)}
-              </Action>
+        <div className="ev-mobile-choice">
+          <Pick aria-label="切换当前题目的实验组" value={trial.id} onPick={choose}>
+            {siblings.map((t) => (
+              <option key={t.id} value={t.id}>
+                {armName(exp.arms.find((a) => a.id === t.armId)!)} · {t.pass ? "通过" : "失败"}
+              </option>
             ))}
+          </Pick>
         </div>
-        {trial.caseId} · {time(trial.latencyMs)} · {trial.tokens ?? "—"} tokens ·{" "}
-        {usd(trial.costUsd)}
+        <div className="ev-row ev-wrap ev-trial-options">
+          {siblings.map((t) => (
+            <Action key={t.id} aria-pressed={t.id === trial.id} onClick={() => choose(t.id)}>
+              {t.pass ? <Check size={14} className="ev-up" /> : <X size={14} className="ev-down" />}
+              {armName(exp.arms.find((a) => a.id === t.armId)!)}
+            </Action>
+          ))}
+        </div>
+        {trial.caseId} · {time(trial.latencyMs)} · {trial.tokens ?? "—"} tokens
+        {trial.costUsd != null && " · " + usd(trial.costUsd)}
         {trial.error && <Failure>{trial.error}</Failure>}
         {trial.judge && (
           <p>
@@ -106,7 +146,7 @@ function Details({
         {trial.judgeError && <p>解释评分失败　{trial.judgeError}</p>}
       </div>
       {trial.turns.map((trace) => (
-        <Turn key={trace.turn} trace={trace} />
+        <Turn key={trial.id + ":" + trace.turn} trace={trace} initial={trace === focusTurn} />
       ))}
     </Panel>
   );
@@ -126,6 +166,7 @@ export function Diagnosis({
   const [issue, setIssue] = useState<string>(filter.issue ?? "");
   const [caseId, setCase] = useState(filter.caseId ?? "");
   const [trialId, select] = useState("");
+  const [filtering, setFiltering] = useState(false);
   const list = exp.trials.filter(
     (t) =>
       (!arm || t.armId === arm) &&
@@ -144,11 +185,22 @@ export function Diagnosis({
   return (
     <>
       <Heading title="案例诊断" info={exp.name + " · 当前匹配 " + list.length + " 条会话"}>
-        <a href="#compare" className="ev-btn">
-          返回配对比较
-        </a>
+        <div className="ev-row">
+          <Action
+            className="ev-mobile-filter"
+            aria-expanded={filtering}
+            aria-controls="case-filters"
+            onClick={() => setFiltering(!filtering)}
+          >
+            <ListFilter size={14} />
+            筛选
+          </Action>
+          <a href="#compare" className="ev-btn">
+            返回配对比较
+          </a>
+        </div>
       </Heading>
-      <div className="ev-row ev-wrap">
+      <div id="case-filters" className={"ev-row ev-wrap" + (filtering ? "" : " ev-hide-filters")}>
         <Pick aria-label="筛选实验组" value={arm} onPick={setArm}>
           <option value="">全部实验组</option>
           {exp.arms.map((a) => (
@@ -203,21 +255,23 @@ export function Diagnosis({
         </Action>
       </div>
       {trial ? (
-        <div className="ev-detail">
-          <div className="ev-list">
-            {list.map((t) => {
-              const reason = primaryIssue(t);
-              return (
-                <button key={t.id} onClick={() => select(t.id)} aria-pressed={trial.id === t.id}>
-                  <b>{title(t.caseId)}</b>
-                  <span>{armName(exp.arms.find((a) => a.id === t.armId)!)}</span>
-                  <Tag tone={t.pass ? "good" : "bad"}>
-                    {reason ? issueLabels[reason] : t.pass ? "通过" : "失败"}
-                  </Tag>
-                </button>
-              );
-            })}
-          </div>
+        <div className={list.length > 1 ? "ev-detail" : "ev-inspect"}>
+          {list.length > 1 && (
+            <div className="ev-list">
+              {list.map((t) => {
+                const reason = primaryIssue(t);
+                return (
+                  <button key={t.id} onClick={() => select(t.id)} aria-pressed={trial.id === t.id}>
+                    <b>{title(t.caseId)}</b>
+                    <span>{armName(exp.arms.find((a) => a.id === t.armId)!)}</span>
+                    <Tag tone={t.pass ? "good" : "bad"}>
+                      {reason ? issueLabels[reason] : t.pass ? "通过" : "失败"}
+                    </Tag>
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <Details
             trial={trial}
             task={cases.find((c) => c.id === trial.caseId)}

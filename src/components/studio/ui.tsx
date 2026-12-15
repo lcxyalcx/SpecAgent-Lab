@@ -7,7 +7,6 @@ import {
 import Link from "next/link";
 import {
   ArrowUpRight,
-  Blocks,
   CheckCheck,
   ChevronDown,
   ChevronRight,
@@ -18,6 +17,8 @@ import {
   KeyRound,
   LayoutDashboard,
   Menu,
+  PanelLeft,
+  Library,
   Plus,
   ScanSearch,
   TriangleAlert,
@@ -181,11 +182,9 @@ function Sidebar({ section, close }: { section: Section; close?: () => void }) {
   return (
     <>
       <a className="ev-brand" href="#overview" onClick={close}>
-        <svg viewBox="0 0 36 36" width="30" height="30" aria-hidden="true">
-          <rect width="36" height="36" rx="9" fill="#087e76" />
-          <path d="m6 24 7-15h5l-7 15Zm8 3 9-19h5l-9 19Zm8 0 6-13 2.6 5.4L27 27Z" fill="white" />
-        </svg>
-        SpecAgent Lab
+        <span>
+          SpecAgent <em>Lab</em>
+        </span>
       </a>
       <nav className="ev-nav" aria-label="评测工作台">
         <span>工作空间</span>
@@ -197,15 +196,21 @@ function Sidebar({ section, close }: { section: Section; close?: () => void }) {
         {item("cases")}
         {item("review")}
       </nav>
-      <nav className="ev-nav ev-legacy" aria-label="经典工具">
-        <span>经典工具</span>
-        {legacyLinks.map(({ href, label }) => (
-          <Link href={href} key={href} prefetch={false}>
-            {label}
-            <ArrowUpRight size={14} />
-          </Link>
-        ))}
-      </nav>
+      <details className="ev-archive">
+        <summary>
+          <Library size={17} />
+          经典工具
+          <ChevronDown size={14} />
+        </summary>
+        <nav className="ev-nav ev-legacy" aria-label="经典工具">
+          {legacyLinks.map(({ href, label }) => (
+            <Link href={href} key={href} prefetch={false}>
+              {label}
+              <ArrowUpRight size={14} />
+            </Link>
+          ))}
+        </nav>
+      </details>
       <nav className="ev-nav ev-settings">{item("settings")}</nav>
     </>
   );
@@ -225,8 +230,9 @@ export function Frame({
   busy: boolean;
 }) {
   const [drawer, setDrawer] = useState(false);
+  const [compact, setCompact] = useState(false);
   return (
-    <div className="ev ev-layout">
+    <div className={"ev ev-layout" + (compact ? " ev-compact" : "")}>
       <aside className="ev-sidebar">
         <Sidebar section={section} />
       </aside>
@@ -244,15 +250,30 @@ export function Frame({
             <Action quiet className="ev-menu" aria-label="打开导航" onClick={() => setDrawer(true)}>
               <Menu size={19} />
             </Action>
+            <Action
+              quiet
+              className="ev-collapse"
+              aria-expanded={!compact}
+              aria-label={compact ? "展开侧栏" : "收起侧栏"}
+              onClick={() => setCompact(!compact)}
+            >
+              <PanelLeft size={18} />
+            </Action>
             <span className="ev-crumb">
-              <Blocks size={16} />
               Agent 评测
               <ChevronRight size={13} />
             </span>
             <strong>{sections[section].title}</strong>
           </div>
           <div className="ev-row">
-            <Action disabled={!download} aria-label="导出实验" title="导出实验" onClick={download}>
+            <Action
+              quiet
+              className="ev-export"
+              disabled={!download}
+              aria-label="导出实验"
+              title="导出实验"
+              onClick={download}
+            >
               <Download size={15} />
               <span className="ev-export-label">导出</span>
             </Action>
