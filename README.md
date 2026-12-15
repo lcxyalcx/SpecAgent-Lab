@@ -27,16 +27,35 @@ A family is planning eight days in Japan. Watch what happens when a simple itine
 
 **Skipping half the reviews doesn’t mean halving large-model calls.** In the [Japan trip example](http://localhost:3000/benchmark?task=travel-japan-family-rail), both reviewed drafts needed changes. On the [live path](src/lib/agents/draft-verifier-agent.ts), review and rewriting are separate steps. The same decisions would require two large-model reviews and two rewrites, before any additional tool rounds.
 
-### 📊 How often did the verifier step in?
+### 📊 Measured results from the local replay
 
-Each language uses the same 60 task IDs. The counts below cover the 240 turns in the draft-and-verify group for each language.
+**146 of 480 drafts bypassed review (30.4%).** We replayed 60 four-turn tasks in English and Chinese through both workflows, for **240 conversations and 960 turns**. Only the draft-and-verify workflow produces drafts, so it accounts for half the turns.
 
-| Lab Sim routing | Used draft directly | Sent for review | Review rate |
+| Lab Sim routing | Turns | Used directly | Sent for review |
 | --- | ---: | ---: | ---: |
-| English | 74 | 166 | 69.2% |
-| 简体中文 | 72 | 168 | 70.0% |
+| English | 240 | 74 (30.8%) | 166 (69.2%) |
+| Chinese | 240 | 72 (30.0%) | 168 (70.0%) |
+| **Combined** | **480** | **146 (30.4%)** | **334 (69.6%)** |
 
-Across both workflows, each language completed **120 conversations and 480 turns**. Lab Sim uses deterministic routing rules. The paired runs completed, but the speed check stays `PARTIAL` until a live comparison meets the criteria below.
+**Where would we tune the handoff first?** On the English tasks, the verifier stepped in on 40 of 48 data analysis turns (83.3%) and 24 of 48 product requirements turns (50.0%). That 33.3 percentage point gap makes data analysis a good place to check which rewrites actually corrected an error.
+
+[Lab Sim](src/lib/agents/lab-sim.ts) uses deterministic rules. The [workflow check](docs/legacy.md) returned `PARTIAL`. The counts describe routing decisions. Live latency, token use and cost still need measurement.
+
+<details>
+<summary><strong>🎯 Six targets for the live comparison</strong></summary>
+
+| Metric | Target | How to verify it |
+| --- | ---: | --- |
+| Mean end-to-end latency | 25% lower | Compare elapsed agent time per four-turn conversation. |
+| Mean inference cost per task | 35% lower | Use billed usage across all answering stages, excluding the judge. |
+| Context tokens per task | 40% fewer | Sum history and memory tokens across all model calls, including rewrites. |
+| Verifier intervention rate | ≤ 50% | Divide reviewed turns by all turns in the draft-and-verify group. |
+| Mean task score | Drop ≤ 0.03 | Compare paired scores on the same 0–1 scale. |
+| Human–judge agreement | ≥ 85% | Count exact matches on independently scored examples using the same rating scale. |
+
+The first three targets compare draft and verify with the single-agent baseline. At the current sample size, a 50% review rate would mean reviewing **94 fewer turns**. Check the quality of those turns before changing the handoff rule.
+
+</details>
 
 <a name="quick-start"></a>
 
