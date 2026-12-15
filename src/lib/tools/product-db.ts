@@ -23,7 +23,7 @@ export type ProductRecord = {
   tags: string[];
 };
 
-const productCatalog: ProductRecord[] = [
+export const productCatalog: ProductRecord[] = [
   {
     sku: "prod-roadbook-13",
     name: "RoadBook 13",

@@ -52,7 +52,6 @@ import {
 } from "@/lib/benchmark/tasks";
 import {
   summarizeBenchmarkVerification,
-  type BenchmarkVerificationSummary,
 } from "@/lib/benchmark/verification";
 import { useLocalApiConfig } from "@/hooks/use-local-api-config";
 import {
@@ -61,7 +60,7 @@ import {
   getProviderLabel,
   type AiProvider,
 } from "@/lib/ai/catalog";
-import type { StorageInfo } from "@/lib/persistence/state";
+import type { BenchmarkRunnerResult } from "@/lib/benchmark/runner";
 import { cn } from "@/lib/utils";
 
 type BenchmarkMode = "baseline" | "draft_verifier";
@@ -73,89 +72,7 @@ type BenchmarkModelFormState = {
   judge: string;
 };
 
-type BenchmarkRunResponse = {
-  benchmarkId: string;
-  persisted: boolean;
-  persistence: {
-    status: "ready" | "not_configured" | "unavailable";
-    configured: boolean;
-    available: boolean;
-    message: string | null;
-  };
-  storage: StorageInfo;
-  modelProfile: {
-    baseline: string;
-    draft: string;
-    verifier: string;
-    judge: string;
-  };
-  results: Array<{
-    runId: string;
-    persisted: boolean;
-    taskId: string;
-    taskTitle: string;
-    category: BenchmarkTaskDefinition["category"];
-    difficulty: BenchmarkTaskDefinition["difficulty"];
-    mode: BenchmarkMode;
-    status: "succeeded" | "failed";
-    outputText: string;
-    metrics: {
-      taskSuccessScore: number;
-      reasoningQualityScore: number;
-      constraintSatisfactionScore: number;
-      toolUseScore: number;
-      evaluationExplanation: string;
-      evaluationMethod: "heuristic" | "llm_judge";
-      latencyMs: number;
-      estimatedCostUsd: number;
-      toolErrorRate: number;
-      draftAcceptanceRate: number | null;
-      averageConfidenceScore: number | null;
-      averageTurnLatencyMs: number;
-      averageTurnTokens: number;
-      averageCompressionRatio: number | null;
-      verifierEscalationRate: number | null;
-    };
-    toolCallCount: number;
-    toolErrorCount: number;
-    turnCount: number;
-    draftAccepted: boolean | null;
-    verifierReason: string | null;
-    error: string | null;
-  }>;
-  aggregates: Array<{
-    mode: BenchmarkMode;
-    runCount: number;
-    averageTaskSuccessScore: number;
-    averageReasoningQualityScore: number;
-    averageConstraintSatisfactionScore: number;
-    averageToolUseScore: number;
-    averageLatencyMs: number;
-    averageEstimatedCostUsd: number;
-    averageToolErrorRate: number;
-    draftAcceptanceRate: number | null;
-    averageConfidenceScore: number | null;
-    averageTurnLatencyMs: number;
-    averageTurnTokens: number;
-    averageCompressionRatio: number | null;
-    verifierEscalationRate: number | null;
-  }>;
-};
-
-function buildVerificationSummary(
-  result: BenchmarkRunResponse | null,
-  provider: AiProvider,
-): BenchmarkVerificationSummary | null {
-  if (!result) {
-    return null;
-  }
-
-  return summarizeBenchmarkVerification({
-    provider,
-    aggregates: result.aggregates,
-    results: result.results,
-  });
-}
+type BenchmarkRunResponse = BenchmarkRunnerResult;
 
 const compactCurrency = new Intl.NumberFormat("zh-CN", {
   style: "currency",
@@ -261,6 +178,7 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [useLlmJudge, setUseLlmJudge] = useState(false);
+  const [persistRuns, setPersistRuns] = useState(true);
   const [rawModelFormState, setModelFormState] = useState<BenchmarkModelFormState>(() =>
     buildDefaultModelFormState(defaultProvider),
   );
@@ -311,6 +229,7 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
 
   async function handleRunBenchmark() {
     setIsSubmitting(true);
+    setResult(null);
     setErrorMessage(null);
 
     try {
@@ -321,6 +240,7 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
         },
         body: JSON.stringify({
           taskIds: selectedTaskIds,
+          persistRuns,
           modes: selectedModes,
           useLlmJudge: activeProvider === "lab_sim" ? false : useLlmJudge,
           modelProfile: modelFormState,
@@ -351,8 +271,8 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
   const failedRuns = result?.results.filter((row) => row.status === "failed") ?? [];
   const headToHead = useMemo(() => buildHeadToHeadSummary(result), [result]);
   const verificationSummary = useMemo(
-    () => buildVerificationSummary(result, activeProvider),
-    [result, activeProvider],
+    () => result ? summarizeBenchmarkVerification(result) : null,
+    [result],
   );
 
   return (
@@ -408,17 +328,15 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
           <Sparkles className="size-4" aria-hidden="true" />
           <AlertTitle>当前处于本地模拟模式</AlertTitle>
           <AlertDescription>
-            Lab Sim 适合验证 agent workflow 是否真正记录多轮 trace、压缩上下文并减少 verifier 升级。
+            Lab Sim 用于检查多轮对话与工具记录。时延、用量和费用均为模拟值，不能用来判断真实加速。
           </AlertDescription>
         </Alert>
       ) : null}
 
-      {result &&
-      result.persisted &&
-      (result.storage.target === "file" || result.storage.target === "mixed") ? (
+      {result ? (
         <Alert>
           <Sparkles className="size-4" aria-hidden="true" />
-          <AlertTitle>结果已保存到 {result.storage.label}</AlertTitle>
+          <AlertTitle>本次存储 · {result.storage.label}{!result.persisted && result.storage.target !== "none" ? "（部分记录未保存）" : ""}</AlertTitle>
           <AlertDescription>{result.storage.message}</AlertDescription>
         </Alert>
       ) : null}
@@ -452,7 +370,7 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                     type="button"
                     onClick={() => applyExperimentPack(pack)}
                     className={cn(
-                      "grid gap-2 rounded-lg border px-3 py-3 text-left transition-colors",
+                      "grid gap-2 rounded-lg border px-3 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45",
                       active
                         ? "border-primary/35 bg-primary/6"
                         : "border-border bg-background hover:bg-muted/40",
@@ -502,7 +420,7 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                 ))}
               </div>
               <div className="text-xs text-muted-foreground">
-                当前显示 {visibleTasks.length} 个任务
+                当前显示 {visibleTasks.length} 个任务 · 已选 {selectedTaskIds.length}/10
               </div>
               {visibleTasks.map((task) => {
                 const isSelected = selectedTaskIds.includes(task.id);
@@ -510,11 +428,13 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                   <button
                     key={task.id}
                     type="button"
+                    disabled={!isSelected && selectedTaskIds.length >= 10}
+                    aria-pressed={isSelected}
                     onClick={() =>
                       setSelectedTaskIds((current) =>
                         current.includes(task.id)
                           ? current.filter((value) => value !== task.id)
-                          : [...current, task.id],
+                          : [...current, task.id].slice(0, 10),
                       )
                     }
                     className={cn(
@@ -715,6 +635,11 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                   </div>
                 </div>
 
+                <label className="mt-4 flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={persistRuns}
+                    onChange={event => setPersistRuns(event.target.checked)} />
+                  保存本次运行记录
+                </label>
                 <Button
                   className="mt-4 w-full"
                   size="lg"
@@ -722,6 +647,7 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                     isSubmitting ||
                     !isReady ||
                     selectedTaskIds.length === 0 ||
+                    selectedTaskIds.length > 10 ||
                     selectedModes.length === 0
                   }
                   onClick={handleRunBenchmark}
@@ -749,6 +675,13 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
         </aside>
 
         <div className="grid gap-5">
+          {result ? (
+            <div className="break-all text-sm text-muted-foreground">
+              {getProviderLabel(result.provider)} · {result.benchmarkId} · {result.provider === "lab_sim"
+                ? "本地模拟时延、用量和成本"
+                : "远程运行时延，成本为估算值"} · 不含评分调用
+            </div>
+          ) : null}
           <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
             <MetricCard
               icon={CheckCircle2}
@@ -776,9 +709,9 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
             />
             <MetricCard
               icon={Layers}
-              label="平均压缩率"
+              label="草稿上下文占比"
               value={summaryStats.averageCompression}
-              hint="越低代表压缩越强"
+              hint="相对完整历史，可能超过 100%"
             />
             <MetricCard
               icon={GitBranch}
@@ -818,6 +751,11 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                   <div className="text-muted-foreground">
                     Spec Workflow: <span className="font-mono">{result.modelProfile.draft}</span>{" "}
                     → <span className="font-mono">{result.modelProfile.verifier}</span>
+                  </div>
+                  <div className="text-muted-foreground">
+                    评分 · {result.results.filter(row => row.metrics.evaluationMethod === "llm_judge").length} 条模型裁判
+                    （{result.modelProfile.judge}） · {result.results.filter(row => row.metrics.evaluationMethod === "heuristic").length} 条启发式评分
+                    · 其中 {result.results.filter(row => row.metrics.evaluationFallback).length} 条裁判回退
                   </div>
                   {headToHead ? (
                     <div className="rounded-lg border border-primary/15 bg-background px-3 py-3 text-foreground">
@@ -875,7 +813,7 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                           value={`${aggregate.averageTurnTokens}`}
                         />
                         <AggregateRow
-                          label="压缩率"
+                          label="上下文占比"
                           value={
                             aggregate.averageCompressionRatio == null
                               ? "-"
@@ -918,7 +856,7 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
             <CardHeader>
               <CardTitle>单项结果</CardTitle>
               <CardDescription>
-                每条运行都保留了多轮指标，可直接跳转到详情页查看逐轮 trace。
+                展开逐轮记录可检查提示、回答与工具结果。保存后还可打开独立详情页。
               </CardDescription>
             </CardHeader>
             <CardContent className="overflow-x-auto">
@@ -937,7 +875,7 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                       <TableHead>轮次</TableHead>
                       <TableHead>总时延</TableHead>
                       <TableHead>每轮时延</TableHead>
-                      <TableHead>压缩率</TableHead>
+                      <TableHead>上下文占比</TableHead>
                       <TableHead>升级率</TableHead>
                       <TableHead>详情</TableHead>
                     </TableRow>
@@ -957,6 +895,25 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                               {formatDifficulty(row.difficulty)}
                             </Badge>
                           </div>
+                          <details className="mt-2 max-w-md whitespace-normal text-xs leading-5">
+                            <summary className="cursor-pointer">
+                              逐轮记录 · {row.toolCallCount} 次工具调用，{row.toolErrorCount} 次失败
+                            </summary>
+                            {row.turnTraces.map(turn => (
+                              <div key={turn.turnNumber} className="mt-3 space-y-2 border-t pt-2">
+                                <p className="font-medium">第 {turn.turnNumber} 轮 · {turn.userPrompt}</p>
+                                <p className="whitespace-pre-wrap break-words">{turn.assistantResponse || "未返回回答"}</p>
+                                {row.toolCalls.filter(call => call.turnNumber === turn.turnNumber).map((call, index) => (
+                                  <details key={index}>
+                                    <summary className="cursor-pointer">{call.toolName} · {call.success ? "成功" : "失败"}</summary>
+                                    <pre className="whitespace-pre-wrap break-all">{JSON.stringify({
+                                      input: call.input, output: call.output, error: call.error,
+                                    }, null, 2)}</pre>
+                                  </details>
+                                ))}
+                              </div>
+                            ))}
+                          </details>
                           {row.verifierReason ? (
                             <div className="mt-2 text-xs leading-5 text-muted-foreground">
                               {row.verifierReason}
@@ -969,6 +926,9 @@ export function BenchmarkRunner({ defaultProvider }: BenchmarkRunnerProps) {
                               </Badge>
                               {row.metrics.evaluationExplanation}
                             </div>
+                          ) : null}
+                          {row.metrics.workflowFallbacks.length ? (
+                            <p>工作流回退 · {row.metrics.workflowFallbacks.join(", ")}</p>
                           ) : null}
                           {row.error ? (
                             <div className="mt-2 rounded-md border border-destructive/20 bg-destructive/5 px-2.5 py-2 text-xs leading-5 text-destructive">
@@ -1105,28 +1065,14 @@ function buildSummaryStats(result: BenchmarkRunResponse | null) {
   const averageCost =
     result.results.reduce((sum, row) => sum + row.metrics.estimatedCostUsd, 0) /
     result.results.length;
-  const draftRates = result.results
-    .map((row) => row.metrics.draftAcceptanceRate)
-    .filter((value): value is number => value !== null);
-  const compressionRatios = result.results
-    .map((row) => row.metrics.averageCompressionRatio)
-    .filter((value): value is number => value !== null);
-  const escalationRates = result.results
-    .map((row) => row.metrics.verifierEscalationRate)
-    .filter((value): value is number => value !== null);
-
+  const spec = result.aggregates.find(row => row.mode === "draft_verifier");
   return {
     averageSuccess: formatPercent(averageSuccess),
     averageLatency: formatMs(Math.round(averageLatency)),
     averageCost: compactCurrency.format(averageCost),
-    draftAcceptance:
-      draftRates.length === 0 ? "-" : formatPercent(average(draftRates)),
-    averageCompression:
-      compressionRatios.length === 0
-        ? "-"
-        : formatPercent(average(compressionRatios)),
-    averageEscalation:
-      escalationRates.length === 0 ? "-" : formatPercent(average(escalationRates)),
+    draftAcceptance: spec?.draftAcceptanceRate == null ? "-" : formatPercent(spec.draftAcceptanceRate),
+    averageCompression: spec?.averageCompressionRatio == null ? "-" : formatPercent(spec.averageCompressionRatio),
+    averageEscalation: spec?.verifierEscalationRate == null ? "-" : formatPercent(spec.verifierEscalationRate),
   };
 }
 
@@ -1140,7 +1086,8 @@ function buildHeadToHeadSummary(result: BenchmarkRunResponse | null) {
     (aggregate) => aggregate.mode === "draft_verifier",
   );
 
-  if (!baseline || !spec) {
+  if (!baseline || !spec || result.provider === "lab_sim" ||
+      result.results.some(row => row.status !== "succeeded" || row.metrics.evaluationFallback)) {
     return null;
   }
 
@@ -1159,7 +1106,7 @@ function buildHeadToHeadSummary(result: BenchmarkRunResponse | null) {
       : latencyDelta > 0.03
         ? `Spec workflow 平均比 baseline 快 ${formatSignedDelta(latencyDelta)}。`
         : latencyDelta < -0.03
-          ? `当前样本里尚未观察到加速，baseline 反而快 ${formatSignedDelta(latencyDelta)}。`
+          ? `本批次草稿加校验的平均时延高出 ${formatSignedDelta(latencyDelta)}。`
           : "当前样本里，两种模式的平均时延接近。";
 
   const qualityLine =
@@ -1173,8 +1120,8 @@ function buildHeadToHeadSummary(result: BenchmarkRunResponse | null) {
 
   const compressionLine =
     spec.averageCompressionRatio == null
-      ? "当前没有压缩率数据。"
-      : `压缩率约 ${Math.round(spec.averageCompressionRatio * 100)}%，verifier 升级率约 ${
+      ? "当前没有上下文占比数据。"
+      : `历史上下文占比约 ${Math.round(spec.averageCompressionRatio * 100)}%，verifier 升级率约 ${
           spec.verifierEscalationRate == null
             ? "-"
             : `${Math.round(spec.verifierEscalationRate * 100)}%`
@@ -1182,99 +1129,6 @@ function buildHeadToHeadSummary(result: BenchmarkRunResponse | null) {
 
   return `${speedLine} ${qualityLine} ${compressionLine}`;
 }
-
-/*
-
-  if (!result) {
-    return null;
-  }
-
-  const baseline = result.aggregates.find(
-    (aggregate) => aggregate.mode === "baseline",
-  );
-  const spec = result.aggregates.find(
-    (aggregate) => aggregate.mode === "draft_verifier",
-  );
-
-  if (!baseline || !spec) {
-    return {
-      status: "FAIL",
-      title: "验证不完整",
-      message: "当前结果缺少 baseline 或 Spec Workflow 对照行，无法判断是否存在加速。",
-      tone: "destructive",
-    };
-  }
-
-  const failedRows = result.results.filter((row) => row.status !== "succeeded");
-  if (failedRows.length > 0) {
-    const sample = failedRows
-      .slice(0, 2)
-      .map((row) => `${row.taskId}/${row.mode}${row.error ? `: ${row.error}` : ""}`)
-      .join("; ");
-
-    return {
-      status: "FAIL",
-      title: "远端证据未成立",
-      message: `至少有一条 benchmark 运行失败，因此当前不能宣称已证明加速。失败样例：${sample}`,
-      tone: "destructive",
-    };
-  }
-
-  const totalLatencyGain = baseline.averageLatencyMs - spec.averageLatencyMs;
-  const perTurnLatencyGain = baseline.averageTurnLatencyMs - spec.averageTurnLatencyMs;
-  const qualityDelta = spec.averageTaskSuccessScore - baseline.averageTaskSuccessScore;
-  const hasCompression =
-    spec.averageCompressionRatio != null && spec.averageCompressionRatio < 1;
-  const hasEscalationSignal = spec.verifierEscalationRate != null;
-
-  if (provider === "lab_sim") {
-    if (totalLatencyGain > 0 && perTurnLatencyGain > 0 && hasCompression && hasEscalationSignal) {
-      return {
-        status: "PASS",
-        title: "本地机制验证通过",
-        message:
-          "当前结果证明了多轮任务、working memory 压缩与 verifier 升级路径都已生效；但这仍属于 lab_sim 机制验证，不等同于真实 provider 已证明加速。",
-        tone: "secondary",
-      };
-    }
-
-    return {
-      status: "FAIL",
-      title: "本地机制验证未通过",
-      message:
-        "当前 lab_sim 结果没有同时满足更低时延与压缩/升级信号，说明 spec workflow 的本地机制证据仍不足。",
-      tone: "destructive",
-    };
-  }
-
-  if (totalLatencyGain > 0 && perTurnLatencyGain > 0 && qualityDelta >= -0.03) {
-    return {
-      status: "PASS",
-      title: "真实 provider 证据成立",
-      message:
-        "当前远端结果显示 Spec Workflow 相比 baseline 更快，且没有明显成功分回退。这可以视为更强的真实工作流加速证据。",
-      tone: "secondary",
-    };
-  }
-
-  if (hasCompression || hasEscalationSignal) {
-    return {
-      status: "PARTIAL",
-      title: "真实 provider 已运行但未证明显著加速",
-      message:
-        "当前结果已经走通了 draft/verifier 工作流，但还没有在真实 provider 上形成足够强的速度与质量优势，不能算最终证明。",
-      tone: "default",
-    };
-  }
-
-  return {
-    status: "FAIL",
-    title: "真实 provider 证据未成立",
-    message:
-      "当前远端对照没有显示出压缩、升级或时延优势，因此还不能说明 spec workflow 已经实现真实加速。",
-    tone: "destructive",
-  };
-*/
 
 function relativeDelta(baseline: number, candidate: number) {
   if (!Number.isFinite(baseline) || baseline <= 0 || !Number.isFinite(candidate)) {
@@ -1342,11 +1196,4 @@ function formatPercent(value: number) {
 
 function formatMs(value: number) {
   return `${value.toLocaleString("zh-CN")} ms`;
-}
-
-function average(values: number[]) {
-  if (values.length === 0) {
-    return 0;
-  }
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
 }

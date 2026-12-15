@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   AgentMode,
   type AgentConfig,
@@ -19,14 +20,15 @@ import {
   runDraftVerifierAgent,
   type DraftVerifierRunResult,
 } from "@/lib/agents/draft-verifier-agent";
-import { evaluateBenchmarkRun } from "@/lib/benchmark/evaluator";
+import { evaluateBenchmarkRun, type BenchmarkEvaluationResult } from "@/lib/benchmark/evaluator";
 import {
   benchmarkTaskLibrary,
   type BenchmarkTaskDefinition,
 } from "@/lib/benchmark/tasks";
 import { sanitizeApiProviderConfig } from "@/lib/ai/config";
 import type { ApiProviderConfigInput } from "@/lib/ai/config";
-import { getDefaultAgentModels } from "@/lib/ai/provider";
+import { isKnownModelCompatibleWithProvider, type AiProvider } from "@/lib/ai/catalog";
+import { getAiProvider, getDefaultAgentModels, hasAiProviderCredentials } from "@/lib/ai/provider";
 import {
   formatDatabaseError,
   getPrisma,
@@ -55,6 +57,7 @@ export type BenchmarkRunnerInput = {
   providerConfig?: ApiProviderConfigInput;
   modelProfile?: Partial<BenchmarkModelProfile>;
   persistRuns?: boolean;
+  databaseAvailable?: boolean;
 };
 
 export type BenchmarkRunMetrics = {
@@ -64,6 +67,8 @@ export type BenchmarkRunMetrics = {
   toolUseScore: number;
   evaluationExplanation: string;
   evaluationMethod: "heuristic" | "llm_judge";
+  evaluationFallback: BenchmarkEvaluationResult["fallbackReason"];
+  workflowFallbacks: string[];
   latencyMs: number;
   estimatedCostUsd: number;
   toolErrorRate: number;
@@ -76,6 +81,8 @@ export type BenchmarkRunMetrics = {
 };
 
 export type BenchmarkRunRow = {
+  provider: AiProvider;
+  benchmarkId: string;
   runId: string;
   persisted: boolean;
   taskId: string;
@@ -87,6 +94,7 @@ export type BenchmarkRunRow = {
   outputText: string;
   turnCount: number;
   turnTraces: AgentTurnTrace[];
+  toolCalls: RunResult["toolCalls"];
   metrics: BenchmarkRunMetrics;
   toolCallCount: number;
   toolErrorCount: number;
@@ -114,6 +122,7 @@ export type BenchmarkAggregateRow = {
 };
 
 export type BenchmarkRunnerResult = {
+  provider: AiProvider;
   benchmarkId: string;
   persisted: boolean;
   persistenceIssue: string | null;
@@ -126,13 +135,25 @@ export type BenchmarkRunnerResult = {
 export async function runBenchmark(
   input: BenchmarkRunnerInput,
 ): Promise<BenchmarkRunnerResult> {
+  const provider = getAiProvider(input.providerConfig);
+  if (!hasAiProviderCredentials(input.providerConfig)) throw new Error("Missing provider credentials.");
   const useLlmJudge = input.useLlmJudge === true;
   const modelProfile = resolveBenchmarkModelProfile(
     input.providerConfig,
     input.modelProfile,
   );
-  const benchmarkId = `bench_${Date.now()}`;
+  const benchmarkId = `bench_${randomUUID()}`;
   const tasks = benchmarkTaskLibrary.filter((task) => input.taskIds.includes(task.id));
+  if (!tasks.length || tasks.length !== input.taskIds.length) {
+    throw new Error("Expected a non-empty list of unique, known task IDs.");
+  }
+  if (!input.modes.length || new Set(input.modes).size !== input.modes.length ||
+      input.modes.some(mode => mode !== "baseline" && mode !== "draft_verifier")) {
+    throw new Error("Expected unique, valid benchmark modes.");
+  }
+  if (Object.values(modelProfile).some(id => !isKnownModelCompatibleWithProvider(id, provider))) {
+    throw new Error("Model and provider are incompatible.");
+  }
   let persistenceIssue: string | null = null;
   const storageTargets = new Set<"database" | "file">();
   let persistenceContext: {
@@ -140,7 +161,7 @@ export async function runBenchmark(
     modeConfigs: Map<BenchmarkMode, AgentConfig>;
   } | null = null;
 
-  if (input.persistRuns === true) {
+  if (input.persistRuns === true && input.databaseAvailable !== false) {
     try {
       const prisma = getPrisma();
       const modeConfigs = await withDatabaseTimeout(
@@ -201,6 +222,7 @@ export async function runBenchmark(
       const runName = `${benchmarkId} · ${getModeLabel(mode)} · ${getTaskDisplayTitle(task.id, task.title)}`;
       const serializedInput = {
         benchmarkId,
+        provider,
         mode,
         taskId: task.id,
         taskTitle: task.title,
@@ -214,9 +236,16 @@ export async function runBenchmark(
         modelProfile,
         providerConfig: sanitizeApiProviderConfig(input.providerConfig),
       };
-      const serializedOutput = buildRunOutput(runResult);
+      const serializedOutput = {
+        ...buildRunOutput(runResult),
+        toolCallTurns: runResult.toolCalls.map(call => call.turnNumber),
+      };
       const serializedSummary = {
         benchmarkId,
+        provider,
+        taskId: task.id,
+        expectedRunCount: tasks.length * input.modes.length,
+        evaluationFallback: metrics.evaluationFallback,
         mode,
         turnCount: runResult.turnTraces.length,
         taskSuccessScore: metrics.taskSuccessScore,
@@ -245,6 +274,7 @@ export async function runBenchmark(
           const persistedRun = await withDatabaseTimeout(
             persistenceContext.prisma.run.create({
               data: {
+                id: runId,
                 name: runName,
                 agentConfigId: persistenceContext.modeConfigs.get(mode)!.id,
                 benchmarkTaskId: persistedTask.id,
@@ -258,31 +288,20 @@ export async function runBenchmark(
                 metrics: toJsonValue(serializedMetrics),
                 startedAt: new Date(runResult.startedAt),
                 finishedAt: new Date(runResult.finishedAt),
+                toolCalls: {
+                  create: runResult.toolCalls.map((call, index) => ({
+                    toolName: call.toolName,
+                    sequence: index + 1,
+                    status: call.success ? ToolCallStatus.SUCCEEDED : ToolCallStatus.FAILED,
+                    input: toJsonValue(call.input),
+                    output: call.output == null ? Prisma.JsonNull : toJsonValue(call.output),
+                    error: call.error ? { message: call.error } : Prisma.JsonNull,
+                    latencyMs: call.latencyMs,
+                  })),
+                },
               },
             }),
           );
-
-          if (runResult.toolCalls.length > 0) {
-            await withDatabaseTimeout(
-              persistenceContext.prisma.toolCall.createMany({
-                data: runResult.toolCalls.map((toolCall, index) => ({
-                  runId: persistedRun.id,
-                  toolName: toolCall.toolName,
-                  sequence: index + 1,
-                  status: toolCall.success
-                    ? ToolCallStatus.SUCCEEDED
-                    : ToolCallStatus.FAILED,
-                  input: toJsonValue(toolCall.input),
-                  output: toJsonValue(toolCall.output),
-                  error: toJsonValue(
-                    toolCall.error ? { message: toolCall.error } : null,
-                  ),
-                  latencyMs: toolCall.latencyMs,
-                })),
-              }),
-            );
-          }
-
           runId = persistedRun.id;
           persisted = true;
           storageTargets.add("database");
@@ -298,7 +317,7 @@ export async function runBenchmark(
         }
       }
 
-      if (!persisted) {
+      if (input.persistRuns === true && !persisted) {
         try {
           const filePersistence = await persistRunRecordToFile({
             id: runId,
@@ -367,6 +386,7 @@ export async function runBenchmark(
           persisted = true;
           storageTargets.add("file");
         } catch (error) {
+          persistenceIssue = [persistenceIssue, "File persistence failed."].filter(Boolean).join(" ");
           console.error("Benchmark file persistence failed", {
             benchmarkId,
             mode,
@@ -377,6 +397,8 @@ export async function runBenchmark(
       }
 
       results.push({
+        provider,
+        benchmarkId,
         runId,
         persisted,
         taskId: task.id,
@@ -388,6 +410,7 @@ export async function runBenchmark(
         outputText: runResult.outputText,
         turnCount: runResult.turnTraces.length,
         turnTraces: runResult.turnTraces,
+        toolCalls: runResult.toolCalls,
         metrics,
         toolCallCount: runResult.metrics.toolCallCount,
         toolErrorCount: runResult.metrics.toolErrorCount,
@@ -402,10 +425,13 @@ export async function runBenchmark(
   }
 
   return {
+    provider,
     benchmarkId,
     persisted: results.length > 0 && results.every((result) => result.persisted),
     persistenceIssue,
-    storage: buildResultStorageInfo(storageTargets, results),
+    storage: input.persistRuns === true
+      ? buildResultStorageInfo(storageTargets, results)
+      : buildStorageInfo("none", "本次已关闭持久化。"),
     modelProfile,
     results,
     aggregates: buildAggregates(results),
@@ -539,9 +565,7 @@ function buildBenchmarkSystemPrompt(
       : "You are part of a speculative-style draft-verifier workflow. Preserve quality while keeping latency and cost efficient.",
     `Task category: ${task.category}.`,
     `Difficulty: ${task.difficulty}.`,
-    task.followUpTurns.length > 0
-      ? `This task has ${task.followUpTurns.length + 1} real user turns. Stay consistent while updating the plan when new constraints arrive.`
-      : "Treat this as a realistic multi-turn workflow even if no later constraint is listed.",
+    "Update the plan when new constraints arrive.",
   ].join("\n\n");
 }
 
@@ -582,19 +606,12 @@ async function buildBenchmarkMetrics(
     {
       rubric: task.evaluationRubric,
       agentOutput: runResult.outputText,
-      toolCalls: runResult.toolCalls.map((toolCall) => ({
-        success: toolCall.success,
-      })),
+      toolCalls: runResult.toolCalls,
       runStatus: runResult.status,
-      turnOutputs: runResult.turnTraces.map((trace) => trace.assistantResponse),
-      expectedTurns: task.followUpTurns,
-      verifier: isDraftVerifierRunResult(runResult)
-        ? {
-            confidenceScore: runResult.verifier.confidenceScore,
-            reason: runResult.verifier.reason,
-            draftAccepted: runResult.metrics.draftAccepted,
-          }
-        : null,
+      turnOutputs: runResult.turnTraces.map(trace => trace.assistantResponse),
+      turnStatuses: runResult.turnTraces.map(trace => trace.status),
+      expectedTurns: buildBenchmarkConversation(task),
+      expectedOutcome: task.expectedOutcome,
     },
     { useLlmJudge, judgeModel: modelProfile.judge, providerConfig },
   );
@@ -604,7 +621,7 @@ async function buildBenchmarkMetrics(
       ? 0
       : runResult.metrics.toolErrorCount / runResult.metrics.toolCallCount;
   const confidenceScore = isDraftVerifierRunResult(runResult)
-    ? runResult.verifier.confidenceScore
+    ? runResult.metrics.confidenceScore
     : null;
   const draftAcceptanceRate =
     mode === "draft_verifier" && isDraftVerifierRunResult(runResult)
@@ -618,7 +635,7 @@ async function buildBenchmarkMetrics(
       ? roundMetric(
           average(
             runResult.turnTraces.map((trace) =>
-              trace.verifierDecision && trace.verifierDecision !== "accept" ? 1 : 0,
+              trace.verifierEscalated ? 1 : 0,
             ),
           ),
         )
@@ -631,6 +648,8 @@ async function buildBenchmarkMetrics(
     toolUseScore: roundMetric(evaluation.toolUseScore),
     evaluationExplanation: evaluation.explanation,
     evaluationMethod: evaluation.method,
+    evaluationFallback: evaluation.fallbackReason,
+    workflowFallbacks: runResult.turnTraces.flatMap(trace => trace.fallbacks ?? []),
     latencyMs: runResult.latencyMs,
     estimatedCostUsd: runResult.metrics.estimatedCostUsd,
     toolErrorRate: roundMetric(toolErrorRate),
@@ -653,18 +672,14 @@ async function buildBenchmarkMetrics(
 function buildAggregates(results: BenchmarkRunRow[]) {
   return [...new Set(results.map((result) => result.mode))].map((mode) => {
     const modeResults = results.filter((result) => result.mode === mode);
-    const draftRates = modeResults
-      .map((result) => result.metrics.draftAcceptanceRate)
-      .filter((value): value is number => value !== null);
-    const confidenceScores = modeResults
-      .map((result) => result.metrics.averageConfidenceScore)
-      .filter((value): value is number => value !== null);
-    const compressionRatios = modeResults
-      .map((result) => result.metrics.averageCompressionRatio)
-      .filter((value): value is number => value !== null);
-    const verifierEscalationRates = modeResults
-      .map((result) => result.metrics.verifierEscalationRate)
-      .filter((value): value is number => value !== null);
+    const turns = modeResults.flatMap(result => result.turnTraces);
+    const draftRates = turns.flatMap(turn => turn.draftAccepted == null ? [] : [Number(turn.draftAccepted)]);
+    const confidenceScores = turns.flatMap(turn => turn.confidenceScore ?? []);
+    const compressionRatios = turns.flatMap(turn => turn.context.compressionRatio ?? []);
+    const verifierEscalationRates = turns.flatMap(turn =>
+      turn.verifierEscalated == null ? [] : [Number(turn.verifierEscalated)]);
+    const calls = modeResults.reduce((sum, result) => sum + result.toolCallCount, 0);
+    const errors = modeResults.reduce((sum, result) => sum + result.toolErrorCount, 0);
 
     return {
       mode,
@@ -690,7 +705,7 @@ function buildAggregates(results: BenchmarkRunRow[]) {
         average(modeResults.map((result) => result.metrics.estimatedCostUsd)),
       ),
       averageToolErrorRate: roundMetric(
-        average(modeResults.map((result) => result.metrics.toolErrorRate)),
+        calls ? errors / calls : 0,
       ),
       draftAcceptanceRate:
         draftRates.length === 0 ? null : roundMetric(average(draftRates)),
@@ -699,10 +714,10 @@ function buildAggregates(results: BenchmarkRunRow[]) {
           ? null
           : roundMetric(average(confidenceScores)),
       averageTurnLatencyMs: Math.round(
-        average(modeResults.map((result) => result.metrics.averageTurnLatencyMs)),
+        average(turns.map(turn => turn.latencyMs)),
       ),
       averageTurnTokens: Math.round(
-        average(modeResults.map((result) => result.metrics.averageTurnTokens)),
+        average(turns.map(turn => turn.totalTokens)),
       ),
       averageCompressionRatio:
         compressionRatios.length === 0
@@ -885,6 +900,9 @@ function mergeMultiTurnResults(
     ),
   };
   const turnTraces = turnResults.map((result) => result.turnTrace);
+  const toolCalls = turnResults.flatMap((result, index) =>
+    result.toolCalls.map(call => ({ ...call, turnNumber: index + 1 })));
+  const ratios = turnTraces.flatMap(trace => trace.context.compressionRatio ?? []);
 
   if (isDraftVerifierRunResult(finalResult)) {
     return {
@@ -929,18 +947,12 @@ function mergeMultiTurnResults(
         verifierEscalated: turnResults
           .filter(isDraftVerifierRunResult)
           .some((result) => result.metrics.verifierEscalated),
-        contextCompressionRatio: roundMetric(
-          average(
-            turnResults
-              .filter(isDraftVerifierRunResult)
-              .map((result) => result.metrics.contextCompressionRatio ?? 1),
-          ),
-        ),
+        contextCompressionRatio: ratios.length ? roundMetric(average(ratios)) : null,
         workingMemoryChars: workingMemory?.length ?? 0,
       },
       workingMemory,
       latencyMs: turnResults.reduce((sum, result) => sum + result.latencyMs, 0),
-      toolCalls: turnResults.flatMap((result) => result.toolCalls),
+      toolCalls,
       startedAt: turnResults[0]?.startedAt ?? finalResult.startedAt,
       finishedAt: turnResults[turnResults.length - 1]?.finishedAt ?? finalResult.finishedAt,
       status: turnResults.every((result) => result.status === "succeeded")
@@ -958,7 +970,7 @@ function mergeMultiTurnResults(
     turnTraces,
     metrics: aggregateMetrics,
     latencyMs: turnResults.reduce((sum, result) => sum + result.latencyMs, 0),
-    toolCalls: turnResults.flatMap((result) => result.toolCalls),
+    toolCalls,
     startedAt: turnResults[0]?.startedAt ?? finalResult.startedAt,
     finishedAt: turnResults[turnResults.length - 1]?.finishedAt ?? finalResult.finishedAt,
     status: turnResults.every((result) => result.status === "succeeded")

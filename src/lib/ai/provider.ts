@@ -13,8 +13,12 @@ import {
 const SILICONFLOW_BASE_URL = "https://api.siliconflow.cn/v1";
 
 function resolveProviderConfig(input?: ApiProviderConfigInput) {
+  if (input == null) return null;
   const parsed = apiProviderConfigSchema.safeParse(input);
-  return parsed.success ? parsed.data : null;
+  if (!parsed.success) {
+    throw new Error("Invalid provider configuration. Remote providers require an API key.");
+  }
+  return parsed.data;
 }
 
 export function getAiProvider(input?: ApiProviderConfigInput): AiProvider {
@@ -34,6 +38,8 @@ export function getAiProvider(input?: ApiProviderConfigInput): AiProvider {
     return configured;
   }
 
+  if (configured) throw new Error("Unsupported AI_PROVIDER.");
+
   if (process.env.SILICONFLOW_API_KEY?.trim()) {
     return "siliconflow";
   }
@@ -46,13 +52,7 @@ export function getAiProvider(input?: ApiProviderConfigInput): AiProvider {
 }
 
 export function hasAiProviderCredentials(input?: ApiProviderConfigInput): boolean {
-  const requestConfig = resolveProviderConfig(input);
-
-  if (requestConfig) {
-    return requestConfig.provider === "lab_sim"
-      ? true
-      : Boolean(requestConfig.apiKey.trim());
-  }
+  if (input != null) return apiProviderConfigSchema.safeParse(input).success;
 
   const provider = getAiProvider(input);
 
@@ -84,6 +84,8 @@ export function getLanguageModel(modelId: string, input?: ApiProviderConfigInput
       "Lab Sim uses the built-in deterministic runtime and does not expose a remote language model.",
     );
   }
+
+  if (!hasAiProviderCredentials(input)) throw new Error("Missing provider credentials.");
 
   if (provider === "siliconflow") {
     const siliconflow = createOpenAI({

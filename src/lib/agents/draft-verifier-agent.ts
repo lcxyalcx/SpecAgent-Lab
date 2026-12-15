@@ -1,3 +1,4 @@
+import { toolOutcome } from "@/lib/agents/tool-outcome";
 import { generateObject, generateText, stepCountIs } from "ai";
 import { z } from "zod";
 
@@ -137,6 +138,7 @@ export async function runDraftVerifierAgent(
   let totalOutputTokens = 0;
   let estimatedCostUsd = 0;
   let verifierEscalated = false;
+  const fallbacks: string[] = [];
   let nextWorkingMemory = input.workingMemory?.trim() ?? "";
 
   try {
@@ -159,6 +161,7 @@ export async function runDraftVerifierAgent(
         jsonShapeHint: draftSchemaHint,
       });
 
+      if ("fallback" in draftResult) fallbacks.push("draft_json");
       draftAnswer = draftResult.object.draftAnswer;
       draftPlan = draftResult.object.draftPlan;
       expectedToolCalls = draftResult.object.expectedToolCalls;
@@ -170,6 +173,7 @@ export async function runDraftVerifierAgent(
         fallbackOutputText: JSON.stringify(draftResult.object),
       });
     } catch {
+      fallbacks.push("draft_text");
       const fallbackDraft = await generateText({
         model: getLanguageModel(input.draftModel, input.providerConfig),
         system: [
@@ -180,9 +184,7 @@ export async function runDraftVerifierAgent(
         maxOutputTokens: MAX_DRAFT_OUTPUT_TOKENS,
       });
 
-      draftAnswer =
-        fallbackDraft.text.trim() ||
-        "I need to verify a few details before finalizing the answer.";
+      draftAnswer = fallbackDraft.text.trim();
       draftPlan = [
         "Provide a concise user-ready draft, then let the verifier decide whether to ship or rewrite it.",
       ];
@@ -196,6 +198,7 @@ export async function runDraftVerifierAgent(
       });
     }
 
+    if (!draftAnswer.trim()) throw new Error("Empty draft response.");
     draftLatencyMs = Date.now() - draftStartedAt;
     totalInputTokens += normalizedDraftUsage.inputTokens;
     totalOutputTokens += normalizedDraftUsage.outputTokens;
@@ -238,6 +241,8 @@ export async function runDraftVerifierAgent(
         estimatedCostUsd: roundCurrency(estimatedCostUsd),
         draftAccepted: true,
         verifierDecision: decision,
+        verifierEscalated,
+        fallbacks,
         confidenceScore,
         context: {
           ...context,
@@ -321,6 +326,7 @@ export async function runDraftVerifierAgent(
         jsonShapeHint: verifierSchemaHint,
       });
 
+      if ("fallback" in verifierReview) fallbacks.push("review_json");
       decision = verifierReview.object.decision;
       reason = verifierReview.object.reason;
       confidenceScore = verifierReview.object.confidenceScore;
@@ -338,25 +344,14 @@ export async function runDraftVerifierAgent(
         normalizedVerifierReviewUsage,
       );
     } catch {
+      fallbacks.push("review_rewrite");
       decision = "revise";
       reason =
         "Verifier could not return a structured review, so the workflow fell back to a full rewrite.";
       confidenceScore = 0.25;
     }
 
-    if (
-      shouldFastAcceptDraft({
-        decision,
-        confidenceScore,
-        draftAnswer,
-        expectedToolCalls,
-        turnNumber: countUserTurns(conversation),
-      })
-    ) {
-      if (decision !== "accept") {
-        reason = `${reason} Fast path accepted the draft because the verifier reported high confidence and no additional tool work was required.`;
-        decision = "accept";
-      }
+    if (decision === "accept") {
       finalAnswer = draftAnswer;
       verifierLatencyMs = Date.now() - verifierStartedAt;
       nextWorkingMemory = updateWorkingMemory({
@@ -392,15 +387,17 @@ export async function runDraftVerifierAgent(
             stepNumber: event.stepNumber ?? null,
             input: event.toolCall.input,
             output: event.success ? event.output : null,
-            success: event.success,
             latencyMs: Math.round(event.durationMs),
-            error: event.success ? null : formatUnknownError(event.error),
+            ...(event.success
+              ? toolOutcome(event.output)
+              : { success: false, error: formatUnknownError(event.error) }),
           });
         },
       });
 
       verifierLatencyMs = Date.now() - verifierStartedAt;
       finalAnswer = revisionResult.text;
+      if (!finalAnswer.trim()) throw new Error("Empty verifier response.");
 
       const normalizedRevisionUsage = normalizeUsage({
         inputTokens: revisionResult.totalUsage.inputTokens,
@@ -443,6 +440,8 @@ export async function runDraftVerifierAgent(
       estimatedCostUsd: roundCurrency(estimatedCostUsd),
       draftAccepted: decision === "accept",
       verifierDecision: decision,
+      verifierEscalated,
+      fallbacks,
       confidenceScore,
       context,
     };
@@ -520,8 +519,10 @@ export async function runDraftVerifierAgent(
       outputTokens: totalOutputTokens,
       totalTokens: totalInputTokens + totalOutputTokens,
       estimatedCostUsd: roundCurrency(estimatedCostUsd),
-      draftAccepted: decision === "accept",
+      draftAccepted: false,
       verifierDecision: decision,
+      verifierEscalated,
+      fallbacks,
       confidenceScore,
       context,
     };
@@ -568,8 +569,8 @@ export async function runDraftVerifierAgent(
         draftLatencyMs,
         verifierLatencyMs,
         totalLatencyMs,
-        draftAccepted: decision === "accept",
-        draftAcceptanceRate: decision === "accept" ? 1 : 0,
+        draftAccepted: false,
+        draftAcceptanceRate: 0,
         confidenceScore,
         verifierEscalated,
         contextCompressionRatio: context.compressionRatio,
@@ -636,6 +637,7 @@ async function generateStructuredObject<TOutput>({
     }
 
     return {
+      fallback: true,
       object: parsed.data,
       usage: {
         inputTokens: fallback.totalUsage.inputTokens,
@@ -783,29 +785,6 @@ function formatUnknownError(error: unknown) {
   } catch {
     return "Unknown draft-verifier runtime error.";
   }
-}
-
-function shouldFastAcceptDraft(input: {
-  decision: "accept" | "revise" | "reject";
-  confidenceScore: number;
-  draftAnswer: string;
-  expectedToolCalls: string[];
-  turnNumber: number;
-}) {
-  if (input.decision === "accept") {
-    return true;
-  }
-
-  if (input.decision !== "revise") {
-    return false;
-  }
-
-  return (
-    input.confidenceScore >= 0.82 &&
-    input.expectedToolCalls.length <= 1 &&
-    input.draftAnswer.trim().length >= 100 &&
-    input.turnNumber >= 2
-  );
 }
 
 function shouldSkipVerifier(input: {

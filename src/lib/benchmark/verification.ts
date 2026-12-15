@@ -1,119 +1,64 @@
-import type { AiProvider } from "@/lib/ai/catalog";
-
-export type BenchmarkVerificationMode = "baseline" | "draft_verifier";
+import type { BenchmarkRunnerResult } from "@/lib/benchmark/runner";
 
 export type BenchmarkVerificationStatus = "PASS" | "PARTIAL" | "FAIL";
-
-export type BenchmarkVerificationTone = "default" | "secondary" | "destructive";
-
-export type BenchmarkVerificationAggregate = {
-  mode: BenchmarkVerificationMode;
-  averageLatencyMs: number;
-  averageTurnLatencyMs: number;
-  averageCompressionRatio: number | null;
-  verifierEscalationRate: number | null;
-  averageTaskSuccessScore: number;
-  draftAcceptanceRate: number | null;
-};
-
-export type BenchmarkVerificationRow = {
-  taskId: string;
-  mode: BenchmarkVerificationMode;
-  status: "succeeded" | "failed";
-  error: string | null;
-};
 
 export type BenchmarkVerificationSummary = {
   status: BenchmarkVerificationStatus;
   title: string;
   message: string;
-  tone: BenchmarkVerificationTone;
+  tone: "default" | "secondary" | "destructive";
 };
 
-export function summarizeBenchmarkVerification(input: {
-  provider: AiProvider;
-  aggregates: BenchmarkVerificationAggregate[];
-  results: BenchmarkVerificationRow[];
-}): BenchmarkVerificationSummary {
-  const baseline = input.aggregates.find((aggregate) => aggregate.mode === "baseline");
-  const spec = input.aggregates.find((aggregate) => aggregate.mode === "draft_verifier");
+export function summarizeBenchmarkVerification(
+  input: Pick<BenchmarkRunnerResult, "provider" | "benchmarkId" | "results" | "aggregates">,
+): BenchmarkVerificationSummary {
+  const { provider, benchmarkId, results, aggregates } = input;
+  const baseline = aggregates.find(row => row.mode === "baseline");
+  const spec = aggregates.find(row => row.mode === "draft_verifier");
+  const taskIds = new Set(results.map(row => row.taskId));
+  const incomplete = !benchmarkId || !taskIds.size || aggregates.length !== 2 ||
+    !baseline || !spec || baseline.runCount !== taskIds.size || spec.runCount !== taskIds.size ||
+    results.length !== taskIds.size * 2 ||
+    results.some(row => row.provider !== provider || row.benchmarkId !== benchmarkId ||
+      row.status !== "succeeded" || !row.outputText.trim() || !row.turnCount ||
+      row.turnCount !== row.turnTraces.length ||
+      row.turnTraces.some(turn => turn.status !== "succeeded" || !turn.assistantResponse.trim())) ||
+    [...taskIds].some(id => {
+      const pair = results.filter(row => row.taskId === id);
+      return pair.length !== 2 || pair[0].mode === pair[1].mode ||
+        pair[0].turnCount !== pair[1].turnCount ||
+        pair[0].turnTraces.some((turn, index) => turn.userPrompt !== pair[1].turnTraces[index]?.userPrompt);
+    });
 
-  if (!baseline || !spec) {
+  if (incomplete || !baseline || !spec) {
     return {
-      status: "FAIL",
-      title: "Verification incomplete",
-      message:
-        "The current result set does not include both baseline and draft_verifier rows, so acceleration cannot be judged yet.",
-      tone: "destructive",
+      status: "FAIL", tone: "destructive", title: "对照不完整",
+      message: "需要同一批次、同一提供商、逐题逐轮配对且执行成功的两种模式。请检查失败记录和所选模式。",
     };
   }
-
-  const failedRows = input.results.filter((row) => row.status !== "succeeded");
-  if (failedRows.length > 0) {
-    const sample = failedRows
-      .slice(0, 2)
-      .map((row) => `${row.taskId}/${row.mode}${row.error ? `: ${row.error}` : ""}`)
-      .join("; ");
-
+  if (provider === "lab_sim") {
     return {
-      status: "FAIL",
-      title: "Acceleration unproven",
-      message: `One or more benchmark runs failed, so this comparison cannot count as acceleration evidence. Sample: ${sample}`,
-      tone: "destructive",
+      status: "PARTIAL", tone: "secondary", title: "本地模拟流程已完成",
+      message: "时延、用量和费用由模拟公式生成。这里只检查多轮流程，无法据此判断真实推理是否加速。",
     };
   }
-
-  const totalLatencyGain = baseline.averageLatencyMs - spec.averageLatencyMs;
-  const perTurnLatencyGain = baseline.averageTurnLatencyMs - spec.averageTurnLatencyMs;
-  const qualityDelta = spec.averageTaskSuccessScore - baseline.averageTaskSuccessScore;
-  const hasCompression = spec.averageCompressionRatio != null && spec.averageCompressionRatio < 1;
-  const hasEscalationSignal = spec.verifierEscalationRate != null;
-
-  if (input.provider === "lab_sim") {
-    if (totalLatencyGain > 0 && perTurnLatencyGain > 0 && hasCompression && hasEscalationSignal) {
-      return {
-        status: "PASS",
-        title: "Local mechanism verified",
-        message:
-          "Multi-turn execution, working-memory compression, and verifier escalation all behaved as expected. This is strong mechanism evidence, but it is still not the same as real-provider acceleration proof.",
-        tone: "secondary",
-      };
-    }
-
+  if (results.some(row => row.metrics.evaluationMethod !== "llm_judge" ||
+    row.metrics.evaluationFallback || row.metrics.workflowFallbacks.length || row.toolErrorCount)) {
     return {
-      status: "FAIL",
-      title: "Local mechanism not yet verified",
-      message:
-        "The lab_sim comparison did not show the expected combination of lower latency plus compression or escalation signals, so the local workflow evidence is still incomplete.",
-      tone: "destructive",
+      status: "PARTIAL", tone: "default", title: "仅作探索性对照",
+      message: "存在启发式评分、回退或工具报错。请核对各条记录后再解释质量与速度差异。",
     };
   }
-
-  if (totalLatencyGain > 0 && perTurnLatencyGain > 0 && qualityDelta >= -0.03) {
+  if (baseline.averageLatencyMs > spec.averageLatencyMs &&
+      baseline.averageTurnLatencyMs > spec.averageTurnLatencyMs &&
+      spec.averageTaskSuccessScore >= baseline.averageTaskSuccessScore - 0.03) {
     return {
-      status: "PASS",
-      title: "Remote evidence established",
-      message:
-        "The remote-provider run is faster than baseline without a material task-success regression. This is the strongest available evidence of real workflow acceleration.",
-      tone: "secondary",
+      status: "PASS", tone: "secondary", title: "本批次达到对照条件",
+      message: "本批次草稿加校验的平均总时延与单轮时延均较低，平均评分下降不超过 3 个百分点。单批结果不能说明稳定加速。",
     };
   }
-
-  if (hasCompression || hasEscalationSignal) {
-    return {
-      status: "PARTIAL",
-      title: "Remote run completed but acceleration is unproven",
-      message:
-        "The draft/verifier workflow executed on a real provider, but the current result does not yet show a strong enough latency and quality win to count as proof.",
-      tone: "default",
-    };
-  }
-
   return {
-    status: "FAIL",
-    title: "Remote evidence not established",
-    message:
-      "The remote-provider comparison did not show compression, escalation, or latency gains, so real acceleration is still unproven.",
-    tone: "destructive",
+    status: "PARTIAL", tone: "default", title: "本批次未达到对照条件",
+    message: "尚未同时观察到总时延和单轮时延下降、平均评分下降不超过 3 个百分点。",
   };
 }

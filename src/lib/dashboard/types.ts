@@ -3,6 +3,16 @@ import type { StorageInfo } from "@/lib/persistence/state";
 export type BenchmarkWorkflowMode = "baseline" | "draft_verifier";
 
 export type NormalizedRun = {
+  benchmarkId?: string;
+  taskId?: string;
+  provider?: string;
+  storage?: "database" | "file";
+  expectedRunCount?: number;
+  method?: string;
+  failed?: boolean;
+  toolCallCount?: number;
+  toolErrorCount?: number;
+  turnCount?: number;
   id: string;
   name: string;
   createdAt: string;
@@ -36,7 +46,8 @@ export type DashboardOverview = {
 
 export type DashboardPayload = {
   /** database = real Postgres rows; file = local fallback rows; mock = DB OK but no compatible runs; demo = DATABASE_URL unset and no local rows; unavailable = DB configured but unreachable and no local rows */
-  source: "database" | "file" | "mock" | "demo" | "unavailable";
+  batchLabel: string;
+  source: "database" | "mixed" | "file" | "mock" | "demo" | "unavailable";
   databaseMessage: string | null;
   storage: StorageInfo;
   overview: DashboardOverview;
@@ -59,6 +70,7 @@ export type DashboardPayload = {
   }[];
   recentRuns: {
     id: string;
+    provider?: string;
     name: string;
     mode: BenchmarkWorkflowMode;
     createdAt: string;

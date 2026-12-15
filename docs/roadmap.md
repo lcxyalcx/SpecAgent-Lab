@@ -1,66 +1,14 @@
-# Roadmap
+# 后续验证计划
 
-## Roadmap Goal
+## 已交付的离线基线
 
-The roadmap for SpecAgent Lab is to evolve from a polished evaluation scaffold into a more realistic agent experimentation product. The focus should remain on measurable product outcomes rather than feature count.
+42 道商品选型题组成开发与内部留出两套数据。工作台支持配对比较、失败定位、盲评校准、独立计价和结果导出。另有 60 道经典多轮任务覆盖通用流程回归。[本地结果与边界](experiment-report.md)
 
-## Phase 1: MVP Foundation
+## 待验证的问题
 
-Goals:
+1. **真实模型会主动复核部分匹配吗？** 先用少量开发题估算实际费用。冻结两款模型的具体版本、输入协议、工具和输出预算。对同一批题交错执行四组，分开报告真实延迟、调用失败和费用。现有内部留出题已用于公开演示，确认性实验应另留独立题目。
+2. **如何避免撤回条件后的误拒？** 开发阶段增加显式的新增、替换、删除操作。冻结改动后检查旧条件残留、无解误荐和有解误拒是否一起下降。使用全新情境测试，原失误样例只作回归。
+3. **自动评审是否可靠？** 先用开发例统一评分规范，再从各组抽取同量样本，独立双人复核一部分，分别报告分母、混淆矩阵与严重误放。评委不可靠时继续保留为辅助诊断。
+4. **怎样支持长任务与多人协作？** 在可信单机之外的部署中，先建设身份与记录隔离、持久任务队列、请求预算控制和断点续跑。增加获授权、脱敏且带来源说明的真实任务。
 
-- Launch the core routes and navigation
-- Provide deterministic benchmark tasks
-- Support baseline versus draft-verifier comparison
-- Show core metrics in a simple dashboard
-- Keep the experience clean, fast, and demo-friendly
-
-Expected outcome:
-An interview-ready portfolio project that clearly demonstrates product thinking for AI agents.
-
-## Phase 2: Real Evaluation Loop
-
-Goals:
-
-- Persist real benchmark runs and task-level traces
-- Replace some mock metrics with observed metrics
-- Improve run detail pages with more useful debugging context
-- Add clearer benchmark configuration and run management
-
-Expected outcome:
-A more credible internal tool for agent iteration and workflow comparison.
-
-## Phase 3: Advanced Workflow Research
-
-### Real Speculative Decoding Integration
-
-Explore how speculative decoding concepts can be translated more directly into agent workflows, including tighter interaction between draft generation and verification.
-
-### Async Rollout Inspired by AReaL
-
-Investigate asynchronous execution and rollout patterns inspired by AReaL-style systems to improve throughput and reduce blocking in multi-turn evaluation pipelines.
-
-Expected outcome:
-A stronger technical story around latency optimization and workflow design.
-
-## Phase 4: Human-Centered Evaluation
-
-### Human Feedback Loop
-
-Add review workflows that allow humans to inspect runs, rate outputs, and provide feedback signals that complement automated benchmark metrics.
-
-### More Realistic Benchmark Tasks
-
-Expand beyond deterministic mock tasks into scenarios that better reflect real product usage, including noisier tool behavior and more ambiguous user goals.
-
-Expected outcome:
-A more realistic evaluation framework that better reflects production agent quality.
-
-## Long-Term Vision
-
-SpecAgent Lab could develop into a lightweight control plane for agent evaluation, where product teams can compare workflows, understand operational tradeoffs, and make better decisions about when increased architectural complexity is worth the cost.
-
-## Prioritization Principle
-
-Each roadmap step should be evaluated by one question:
-
-Does this improve the team’s ability to understand and optimize multi-turn agent performance across success rate, latency, cost, and tool reliability?
+将速度和质量分开讨论。工作流压缩与校验的对照应固定模型组合，单独消融历史长度与校验策略。现有模拟计时只用于验证统计流程。

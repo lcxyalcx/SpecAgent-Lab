@@ -2,101 +2,39 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Beaker, Bot, FlaskConical } from "lucide-react";
+import { ArrowLeft, FlaskConical } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-
-const navItems = [
-  { href: "/", label: "首页" },
+export const legacyLinks = [
   { href: "/playground", label: "试运行" },
   { href: "/benchmark", label: "批量测试" },
   { href: "/dashboard", label: "结果总览" },
+  { href: "/runs/demo-run", label: "运行详情" },
 ];
 
 export function TopNav() {
-  const pathname = usePathname();
-
+  const path = usePathname();
+  if (path === "/") return null;
   return (
-    <header className="sticky top-0 z-40 border-b border-border/80 bg-background/85 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-lg border border-primary/20 bg-primary/8 text-primary">
-            <FlaskConical className="size-5" aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <Link href="/" className="block truncate text-sm font-semibold tracking-normal">
-              SpecAgent Lab
+    <header className="border-b bg-white">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+        <Link href="/" className="flex items-center gap-2 font-bold">
+          <FlaskConical size={18} className="text-teal-700" /> SpecAgent Lab
+        </Link>
+        <nav className="order-3 flex w-full gap-2 overflow-x-auto text-sm md:order-2 md:w-auto">
+          {legacyLinks.map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              className={`shrink-0 rounded-md px-2 py-2 hover:bg-slate-100 ${path.split("/")[1] === href.split("/")[1] ? "bg-teal-50 text-teal-800" : ""}`}
+            >
+              {label}
             </Link>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span>智能体运行与结果中心</span>
-              <Badge variant="outline" className="rounded-md px-1.5 py-0 text-[10px]">
-                可直接使用
-              </Badge>
-            </div>
-          </div>
-        </div>
-
-        <nav className="hidden items-center gap-1 md:flex">
-          {navItems.map((item) => {
-            const active =
-              item.href === "/" ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
-
-            return (
-              <Button
-                key={item.href}
-                asChild
-                variant={active ? "secondary" : "ghost"}
-                size="sm"
-                className={cn(active && "text-foreground shadow-sm")}
-              >
-                <Link href={item.href}>{item.label}</Link>
-              </Button>
-            );
-          })}
+          ))}
         </nav>
-
-        <div className="flex items-center gap-2">
-          <Button asChild variant="outline" size="sm" className="hidden sm:inline-flex">
-            <Link href="/runs/demo-run">
-              <Beaker className="size-4" aria-hidden="true" />
-              最近一次运行
-            </Link>
-          </Button>
-          <Button asChild size="sm">
-            <Link href="/dashboard">
-              <BarChart3 className="size-4" aria-hidden="true" />
-              查看结果总览
-            </Link>
-          </Button>
-        </div>
-      </div>
-      <div className="border-t border-border/70 px-4 py-2 md:hidden">
-        <div className="mx-auto flex w-full max-w-7xl gap-2 overflow-x-auto sm:px-2">
-          {navItems.map((item) => {
-            const active =
-              item.href === "/" ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
-
-            return (
-              <Button
-                key={item.href}
-                asChild
-                variant={active ? "secondary" : "ghost"}
-                size="sm"
-                className="shrink-0"
-              >
-                <Link href={item.href}>{item.label}</Link>
-              </Button>
-            );
-          })}
-          <Button asChild variant={pathname.startsWith("/runs/") ? "secondary" : "ghost"} size="sm" className="shrink-0">
-            <Link href="/runs/demo-run">
-              <Bot className="size-4" aria-hidden="true" />
-              运行记录
-            </Link>
-          </Button>
-        </div>
+        <Link href="/" className="order-2 flex items-center gap-1 text-sm text-teal-700 md:order-3">
+          <ArrowLeft size={15} />
+          返回评测工作台
+        </Link>
       </div>
     </header>
   );

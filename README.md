@@ -1,209 +1,74 @@
 # SpecAgent Lab
 
-SpecAgent Lab 是一个面向多轮智能体实验的 Next.js 工作台，用来比较不同 agent workflow 在质量、时延、成本和工具稳定性上的差异。
+**中文多轮 Agent 评测与诊断工作台**　·　Next.js 16 / TypeScript / Vercel AI SDK
 
-这次优化后的重点不是只让项目“能打开”，而是让它在没有 API Key、没有数据库的情况下也能完整跑通核心链路。
+用户反复调整预算、替换要求或撤回限制时，Agent 能否给出有依据的结果？SpecAgent Lab 让你在同一批多轮任务上切换模型和检索策略，从总体通过率下钻到具体哪一轮、哪个条件出了问题。
 
-## 新增亮点
+[实验报告](docs/experiment-report.md) · [数据集与判分样例](docs/dataset.md) · [指标口径](docs/metric-design.md) · [经典工作流](docs/legacy.md)
 
-- `Lab Sim` 零配置 provider：不依赖外部模型密钥，开箱即用。
-- 确定性本地运行：同类输入会给出稳定、可复现的结果，适合做 UI 联调、流程演示和回归验证。
-- 更丰富的本地工具语料：扩展了商品库、模拟搜索语料和日历可用性逻辑。
-- 预置体验路径：`/playground` 提供 prompt presets，`/benchmark` 提供 experiment packs。
-- 无数据库也可持久化：未配置 `DATABASE_URL` 时，运行结果会自动回退保存到本地文件。
+![实验总览，30 道内部留出题的四组模拟回放](docs/workspace.png)
 
-## 现在可以怎么用
+## 一次完整的评测
 
-### 1. 零配置本地体验
+1. **选题**　42 道四轮合成题，开发集 12 题，内部留出集 30 题。按品类隔离。每轮独立标注预算、类别和必须满足的标签。
+2. **实验**　选择一至两个模型和一至两套检索策略。原版允许部分匹配，改版要求全部匹配。按题轮换执行顺序。
+3. **判分**　与全目录独立计算的合格集合比对，允许多解，核验真实报价、无解判断和工具证据。四轮都通过才记为一次任务成功。
+4. **比较**　同题配对，列出修复、新增退化、无解误荐、配对区间、P50/P95 和每成功任务成本。
+5. **诊断与盲评**　查看逐轮请求、返回候选、目标约束和失败原因。人工与可选模型评委单独评解释质量，用混淆矩阵检查分歧。导出 JSON 轨迹或 CSV 汇总。
 
-```bash
-corepack pnpm install
+一次本地模拟中，直接采纳首项的策略从 23/30 提升到 24/30。严格检索修复了 4 个任务，同时引入 3 个退化。切到自行核对标签的策略后，两版均为 24/30。[查看逐题证据和结论边界](docs/experiment-report.md)
+
+## 本地启动
+
+推荐 Node.js 24 和仓库固定的 pnpm 10.33.0。初次安装需联网，安装后可离线运行模拟评测。使用 Corepack 时运行以下命令。
+
+```sh
+corepack pnpm install --frozen-lockfile
 corepack pnpm dev
 ```
 
-打开 `http://localhost:3000` 后：
+打开 [localhost:3000](http://localhost:3000)。首页自动回放内部留出集。点击「配对比较」查看修复和退化，选择「客服改为远程值班」检查第三轮条件替换。点击「新建实验」默认从开发集开始。无需数据库和模型密钥。
 
-1. 首页选择 `Lab Sim（零配置）`
-2. 不需要填写 API Key
-3. 进入 `/playground` 直接试跑
-4. 或进入 `/benchmark` 跑预置实验包
+### 命令行复现
 
-如果没有配置数据库，结果会落到：
-
-```text
-.specagent-lab/runs.v1.json
+```sh
+corepack pnpm run eval --split dev
+corepack pnpm run eval --split holdout --save
+corepack pnpm run eval --cases dev-01 --models specagent/lab-sim-fast
+corepack pnpm run verify:spec-workflow --all
 ```
 
-这意味着你即使只在本地演示，也可以继续在 `/runs/[id]` 和 `/dashboard` 里回看历史结果。
+新版 CLI 默认不写盘。加上 `--save` 后，在工作台「实验记录」可重新打开已保存的批次。旧版 60 题的验证脚本保留独立入口，`PARTIAL` 表示本地只验证流程，无法给出真实加速结论。
 
-### 2. 切换到真实模型
+### 接入真实模型
 
-项目仍然支持 `OpenAI` 和 `SiliconFlow`。
+工作台「API 配置」支持 OpenAI 和 SiliconFlow。密钥保存在本机浏览器的 localStorage，请使用可信的本地环境。新建实验时单独选择「真实模型」，核对题量、模型、计价和预计调用数。也可以先在 shell 中设置对应的 `OPENAI_API_KEY` 或 `SILICONFLOW_API_KEY`，再运行单题验证。
 
-你可以：
-
-- 在首页的本地 API 配置卡片里保存浏览器侧配置
-- 或通过环境变量提供服务端凭证
-
-可选环境变量：
-
-```bash
-OPENAI_API_KEY=...
-SILICONFLOW_API_KEY=...
-DATABASE_URL=...
-AI_PROVIDER=openai   # 可选，也可以是 siliconflow / lab_sim
-NEXT_PUBLIC_APP_URL=http://localhost:3000
+```sh
+corepack pnpm run eval --provider openai --models gpt-4.1-mini --strategies original --cases dev-01 --save
 ```
 
-## Lab Sim 是什么
+- CLI 可设置 `--judge <模型名>`，同一供应商内选独立评委。可通过 `--prices` 传入按模型 ID 索引的 JSON，每个值为包含 `input` 和 `output` 的美元单价对象，单位为每百万 token。未提供价格时成本显示为空。
+- 每轮固定两次生成，分别负责检索参数和最终决策。每条完整轨迹共 8 次，启用模型评委再加 1 次。30 题 × 4 组并开启评委最多 1,080 次调用。调用会产生实际费用。测试集、模型名和工具权限请先在小批次确认。
+- 远程配置缺失会报错。评委失败单独标记。远程路径使用 SDK 离线替身做协议测试。仓库中的数字均来自本地模拟。
+- 新版实验使用服务端本地文件，默认位置为 `.specagent-lab/assessments/`，可通过 `SPECAGENT_DATA_DIR` 指定可写持久目录。历史记录保留对话、候选和评审备注。当前面向可信本机，无账号隔离。公开部署前需补访问控制和持久存储。
 
-`Lab Sim` 是一个内置的、确定性的模拟 provider，目标不是替代真实大模型，而是补上项目最缺的那一层：
+## 工程检查
 
-- 没有密钥时项目依然可用
-- 没有数据库时流程依然完整
-- 前端联调不再受外部 API 抖动影响
-- benchmark / playground / persistence / dashboard 可以做稳定回归
-
-它当前覆盖两种运行模式：
-
-- `baseline`
-- `draft_verifier`
-
-并支持这些内置工具：
-
-- `calculator`
-- `mockSearch`
-- `productDb`
-- `calendar`
-
-适合场景：
-
-- Demo
-- 本地调试
-- 回归测试
-- 讲解 agent workflow
-
-不适合场景：
-
-- 评估真实模型上限
-- 对外宣称真实生成质量
-- 依赖开放域知识的新鲜信息任务
-
-## Playground 与 Benchmark
-
-### `/playground`
-
-- 支持单次试运行
-- 支持 `笔记本推荐 / 退款客服 / PRD 澄清 / 数据诊断` 预置 prompt
-- 支持切换 `baseline` 和 `draft_verifier`
-- 展示工具调用轨迹、时延、成本和结果持久化状态
-
-### `/benchmark`
-
-- 内置 60 组多轮任务
-- 支持实验包一键加载
-- 支持 `baseline` 与 `draft_verifier` 对比
-- `Lab Sim` 模式下会自动关闭 LLM judge，避免伪精度
-
-## 本地文件持久化
-
-如果没有配置 `DATABASE_URL`，项目不会降级成“只能看一眼结果”的 demo，而是自动回退到文件存储。
-
-默认行为：
-
-- 结果写入 `.specagent-lab/runs.v1.json`
-- 最多保留 400 条运行记录
-- `/runs/[id]` 与 `/dashboard` 仍然可用
-
-如果你配置了 PostgreSQL，再执行 Prisma 迁移后，结果会优先写入数据库。
-
-## 常用命令
-
-```bash
-corepack pnpm dev
-corepack pnpm build
-corepack pnpm run lint
+```sh
 corepack pnpm run typecheck
-corepack pnpm run verify:spec-workflow
-corepack pnpm run db:push
-corepack pnpm run db:migrate
-corepack pnpm run db:seed
+corepack pnpm run lint
+corepack pnpm test
+corepack pnpm run build
 ```
 
-## Spec Workflow 验证
+[自动检查](.github/workflows/quality.yml) 覆盖逐轮判分、策略对照、未来信息隔离、模拟回归、供应商 SDK 编解码与生产构建。
 
-项目现在内置了一个可复现的 spec workflow 验证命令：
+| 路径 | 作用 |
+| --- | --- |
+| [src/lib/assessment](src/lib/assessment) | 题集、判分、执行、统计与存储 |
+| [src/components/studio](src/components/studio) | 实验台和人工评审 |
+| [src/app/api/assessment](src/app/api/assessment) | 批次读取、流式实验、盲评提交 |
+| [tests](tests) | 可离线执行的自动化测试 |
 
-```bash
-corepack pnpm run verify:spec-workflow
-```
-
-默认行为：
-
-- 使用 `lab_sim`
-- 跑 `travel-japan-family-rail`
-- 跑 `travel-pet-friendly-weekend`
-- 跑 `prd-self-service-returns`
-- 对比 `baseline` 和 `draft_verifier`
-- 输出总时延、每轮时延、每轮 tokens、压缩率、升级率，以及 `PASS / PARTIAL / FAIL`
-
-示例：在远端 provider 上做最小化验证
-
-```bash
-corepack pnpm run verify:spec-workflow -- --provider openai --tasks travel-pet-friendly-weekend --baseline-model gpt-4.1-mini --draft-model gpt-4.1-mini --verifier-model gpt-4.1-mini
-```
-
-判定口径：
-
-- `lab_sim` 的 `PASS` 代表多轮 benchmark、working memory 压缩和 verifier 升级路径都已生效，属于机制验证通过
-- 真实 provider 的 `PASS` 才能算更强的“真实工作流加速”证据
-- 如果远端运行失败，命令会直接返回 `FAIL`，不会把错误结果误报成加速成立
-
-注意：
-
-- `draft_verifier` 当前实现是 workflow 级的 draft + verifier + working memory 压缩，不是 token-level speculative decoding
-- 因此“推理加速”这里指的是产品工作流层面的时延优化，而不是底层解码器级 speculative decoding
-- `lab_sim` 适合证明机制和产品链路是否成立，不适合替代真实 provider 的最终性能结论
-
-## 技术栈
-
-- Next.js 16 + App Router
-- React 19
-- TypeScript
-- Tailwind CSS + shadcn/ui
-- Prisma
-- Vercel AI SDK
-- Zod
-
-## 目录概览
-
-```text
-src/
-  app/
-    api/
-      agent/run
-      benchmark/run
-  components/
-    home/
-    playground/
-    benchmark/
-  lib/
-    agents/
-    benchmark/
-    tools/
-    persistence/
-```
-
-## 这次优化后验证过的路径
-
-- `Lab Sim` 可在首页零配置保存
-- `/playground` 会自动选中合法模型并成功提交
-- `/benchmark` 可在零配置模式下跑通实验包
-- `typecheck`、`lint`、`build` 全部通过
-
-## 后续可继续扩展的方向
-
-- 把 `Lab Sim` 的场景库拆成可编辑数据文件
-- 增加可视化 diff，直接对比两种 workflow 的轨迹差异
-- 增加批量回归 automation，定时跑固定 experiment pack
-- 支持导出 benchmark 结果为 CSV / JSON
+原有 `/playground`、`/benchmark`、`/dashboard` 和 `/runs/[id]` 保留，支持单代理与草稿校验流程。其启发式得分与新版任务通过率分开解读。详见[旧版复现说明](docs/legacy.md)。

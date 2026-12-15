@@ -33,6 +33,8 @@ export type AgentTurnTrace = {
   estimatedCostUsd: number;
   draftAccepted: boolean | null;
   verifierDecision: string | null;
+  verifierEscalated?: boolean;
+  fallbacks?: string[];
   confidenceScore: number | null;
   context: RuntimeContextSnapshot;
 };
@@ -179,7 +181,7 @@ export function buildWorkingMemoryContextPrompt(input: {
       workingMemoryChars,
       compressionRatio:
         fullHistoryChars > 0
-          ? round3(Math.min(1, compressedContextChars / fullHistoryChars))
+          ? round3(compressedContextChars / fullHistoryChars)
           : null,
       notes: [
         normalizedWorkingMemory

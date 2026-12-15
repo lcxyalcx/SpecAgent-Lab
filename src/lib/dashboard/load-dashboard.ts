@@ -60,6 +60,9 @@ export async function loadDashboardPayload(): Promise<DashboardPayload> {
 
     const normalizedDatabaseRuns = normalizeRows(
       rows.map((row) => ({
+        input: row.input,
+        status: row.status,
+        storage: "database" as const,
         id: row.id,
         createdAt: row.createdAt,
         name: row.name,
@@ -82,16 +85,7 @@ export async function loadDashboardPayload(): Promise<DashboardPayload> {
       };
     }
 
-    return {
-      ...buildDashboardPayload(
-        combined,
-        normalizedDatabaseRuns.length > 0 ? "database" : "file",
-      ),
-      databaseMessage: null,
-      storage: buildStorageInfo(
-        normalizedDatabaseRuns.length > 0 ? "database" : "file",
-      ),
-    };
+    return buildDashboardPayload(combined, normalizedDatabaseRuns.length > 0 ? "database" : "file");
   } catch (error) {
     if (normalizedFileRuns.length > 0) {
       const message = formatDatabaseError(error);

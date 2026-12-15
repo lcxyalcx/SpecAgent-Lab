@@ -72,15 +72,15 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
       <PageHeader
         eyebrow="结果总览"
         title="在一个界面里看质量、速度和成本。"
-        description="集中查看最近运行的通过率、耗时、费用和工具稳定性；如果暂时没有历史记录，这里会先展示示例数据帮助你熟悉界面。"
+        description="图表仅汇总最近一个批次和提供商。历史记录单独列出，缺少批次或来源的旧数据仅展示单条。"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge
               variant={source === "database" ? "default" : "secondary"}
               className="rounded-md"
             >
-              {source === "database"
-                ? "实时数据"
+              {source === "mixed" ? payload.storage.label : source === "database"
+                ? "数据库记录"
                 : source === "file"
                   ? payload.storage.ephemeral
                     ? "临时文件数据"
@@ -100,6 +100,8 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
           </div>
         }
       />
+
+      <p className="break-all text-sm text-muted-foreground">{payload.batchLabel}</p>
 
       {source === "file" ? (
         <Alert>
@@ -146,7 +148,7 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
         />
         <StatCard
           icon={BarChart3}
-          label="平均通过率"
+          label="平均任务评分"
           value={formatPct(overview.avgTaskSuccessScore)}
           hint="评分范围 0–100%"
         />
@@ -154,7 +156,7 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
           icon={Wrench}
           label="工具报错率"
           value={formatPct(overview.toolErrorRate)}
-          hint="按每次运行求均值"
+          hint="失败调用数 / 总调用数"
         />
         <StatCard
           icon={Gauge}
@@ -234,7 +236,7 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
           </ChartViewport>
         </ChartCard>
 
-        <ChartCard title="不同模式的平均通过率" description="按评分规则换算后的平均分（0–100%）">
+        <ChartCard title="不同模式的平均任务评分" description="按评分规则换算后的平均分（0–100%）">
           <ChartViewport>
             {({ width, height }) => (
               <BarChart
@@ -292,7 +294,7 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
 
       <ChartCard
         title="按任务类型查看工具报错率"
-        description="比较不同模式在各类任务中的平均工具报错率（%）"
+        description="比较不同模式在各类任务中的工具报错率（%）"
         contentClassName="h-80"
       >
         {payload.chartToolErrorByCategory.length === 0 ? (
@@ -337,7 +339,7 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
                 <TableHead className="text-right">运行数</TableHead>
                 <TableHead className="text-right">平均时延</TableHead>
                 <TableHead className="text-right">平均费用</TableHead>
-                <TableHead className="text-right">平均通过率</TableHead>
+                <TableHead className="text-right">平均任务评分</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -362,7 +364,7 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
       <Card className="bg-card/85 shadow-sm">
         <CardHeader>
           <CardTitle>最近运行</CardTitle>
-          <CardDescription>打开任意一条已保存记录，查看完整回答和工具过程。</CardDescription>
+          <CardDescription>这里列出跨批次的最近记录。已保存的运行可查看回答和工具过程。</CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto">
           {payload.recentRuns.length === 0 ? (
@@ -373,7 +375,7 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
                 <TableRow>
                   <TableHead>运行</TableHead>
                   <TableHead>模式</TableHead>
-                  <TableHead className="text-right">通过率</TableHead>
+                  <TableHead className="text-right">任务评分</TableHead>
                   <TableHead className="text-right">时延</TableHead>
                   <TableHead className="text-right">查看</TableHead>
                 </TableRow>
@@ -384,7 +386,7 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
                     <TableCell className="max-w-[220px]">
                       <div className="truncate font-medium">{formatRunName(row.name)}</div>
                       <div className="text-xs text-muted-foreground">
-                        {formatTimestamp(row.createdAt)}
+                        {row.provider ?? (payload.storage.target === "none" ? "示例" : "来源未知")} · {formatTimestamp(row.createdAt)}
                       </div>
                     </TableCell>
                     <TableCell>
@@ -397,9 +399,11 @@ export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{formatMs(row.latencyMs)}</TableCell>
                     <TableCell className="text-right">
-                      <Button asChild size="sm" variant="ghost">
-                        <Link href={`/runs/${encodeURIComponent(row.id)}`}>查看详情</Link>
-                      </Button>
+                      {payload.storage.target === "none" ? "示例" : (
+                        <Button asChild size="sm" variant="ghost">
+                          <Link href={`/runs/${encodeURIComponent(row.id)}`}>查看详情</Link>
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

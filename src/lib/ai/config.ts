@@ -59,6 +59,7 @@ export function sanitizeApiProviderConfig(
 
   return {
     provider: parsed.data.provider,
-    ...(parsed.data.baseURL ? { baseURL: parsed.data.baseURL } : {}),
+    // Custom URL paths, query strings and userinfo may contain secrets.
+    ...(parsed.data.baseURL ? { baseURL: new URL(parsed.data.baseURL).origin } : {}),
   };
 }
