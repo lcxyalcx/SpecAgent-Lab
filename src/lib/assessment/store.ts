@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { demoExperiment } from "./run";
+import { isComplete } from "./stats";
 import type { Experiment, ExperimentSummary, Locale, Review } from "./types";
 
 async function atomicJson(directory: string, name: string, data: unknown) {
@@ -85,7 +86,7 @@ export function experimentStore(
     },
     async review(id: string, review: Review) {
       const exp = await get(id);
-      if (!exp?.trials.some((t) => t.id === review.trialId && !t.error)) return null;
+      if (!exp?.trials.some((t) => t.id === review.trialId && isComplete(t))) return null;
       // One file per reviewer and trial. Concurrent reviewers never overwrite
       // one another. Re-scoring retains the original primary/secondary order.
       const dir = reviewsPath(exp);

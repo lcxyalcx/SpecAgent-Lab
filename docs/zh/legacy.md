@@ -2,7 +2,7 @@
 
 [English](../legacy.md) · 中文 · [返回项目首页](../../README.zh-CN.md)
 
-[批量测试](../../src/app/benchmark/page.tsx)用相同的四轮提问比较两种工作流。**单代理**由同一个模型回答各轮问题。**草稿加校验**先生成草稿，在需要时交给校验模型复核。评测对象是应用层工作流，范围不含模型内部的逐令牌推测解码。
+[批量测试](../../src/app/benchmark/page.tsx)用相同的十轮提问比较两种工作流。**单代理**由同一个模型回答各轮问题。**草稿加校验**先生成草稿，在需要时交给校验模型复核。评测对象是应用层工作流，范围不含模型内部的逐令牌推测解码。
 
 ## 选择任务与语言
 
@@ -29,11 +29,12 @@
 ```sh
 node --import tsx --test tests/legacy.test.ts
 node --import tsx scripts/verify-spec-workflow.ts --all
+node --import tsx scripts/verify-spec-workflow.ts --all --locale zh
 ```
 
 脚本默认在 Lab Sim 上运行「核心」任务包的两种工作流，不保存结果。可用 `--tasks travel-japan-family-rail,prd-self-service-returns` 选题，或加 `--persist` 保存。命令行直接调用评测程序，`--all` 可一次跑完 60 题。
 
-[题库](../../src/lib/benchmark/tasks.zh.ts)包括旅行规划、客户服务、产品需求、数据分析和商品推荐。每题一次初始请求、三次追问，双工作流全量对照应有 **120 次运行、480 轮对话**。脚本检查运行状态、轮次顺序和完整性、服务商、得分与保存状态。退出码 0 表示执行检查通过，是否达到速度标准需另看验证结论。
+[题库](../../src/lib/benchmark/tasks.zh.ts)包括旅行规划、客户服务、产品需求、数据分析和商品推荐。每题一次初始请求、九次追问，每种语言的双工作流全量对照共有 **120 次运行、1,200 轮对话**。脚本检查运行状态、轮次顺序和完整性、服务商、得分与保存状态。退出码 0 表示执行检查通过，是否达到速度标准需另看验证结论。
 
 ## 评分与指标
 

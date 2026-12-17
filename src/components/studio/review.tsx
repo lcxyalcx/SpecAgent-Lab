@@ -2,7 +2,7 @@ import { useLocale } from "@/components/locale";
 import { studioLabels } from "./labels";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { calibration } from "@/lib/assessment/stats";
+import { calibration, isComplete } from "@/lib/assessment/stats";
 import type { Experiment, Rating, Review, Trial } from "@/lib/assessment/types";
 import { pct } from "./labels";
 import { Action, Failure, Heading, Panel, Tag } from "./ui";
@@ -213,7 +213,7 @@ export function ReviewDesk({ exp, save }: { exp: Experiment; save: (e: Experimen
   const [name, setName] = useState("");
   const [index, setIndex] = useState(0);
   const eligible = exp.trials
-    .filter((t) => !t.error && t.turns.length === 4)
+    .filter(isComplete)
     .sort((a, b) => order(a.id + reviewer) - order(b.id + reviewer));
   const reviewed = (t: Trial) =>
     exp.reviews.find((r) => r.trialId === t.id && r.reviewer === reviewer);
@@ -332,8 +332,8 @@ export function ReviewDesk({ exp, save }: { exp: Experiment; save: (e: Experimen
               </p>
               <p>
                 {tr(
-                  "Rate the explanation across all four turns. Separate checks cover price and eligibility. Exit to see where reviewers disagreed.",
-                  "结合四轮回答给解释质量评分。价格和条件是否合格另行判定。退出盲评后可查看分歧。",
+                  "Rate the explanation across the whole conversation. Separate checks cover price and eligibility. Exit to see where reviewers disagreed.",
+                  "结合整段对话给解释质量评分。价格和条件是否合格另行判定。退出盲评后可查看分歧。",
                 )}
               </p>
             </div>

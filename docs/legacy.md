@@ -12,7 +12,7 @@ Changing filters clears hidden selections. Check the task list, workflows and pr
 
 ### Choose the language
 
-English is the default. Use the language switch in the top bar to change the task list, all four prompts and the scoring rubric together. Selected tasks and tags stay selected. Changing languages leaves completed transcripts and scores in their original form.
+English is the default. Use the language switch in the top bar to change the task list, all ten prompts and the scoring rubric together. Selected tasks and tags stay selected. Changing languages leaves completed transcripts and scores in their original form.
 
 API clients can send `"locale": "en"` or `"locale": "zh"`. The response and each run include `locale`. The two versions share task IDs, difficulty levels and tool lists. Compare workflows within one language because translation changes keyword overlap, token counts and model behavior.
 
@@ -35,11 +35,12 @@ After installing dependencies and generating the Prisma client, run these comman
 ```sh
 node --import tsx --test tests/legacy.test.ts
 node --import tsx scripts/verify-spec-workflow.ts --all
+node --import tsx scripts/verify-spec-workflow.ts --all --locale zh
 ```
 
 The CLI defaults to Lab Sim, both workflows, the three Core tasks and no persistence. Use `--tasks travel-japan-family-rail,prd-self-service-returns` to choose cases or `--persist` to save them. The CLI calls the runner directly, so `--all` covers the full library in one batch.
 
-The [task library](../src/lib/benchmark/tasks.ts) covers travel planning, customer support, product requirements, data analysis and product advice. Each of the 60 tasks has an opening request and three follow-ups. A complete comparison produces **120 runs and 480 turns**. The script checks run status, turn order and completeness, provider, scores and storage. Exit code 0 means the execution checks passed. Read the separate verification status for the speed comparison.
+The [task library](../src/lib/benchmark/tasks.ts) covers travel planning, customer support, product requirements, data analysis and product advice. Each of the 60 tasks has an opening request and nine follow-ups. Each language produces **120 runs and 1,200 turns** across both workflows. The script checks run status, turn order and completeness, provider, scores and storage. Exit code 0 means the execution checks passed. Read the separate verification status for the speed comparison.
 
 ## Read the scores
 

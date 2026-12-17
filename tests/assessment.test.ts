@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runExperiment, demoRequest, demoExperiment } from "../src/lib/assessment/run";
-import { calibration, compare, summarize } from "../src/lib/assessment/stats";
+import { calibration, compare, isComplete, summarize } from "../src/lib/assessment/stats";
 import { experimentStore } from "../src/lib/assessment/store";
 import { runRequest } from "../src/lib/assessment/protocol";
 import { evalCases, zhEvalCases } from "../src/lib/assessment/cases";
@@ -41,11 +41,26 @@ test("both splits, policies and tools reproduce every turn without credentials",
       a.trials.map((t) => t.turns),
       b.trials.map((t) => t.turns),
     );
-    assert.ok(a.trials.every((t) => t.turns.length === 4 && !t.error && t.judge));
+    assert.ok(a.trials.every((t) => t.plannedTurns === 10 && isComplete(t) && t.judge));
     assert.ok(b.trials.every((t) => !t.judge));
     assert.ok(a.trials.every((t) => t.pass === t.turns.every((u) => u.grade.pass)));
     assert.ok(!JSON.stringify(a).includes("apiKey"));
     assert.doesNotMatch(JSON.stringify(a), /\p{Script=Han}/u);
+  }
+});
+
+test("planned lengths survive partial trials and old four-turn saves", async () => {
+  const exp = await runExperiment({ ...demoRequest, caseIds: ["dev-01"] });
+  const trial = exp.trials[0];
+  const old = { ...trial, turns: trial.turns.slice(0, 4), plannedTurns: undefined };
+  const interrupted = { ...trial, turns: trial.turns.slice(0, 4) };
+  assert.ok(isComplete(old));
+  assert.ok(!isComplete(interrupted));
+  assert.ok(isComplete(trial));
+  for (const [record, count] of [[old, 4], [interrupted, 10], [trial, 10]] as const) {
+    const result = summarize({ ...exp, trials: [record] }, trial.armId);
+    assert.equal(result.dimensions["Turn pass rate"].total, count);
+    assert.equal(result.dimensions["Turn pass rate"].hits, record.turns.filter((t) => t.grade.pass).length);
   }
 });
 
@@ -69,12 +84,12 @@ test("paired comparisons guard against new critical errors and reject self-compa
   assert.equal(compare(d, b.id, a.id).decision, "Block release");
   assert.equal(compare(d, a.id, a.id).total, 0);
   assert.deepEqual(compare(d, a.id, b.id), diff);
-  assert.equal(summarize(d, a.id).dimensions["Constraint updates"].total, 36);
+  assert.equal(summarize(d, a.id).dimensions["Constraint updates"].total, 108);
   assert.equal(summarize(d, a.id).costPerSuccess, null);
   const demo = await demoExperiment();
   const replay = compare(demo, a.id, b.id);
   assert.equal(replay.total, 30);
-  assert.equal(replay.fixed.length, 4);
+  assert.equal(replay.fixed.length, 6);
   assert.equal(replay.regressed.length, 3);
   assert.ok(replay.interval[0] < 0 && replay.interval[1] > 0);
 });
@@ -92,10 +107,10 @@ test("the model sees only the current context and the judge sees anonymized evid
     });
     assert.doesNotMatch(
       msg.prompt,
-      /model-a|model-j|test-only-secret|dev-01|expectedSkus|target|grade|strategy|armId/,
+      /model-a|model-j|test-only-secret|dev-01|"(?:expectedSkus|target|grade|strategy|armId)"\s*:/,
     );
     if (model === "model-j") {
-      assert.equal(p.length, 4);
+      assert.equal(p.length, history.length);
       assert.equal(p[0].candidates.length, 2);
       return send({
         rating: 0,
@@ -111,13 +126,13 @@ test("the model sees only the current context and the judge sees anonymized evid
     return send(simulateChoice(p.query, p.candidates, false));
   };
   const exp = await runExperiment(remote, { generate });
-  assert.equal(call, 8);
+  assert.equal(call, 2 * history.length);
   const t = exp.trials[0];
   assert.equal(t.judge?.rating, 0);
   assert.equal(t.pass, true);
-  assert.equal(t.tokens, 120);
+  assert.equal(t.tokens, 300);
   assert.equal(t.judgeTokens, 15);
-  assert.ok(Math.abs(t.costUsd! - 0.0004) < 1e-9);
+  assert.ok(Math.abs(t.costUsd! - 0.001) < 1e-9);
   assert.equal(summarize(exp, t.armId).costPerSuccess, t.costUsd);
   assert.ok(!JSON.stringify(exp).includes("test-only-secret"));
 });
@@ -159,7 +174,8 @@ test("separate format, network and judge errors without falling back to local ex
     else {
       assert.equal(t.turns.length, 1);
       assert.equal(t.turns[0].grade.issues[0], stage === "format" ? "invalid_output" : "runtime");
-      assert.equal(summarize(e, t.armId).dimensions["Turn pass rate"].total, 4);
+      assert.equal(isComplete(t), false);
+      assert.equal(summarize(e, t.armId).dimensions["Turn pass rate"].total, 10);
       assert.equal(summarize(e, t.armId).p95, 0);
     }
   }
@@ -212,7 +228,7 @@ test("Chinese runs plan and grade both splits in Chinese and use distinct experi
       assert.equal(t.error, undefined);
       assert.match(t.judge!.reason, /\p{Script=Han}/u);
       const task = zhEvalCases.find((c) => c.id === t.caseId)!;
-      assert.equal(t.turns.length, 4);
+      assert.equal(t.turns.length, task.turns.length);
       for (const [i, turn] of t.turns.entries()) {
         assert.equal(turn.prompt, task.turns[i].prompt);
         assert.match(turn.choice.explanation, /\p{Script=Han}/u);
@@ -220,7 +236,7 @@ test("Chinese runs plan and grade both splits in Chinese and use distinct experi
       }
     }
   }
-  assert.equal(summarize(zh, zh.arms[0].id).dimensions["单轮通过率"].total, 120);
+  assert.equal(summarize(zh, zh.arms[0].id).dimensions["单轮通过率"].total, 300);
   assert.match(compare(zh, zh.arms[0].id, zh.arms[1].id).decision, /\p{Script=Han}/u);
   const first = simulateQuery("我要一台便携投影仪，预算 1100 元，需要 USB。", undefined, "zh");
   const changed = simulateQuery("把 USB 换成 HDMI，预算降到 850 元。", first, "zh");

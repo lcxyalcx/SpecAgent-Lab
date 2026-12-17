@@ -2,7 +2,7 @@
 
 [简体中文](zh/metric-design.md) · [Project home](../README.md)
 
-**Task pass rate** is the share of assigned conversations that pass all four turns. Each task counts once per group. If a request fails or the response cannot be parsed against the schema, the conversation stops and counts as a failure. Unfinished turns still count toward the planned turn total.
+**Task pass rate** is the share of assigned conversations that pass all ten turns. Each task counts once per group. If a request fails or the response cannot be parsed against the schema, the conversation stops and counts as a failure. Unfinished turns still count toward the planned turn total.
 
 ## What each group runs
 
@@ -12,10 +12,10 @@ The [reported comparison](experiment-report.md) uses English. The Chinese editio
 
 | Language | Dataset | Protocol | Grader |
 | --- | --- | --- | --- |
-| English (default) | `3.0-en-215adc04bc3a` | `catalog-3.0-en` | `rules-3.0-en` |
-| Chinese | `3.0-zh-c41b76854411` | `catalog-3.0-zh` | `rules-3.0-zh` |
+| English (default) | `4.0-en-e69df1390b8d` | `catalog-3.0-en` | `rules-3.0-en` |
+| Chinese | `4.0-zh-6489f5602f86` | `catalog-3.0-zh` | `rules-3.0-zh` |
 
-The four shopper messages are fixed in advance. At each turn, the assistant uses the conversation so far to produce a structured query. It then chooses a product from the current search results or reports that nothing matches. Each remote call allows up to 1,024 output tokens, times out after 60 seconds and has zero automatic SDK retries.
+Each task has ten scripted messages. A complete remote run makes 20 requests per conversation, plus one if a judge is enabled. At each turn, the assistant uses the conversation so far to produce a structured query. It then chooses a product from the current search results or reports that nothing matches. Each remote call allows up to 1,024 output tokens, times out after 60 seconds and has zero automatic SDK retries.
 
 ## Reading the diagnostics
 
@@ -23,7 +23,7 @@ A valid turn has a response with neither a runtime error nor an invalid output f
 
 | Metric | What counts as a hit | Denominator |
 | --- | --- | --- |
-| Turn pass rate | The answer passes every required check. | Four turns per assigned task |
+| Turn pass rate | The answer passes every required check. | Total planned turns across assigned tasks |
 | Tool parameters | Category, budget and the set of tags match the current requirements. | All valid turns |
 | Constraint updates | The query correctly applies every change made this turn. | Valid turns after the first |
 | Evidence | The recommended SKU matches a returned record, the answer quotes its price and no unsupported claim is flagged. | Valid turns with a recommendation |
@@ -36,7 +36,7 @@ These measures answer different questions. For example, a query may retain a wit
 
 For each paired task, subtract the baseline pass flag from the candidate pass flag. A fix contributes +1, a regression contributes −1 and an unchanged outcome contributes zero. The mean of those differences is the change in task pass rate.
 
-The [statistics code](../src/lib/assessment/stats.ts) resamples whole pairs with replacement 2,000 times using a fixed seed. The 2.5th and 97.5th percentiles of the resulting means form the 95% interval. Keeping each four-turn conversation intact preserves the dependence between turns. A single pair or identical differences across all pairs cannot establish the range of outcomes on fresh tasks. Repeats and paraphrases of one case do not increase the count of independent scenarios.
+The [statistics code](../src/lib/assessment/stats.ts) resamples whole pairs with replacement 2,000 times using a fixed seed. The 2.5th and 97.5th percentiles of the resulting means form the 95% interval. Keeping each ten-turn conversation intact preserves the dependence between turns. A single pair or identical differences across all pairs cannot establish the range of outcomes on fresh tasks. Repeats and paraphrases of one case do not increase the count of independent scenarios.
 
 The decision follows these checks in order.
 

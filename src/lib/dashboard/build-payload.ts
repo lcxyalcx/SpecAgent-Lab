@@ -520,6 +520,7 @@ export function buildMockDashboardPayload(locale: Locale = "en"): DashboardPaylo
       normalized.push({
         toolCallCount: baseline.toolCalls,
         toolErrorCount: baseline.toolErrors,
+        turnCount: baseline.turns,
         id: `mock-baseline-${task.id}`,
         name: `${title} · ${comparisonLanguage.baseline}`,
         createdAt,
@@ -539,6 +540,7 @@ export function buildMockDashboardPayload(locale: Locale = "en"): DashboardPaylo
       normalized.push({
         toolCallCount: draft.toolCalls,
         toolErrorCount: draft.toolErrors,
+        turnCount: draft.turns,
         id: `mock-draft-${task.id}`,
         name: `${title} · ${comparisonLanguage.draftVerifier}`,
         createdAt: new Date(new Date(createdAt).getTime() + 3_600_000).toISOString(),

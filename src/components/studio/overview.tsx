@@ -2,7 +2,7 @@ import { useLocale } from "@/components/locale";
 import { studioLabels } from "./labels";
 import { useMemo, useState } from "react";
 import { ArrowRight, ArrowUpRight, GitCompareArrows, ChevronRight } from "lucide-react";
-import { compare, summarize } from "@/lib/assessment/stats";
+import { compare, plannedTurns, summarize } from "@/lib/assessment/stats";
 import type { Arm, Experiment, Issue, Summary } from "@/lib/assessment/types";
 import { pairFor, pct, primaryIssue, time, usd, type Pair, type ViewData } from "./labels";
 import { Action, Panel, Pick, Tag } from "./ui";
@@ -62,7 +62,9 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
 
   const [mode, setMode] = useState("cumulative");
   const [hover, setHover] = useState<number | null>(null);
-  const rounds = [0, 1, 2, 3];
+  const count = Math.max(0, ...exp.trials.map(plannedTurns));
+  const rounds = Array.from({ length: count }, (_, i) => i);
+  const spacing = 100 / Math.max(count - 1, 1);
   const series = [pair.base, pair.candidate]
     .filter((arm): arm is Arm => !!arm)
     .map((arm) => {
@@ -70,14 +72,15 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
       return {
         arm,
         candidate: arm === pair.candidate,
-        values: rounds.map(
-          (i) =>
-            trials.filter(
-              (t) =>
-                t.turns[i]?.grade.pass &&
-                (mode === "round" || t.turns.slice(0, i).every((s) => s.grade.pass)),
-            ).length / trials.length,
-        ),
+        values: rounds.map((i) => {
+          const assigned = trials.filter((t) => plannedTurns(t) > i);
+          const passed = assigned.filter(
+            (t) =>
+              t.turns[i]?.grade.pass &&
+              (mode === "round" || t.turns.slice(0, i).every((s) => s.grade.pass)),
+          );
+          return passed.length / assigned.length;
+        }),
       };
     });
   const min = Math.min(...series.flatMap((s) => s.values));
@@ -116,7 +119,7 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
             <span>{Math.round((1 - i * step) * 100)}%</span>
           </div>
         ))}
-        <svg viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <linearGradient id="ev-fill" x1="0" y1="0" x2="0" y2="1">
               <stop stopColor="#c76540" stopOpacity=".18" />
@@ -124,10 +127,10 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
             </linearGradient>
           </defs>
           {series.map(({ arm, candidate, values }) => {
-            const line = "M" + values.map((v, i) => i * 100 + "," + y(v)).join(" L");
+            const line = "M" + values.map((v, i) => i * spacing + "," + y(v)).join(" L");
             return (
               <g key={arm.id}>
-                {candidate && <path d={line + " L300 100 H0Z"} fill="url(#ev-fill)" />}
+                {candidate && <path d={line + " L100 100 H0Z"} fill="url(#ev-fill)" />}
                 <path
                   d={line}
                   stroke={candidate ? "var(--accent-ink)" : "var(--baseline)"}
@@ -144,7 +147,7 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
           <button
             key={i}
             className="ev-point"
-            style={{ left: (i / 3) * 100 + "%" }}
+            style={{ left: i * spacing + "%", width: `min(${spacing}%, 70px)` }}
             onFocus={() => setHover(i)}
             onMouseEnter={() => setHover(i)}
             onBlur={() => setHover(null)}
@@ -155,7 +158,7 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
               series.map((s) => armName(s.arm) + pct(s.values[i])).join(", ")
             }
           >
-            <span>{turnLabel(i + 1)}</span>
+            <span>{i + 1}</span>
             {series.map((s) => (
               <i
                 key={s.arm.id}
@@ -165,6 +168,7 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
             ))}
             {hover === i && (
               <span className="ev-tooltip">
+                <span>{turnLabel(i + 1)}</span>
                 {series.map((s) => (
                   <span key={s.arm.id}>
                     {pair.base

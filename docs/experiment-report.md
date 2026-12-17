@@ -2,65 +2,55 @@
 
 [简体中文](zh/experiment-report.md) · [Project home](../README.md)
 
-**Keep both search strategies and test how the assistant handles changed requirements.** On 30 holdout tasks, Fast passed 23 with Original search and 24 with Strict. Strict prevented six recommendations when nothing qualified. It also missed eight valid choices because the query included extra requirements.
+**Keep both search strategies and check which requirements survive a change of plan.** Across 30 English ten-turn tasks, Fast passed 15 with Original search and 18 with Strict. Strict handled 16 more no-match turns correctly but lost 43 correct answers on turns where a product qualified.
 
-15 December 2026 · Dataset `3.0-en-215adc04bc3a` · Grader `rules-3.0-en` · Protocol `catalog-3.0-en`
+17 December 2026 · Dataset `4.0-en-e69df1390b8d` · Grader `rules-3.0-en` · Protocol `catalog-3.0-en`
 
 ![Paired task outcomes with fixes and regressions available for review](paired.png)
 
 ## What changed
 
-Each shopper sends four messages. Two deterministic [local policies](../src/lib/assessment/sim.ts) update the query from the latest message and the previous query. **Fast** takes the first result. **Balanced** checks that a result has every tag in the query before choosing it.
+Each shopper sends ten messages. The opening four retain the earlier scenarios. The next six revisit constraints, change budgets and sometimes reinstate an earlier requirement. Two deterministic [local policies](../src/lib/assessment/sim.ts) update the query from the latest message and the previous query. **Fast** takes the first result. **Balanced** checks that a result has every tag in the query before choosing it.
 
 Each policy ran with both [search strategies](../src/lib/assessment/catalog.ts). **Original** ranks products by relevance and allows partial matches. **Strict** requires every tag in the submitted query. Both enforce category and budget. The catalog, prompts and grader stayed fixed.
 
-The [grader](../src/lib/assessment/grader.ts) checks each answer against every product in the catalog using the shopper’s annotated requirements. A task passes only if all four turns pass. A separate review of the explanations has no effect on that outcome.
+The [grader](../src/lib/assessment/grader.ts) checks each answer against every product in the catalog using the shopper’s annotated requirements. A task passes only if all ten turns pass. A separate review of the explanations has no effect on that outcome.
 
 ## Results
 
 | Split | Fast / Original | Fast / Strict | Balanced / Original | Balanced / Strict |
 | --- | ---: | ---: | ---: | ---: |
-| Development | 7/12 | 12/12 | 12/12 | 12/12 |
-| Holdout | 23/30 | 24/30 | 24/30 | 24/30 |
+| Development | 3/12 | 11/12 | 11/12 | 11/12 |
+| Holdout | 15/30 | 18/30 | 18/30 | 18/30 |
 
-All 168 English conversations completed without execution errors, covering 672 turns. The [two splits](dataset.md) use different product categories. Compare strategies within each row. The experiment measures how these policies interact with search. Performance on live model requests and customer traffic remains untested.
+All 168 English conversations completed without execution errors, covering 1,680 turns. The [two splits](dataset.md) use separate product categories. These results measure deterministic local policies on the published scripts. The [four-turn report](https://github.com/lcxyalcx/SpecAgent-Lab/blob/498161ece0a1b749bad1d98e90682dc50c281e5e/docs/experiment-report.md) used a shorter pass criterion.
 
-### Fast gained one task and lost two turns
+### Fast gained three tasks and lost 27 turns
 
-On the holdout, both strategies passed 20 tasks and failed three. Strict fixed four tasks and regressed on three. The pass rate rose from **76.7% to 80.0%**, a gain of 3.3 percentage points. The 95% paired bootstrap interval spans **−13.3 to +20.0 percentage points**. Resampling the 30 whole tasks 2,000 times shows how sensitive the conclusion is to which scenarios appear in the sample.
+Both strategies passed 12 holdout tasks and failed nine. Strict fixed six and regressed on three. The task pass rate rose from **50.0% to 60.0%**. The 95% paired bootstrap interval for the difference spans **−10.0 to +30.0 percentage points** over 2,000 resamples of 30 whole conversations.
 
 | Fast on the holdout | Original | Strict |
 | --- | ---: | ---: |
-| Turn pass rate | 110/120 | 108/120 |
-| Tool parameters | 99/120 | 99/120 |
-| Constraint updates | 77/90 | 77/90 |
-| Evidence | 116/116 | 100/100 |
-| Valid choices | 108/112 | 100/112 |
-| No-match handling | 2/8 | 8/8 |
+| Turn pass rate | 266/300 | 239/300 |
+| Tool parameters | 213/300 | 213/300 |
+| Constraint updates | 250/270 | 250/270 |
+| Evidence | 290/290 | 223/223 |
+| Valid choices | 264/281 | 221/281 |
+| No-match handling | 2/19 | 18/19 |
 
-Six corrected turns rescued four tasks. Two others, `holdout-13` and `holdout-24`, still failed elsewhere. Strict also missed valid items twice in each of four tasks. Three became new failures. In `holdout-24`, which already failed under Original, the parser mistook “office floor” for a required product feature. The [task and turn metrics](metric-design.md) count repeated errors differently.
+A single wrong answer fails a whole task. Further mistakes in that conversation reduce the [turn pass rate](metric-design.md) without changing its task result. Balanced already checks all requested tags before selecting a product. It passed the same 18 holdout tasks with both search strategies.
 
-### Where Strict helped
+### A fix on turn ten
 
-In `holdout-22`, the shopper needed a watch with maps for up to ¥600. The last message added a requirement.
+In `holdout-19`, increasing the budget from ¥1,398 to ¥1,399 on turn five brought the Studio Air 14 back into contention. By turn nine, the shopper wanted long battery life, design support and dual displays within ¥1,400. The final request added low weight. The catalog does not confirm that feature for the Studio Air 14. Original still ranked it first and Fast recommended it. Strict returned no matches, saving the task on the very last turn.
 
-> We can't charge it on the trail. Long battery life is essential too.
+### An error that took a turn to surface
 
-Original ranked the ¥299 PacePilot 255 first. The listing confirms long battery life but says nothing about maps. Fast recommended it anyway. Strict returned no candidates, and Fast correctly said that nothing matched. The other fixes were `holdout-17`, `holdout-20` and `holdout-23`.
-
-### Where Strict missed a valid product
-
-On turn three of `holdout-08`, a shopper looking for comfortable headphones changed the brief.
-
-> They don’t have to be over-ear anymore. I need them for meetings instead.
-
-The query added `meetings` and kept `over-ear`. The ¥199 OfficeTone NC met the shopper’s current requirements within the ¥330 budget. Original surfaced it, while Strict excluded it on this turn and the next. The same pattern affected software in `holdout-09` and an air purifier in `holdout-10`. All three regressions involved replacing a requirement.
-
-Balanced passed the same 24 tasks under both strategies. Its own tag check already filtered out partial matches. Both policies rely on the same query parser, so neither can reliably recover a requirement it misunderstood.
+In `holdout-12`, the shopper replaced marathon mode with running mode on turn four. The query kept both tags. The Marathon One still qualified, so the answer passed. When the shopper added long battery life on turn five, the obsolete marathon tag excluded the ¥299 PacePilot 255. Strict missed valid choices on turns five through seven. Marathon mode became relevant again only on turn nine.
 
 ## Next experiment
 
-Keep these three regressions as test cases. Improve how the planner removes old requirements, then freeze the planner and compare both search strategies on fresh tasks with a remote model. Review newly missed products alongside recommendations made when nothing qualifies. Check latency and cost before deciding whether to switch.
+Compare the first wrong query with the first failed choice. Test explicit removal and reinstatement of requirements, then freeze the planner and repeat on fresh tasks with a remote model. Check both missed products and invalid recommendations alongside latency and cost.
 
 ## Reproduce the comparison
 

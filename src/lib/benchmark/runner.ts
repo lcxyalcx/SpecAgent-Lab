@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   AgentMode,
   type AgentConfig,
@@ -518,9 +518,10 @@ function batchDescription(mode: BenchmarkMode, locale: Locale) {
     : t("Default draft and verifier settings for batch tests.", "批量测试的草稿加校验默认配置。");
 }
 
-// A stored rubric belongs to one language. Keep old unsuffixed records intact.
+// A saved run must keep the exact prompts and rubric it was graded on.
 function taskStorageSlug(task: BenchmarkTaskDefinition, locale: Locale) {
-  return `${task.id}-${locale}`;
+  const version = createHash("sha256").update(JSON.stringify(task)).digest("hex").slice(0, 12);
+  return `${task.id}-${locale}-${version}`;
 }
 
 async function ensureBenchmarkTaskRecord(

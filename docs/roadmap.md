@@ -2,7 +2,7 @@
 
 [简体中文](zh/roadmap.md) · [Project home](../README.md)
 
-The [holdout comparison](experiment-report.md) identified three regressions when shoppers replaced requirements. Start with that failure pattern.
+The [holdout comparison](experiment-report.md) shows how an obsolete tag can rule out valid products several turns later. Start by tracing when the query first diverges from the request.
 
 1. **Does explicit removal help?** Add an update step that distinguishes adding, replacing and dropping a constraint. Keep the model and catalog fixed. Check whether stale tags, false refusals and invalid recommendations fall together. Keep published cases for regression testing and reserve fresh conversations for confirmation.
 2. **Do live models show the same trade-off?** Estimate cost on one development task. Pin model versions, tool settings and output limits, then rotate the four groups across paired tasks. Report provider errors, latency and cost separately for each language.

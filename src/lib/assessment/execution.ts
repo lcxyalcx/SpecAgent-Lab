@@ -180,6 +180,7 @@ export async function executeTrial(
     id: trialId,
     caseId: task.id,
     armId: arm.id,
+    plannedTurns: task.turns.length,
     turns,
     error,
     pass: turns.length === task.turns.length && turns.every((t) => t.grade.pass),

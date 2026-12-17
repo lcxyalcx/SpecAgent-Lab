@@ -1,4 +1,4 @@
-import { benchmarkTaskLibrary } from "../src/lib/benchmark/tasks";
+import { benchmarkTaskLibrary, getBenchmarkTasks } from "../src/lib/benchmark/tasks";
 import { aiProviderSchema } from "../src/lib/ai/config";
 import { runBenchmark, type BenchmarkMode, type BenchmarkModelProfile } from "../src/lib/benchmark/runner";
 import { getAiProvider } from "../src/lib/ai/provider";
@@ -6,6 +6,7 @@ import type { ApiProviderConfigInput } from "../src/lib/ai/config";
 import { summarizeBenchmarkVerification } from "../src/lib/benchmark/verification";
 
 type CliOptions = {
+  locale: "en" | "zh";
   providerConfig: ApiProviderConfigInput;
   taskIds: string[];
   modes: BenchmarkMode[];
@@ -20,6 +21,7 @@ async function main() {
 
   console.log("Spec workflow verification");
   console.log(`Provider: ${provider}`);
+  console.log(`Language: ${options.locale}`);
   console.log(`Tasks: ${options.taskIds.join(", ")}`);
   console.log(`Modes: ${options.modes.join(", ")}`);
   console.log(`LLM judge: ${options.useLlmJudge ? "on" : "off"}`);
@@ -29,6 +31,7 @@ async function main() {
   console.log("");
 
   const result = await runBenchmark({
+    locale: options.locale,
     taskIds: options.taskIds,
     modes: options.modes,
     useLlmJudge: options.useLlmJudge,
@@ -40,7 +43,7 @@ async function main() {
   const verification = summarizeBenchmarkVerification(result);
   const executed = result.results.length;
   const totalTurns = result.results.reduce((count, row) => count + row.turnCount, 0);
-  const expectedTurns = new Map(benchmarkTaskLibrary.map(task => [task.id, 1 + task.followUpTurns.length]));
+  const expectedTurns = new Map(getBenchmarkTasks(options.locale).map(task => [task.id, 1 + task.followUpTurns.length]));
   const invalidRuns = result.results.filter(row =>
     row.status !== "succeeded" || row.provider !== provider ||
     row.turnCount !== expectedTurns.get(row.taskId) || row.turnTraces.length !== row.turnCount ||
@@ -48,6 +51,11 @@ async function main() {
     !Number.isFinite(row.metrics.taskSuccessScore) ||
     (!options.persistRuns && row.persisted));
   console.log(`Executed ${executed} runs, ${totalTurns} turns, ${invalidRuns.length} invalid runs.`);
+  const drafts = result.results.filter((row) => row.mode === "draft_verifier").flatMap((row) => row.turnTraces);
+  if (drafts.length) {
+    const reviewed = drafts.filter((turn) => turn.verifierEscalated).length;
+    console.log(`Draft turns: ${drafts.length}, sent for review: ${reviewed}.`);
+  }
   if (provider === "lab_sim") console.log("Local timing and token counts are estimates.");
 
   console.log(`Verification: ${verification.status}`);
@@ -105,6 +113,7 @@ async function main() {
 
 function parseArgs(argv: string[]): CliOptions {
   const options: CliOptions = {
+    locale: "en",
     providerConfig: { provider: "lab_sim", apiKey: "" },
     taskIds: [
       "travel-japan-family-rail",
@@ -119,6 +128,13 @@ function parseArgs(argv: string[]): CliOptions {
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     const next = argv[index + 1];
+
+    if (arg === "--locale") {
+      if (next !== "en" && next !== "zh") throw new Error("Choose --locale en or --locale zh.");
+      options.locale = next;
+      index += 1;
+      continue;
+    }
 
     if (arg === "--all") {
       options.taskIds = benchmarkTaskLibrary.map(task => task.id);

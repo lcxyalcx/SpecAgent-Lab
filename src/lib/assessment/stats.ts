@@ -55,6 +55,14 @@ function percentile(sorted: number[], p: number) {
   return sorted[Math.max(0, Math.ceil(sorted.length * p) - 1)] ?? 0;
 }
 
+export function plannedTurns(trial: Trial) {
+  return trial.plannedTurns ?? 4;
+}
+
+export function isComplete(trial: Trial) {
+  return !trial.error && trial.turns.length === plannedTurns(trial);
+}
+
 export function summarize(
   exp: Experiment,
   armId: string,
@@ -81,7 +89,7 @@ export function summarize(
     const hits = eligible.filter(check).length;
     dimensions[label] = { hits, total: eligible.length, rate: fraction(hits, eligible.length) };
   }
-  const planned = total * 4;
+  const planned = group.reduce((sum, trial) => sum + plannedTurns(trial), 0);
   const successful = turns.filter((t) => t.grade.pass).length;
   dimensions[tr("Turn pass rate", "单轮通过率")] = {
     hits: successful,
@@ -134,7 +142,7 @@ export function summarize(
   };
 }
 
-// Pair-resample whole scenarios, never the four dependent turns. A fixed seed
+// Pair-resample whole scenarios, never individual turns. A fixed seed
 // makes refreshing a report reproduce the identical percentile interval.
 function pairedInterval(diffs: number[]): [number, number] {
   if (!diffs.length) return [0, 0];

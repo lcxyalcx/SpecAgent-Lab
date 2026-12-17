@@ -837,7 +837,11 @@ function visibleConstraints(conversation: ConversationMessage[]) {
   const requests = conversation.filter(({ role }) => role === "user").reverse();
   const latest = <T>(read: (text: string) => T | undefined | null) =>
     requests.map(({ content }) => read(content)).find((value) => value != null);
-  const budgetPrompt = requests.find(({ content }) => extractBudget(content) != null)?.content;
+  // A later quote or accessory price need not change an earlier spending limit.
+  const amounts = requests.filter(({ content }) => extractBudget(content) != null);
+  const budgetPrompt = (amounts.find(({ content }) =>
+    /(?:budget|limit|ceiling|spend|stay under|up to|预算|上限|最多|不超过|控制在)[^.!?。！？\d]{0,16}\d/i.test(content),
+  ) ?? amounts[0])?.content;
   const budget = budgetPrompt ? extractBudget(budgetPrompt) : null;
   return {
     budget,

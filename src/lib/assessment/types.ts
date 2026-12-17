@@ -51,6 +51,8 @@ export type Trial = {
   id: string;
   caseId: string;
   armId: string;
+  // Earlier datasets had four turns and did not store the planned count.
+  plannedTurns?: number;
   turns: Trace[];
   pass: boolean;
   latencyMs: number;

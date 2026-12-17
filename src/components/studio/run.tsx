@@ -242,7 +242,8 @@ function Plan({
   const models = (dual ? [first, second] : [first]).map((m) => m.trim());
   const armCount = models.length * versions.length;
   const samples = selected.length * armCount;
-  const requests = samples * (8 + Number(judge));
+  const turns = selected.reduce((sum, task) => sum + task.turns.length, 0) * armCount;
+  const requests = turns * 2 + samples * Number(judge);
   const unique = [...new Set([...models, ...(judge ? [judgeName.trim()] : [])])];
   const valid =
     !!name.trim() &&
@@ -447,8 +448,8 @@ function Plan({
           {!sim && (
             <p>
               {t(
-                `Each conversation has four turns with two calls per turn${judge ? " and one final review" : ""}. Prompts and responses go to ${config.baseURL || getProviderLabel(config.provider)}. Usage charges apply.`,
-                `每次对话共 4 轮，每轮调用模型 2 次${judge ? "，最后额外评分 1 次" : ""}。提示词和回答将发送给 ${config.baseURL || getProviderLabel(config.provider)}，按实际用量收费。`,
+                `${turns} turns in total, with two calls per turn${judge ? " and one final review per conversation" : ""}. Prompts and responses go to ${config.baseURL || getProviderLabel(config.provider)}. Usage charges apply.`,
+                `合计 ${turns} 轮，每轮调用模型 2 次${judge ? "，每段对话结束后再评分 1 次" : ""}。提示词和回答将发送给 ${config.baseURL || getProviderLabel(config.provider)}，按实际用量收费。`,
               )}
             </p>
           )}

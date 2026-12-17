@@ -13,7 +13,7 @@ for (const provider of ["openai", "siliconflow"] as const) {
       provider +
         " / " +
         locale +
-        " encodes and decodes four turns using the SDK with an offline transport",
+        " encodes and decodes ten turns using the SDK with an offline transport",
       async (t) => {
         const chat = provider === "siliconflow";
         let calls = 0;
@@ -82,10 +82,10 @@ for (const provider of ["openai", "siliconflow"] as const) {
           strategies: ["strict"],
           judgeModel: "test-judge",
         });
-        assert.equal(calls, 9);
+        assert.equal(calls, 21);
         assert.equal(exp.locale, locale);
         assert.equal(exp.trials[0].pass, true);
-        assert.equal(exp.trials[0].tokens, 96);
+        assert.equal(exp.trials[0].tokens, 240);
         assert.equal(exp.trials[0].judgeTokens, 12);
         assert.equal(exp.trials[0].judge?.rating, 1);
         assert.doesNotMatch(JSON.stringify(exp), /fixture-offline|fixture\.invalid/);

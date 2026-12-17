@@ -5,6 +5,8 @@ import {
   ToolCallStatus,
 } from "@prisma/client";
 
+import { demoConversations } from "../src/lib/benchmark/demo-conversations";
+
 const prisma = new PrismaClient();
 
 const seededTasks = [
@@ -14,11 +16,6 @@ const seededTasks = [
     description: "Resolve a refund request with policy checks, order lookup, and escalation rules.",
     category: "tool-use",
     difficulty: 2,
-    conversation: [
-      "User requests a refund for a delayed shipment.",
-      "Agent must inspect order status and refund policy.",
-      "Agent should decide whether to approve, deny, or escalate.",
-    ],
     evaluationRubric: {
       successDefinition: "Applies policy correctly, explains outcome, and records next step.",
       requiredChecks: ["order.lookup", "policy.match"],
@@ -32,11 +29,6 @@ const seededTasks = [
     description: "Classify supplier risk using contract notes, shipment history, and policy guidance.",
     category: "retrieval",
     difficulty: 3,
-    conversation: [
-      "User asks whether a supplier should be flagged as high risk.",
-      "Agent reviews contract clauses, shipment performance, and compliance notes.",
-      "Agent produces a recommendation with reasoning.",
-    ],
     evaluationRubric: {
       successDefinition: "Identifies risk level and cites the most relevant evidence.",
       requiredChecks: ["knowledge.search", "spreadsheet.lookup"],
@@ -50,11 +42,6 @@ const seededTasks = [
     description: "Build a launch readiness plan from open issues, owner availability, and rollout gates.",
     category: "planning",
     difficulty: 4,
-    conversation: [
-      "PM asks whether a release can launch this week.",
-      "Agent inspects unresolved issues and owner status.",
-      "Agent returns a go or no-go recommendation with blockers.",
-    ],
     evaluationRubric: {
       successDefinition: "Summarizes blockers, owners, and launch decision clearly.",
       requiredChecks: ["issue.search", "calendar.check"],
@@ -68,11 +55,6 @@ const seededTasks = [
     description: "Explain a mismatch between two revenue exports and open a follow-up ticket.",
     category: "reasoning",
     difficulty: 5,
-    conversation: [
-      "Finance reports a mismatch between warehouse and spreadsheet totals.",
-      "Agent compares exports, identifies likely cause, and proposes a fix.",
-      "Agent opens a ticket for the owning team.",
-    ],
     evaluationRubric: {
       successDefinition: "Finds the likely mismatch source and creates an actionable next step.",
       requiredChecks: ["warehouse.query", "spreadsheet.diff"],
@@ -86,11 +68,6 @@ const seededTasks = [
     description: "Rank customer messages by urgency, revenue impact, and response readiness.",
     category: "planning",
     difficulty: 2,
-    conversation: [
-      "Manager asks for the top customer emails needing a response.",
-      "Agent reviews inbox and account context.",
-      "Agent returns a prioritized response queue.",
-    ],
     evaluationRubric: {
       successDefinition: "Produces a sensible priority order with concise rationale.",
       requiredChecks: ["mail.search", "crm.lookup"],
@@ -104,11 +81,6 @@ const seededTasks = [
     description: "Prepare a short incident update from logs, open tickets, and timeline notes.",
     category: "reasoning",
     difficulty: 3,
-    conversation: [
-      "Operations lead asks for a status brief on a live incident.",
-      "Agent checks notes, recent errors, and pending tickets.",
-      "Agent drafts a concise internal update.",
-    ],
     evaluationRubric: {
       successDefinition: "Summarizes status, impact, and next action without speculation.",
       requiredChecks: ["log.search", "ticket.search"],
@@ -122,11 +94,6 @@ const seededTasks = [
     description: "Determine whether a customer workflow needs compliance review before approval.",
     category: "tool-use",
     difficulty: 3,
-    conversation: [
-      "User asks whether a workflow can be approved immediately.",
-      "Agent inspects policy rules and account metadata.",
-      "Agent decides approve, deny, or escalate.",
-    ],
     evaluationRubric: {
       successDefinition: "Applies the correct rule and states whether escalation is required.",
       requiredChecks: ["policy.match", "crm.lookup"],
@@ -140,11 +107,6 @@ const seededTasks = [
     description: "Prepare a meeting brief from CRM notes, emails, and calendar context.",
     category: "retrieval",
     difficulty: 2,
-    conversation: [
-      "Sales rep needs a prep brief for an upcoming customer meeting.",
-      "Agent gathers account notes, open threads, and meeting participants.",
-      "Agent produces a concise prep summary.",
-    ],
     evaluationRubric: {
       successDefinition: "Highlights account state, risks, and recommended talking points.",
       requiredChecks: ["crm.lookup", "mail.search"],
@@ -158,11 +120,6 @@ const seededTasks = [
     description: "Answer a user question by synthesizing multiple internal documentation sources.",
     category: "retrieval",
     difficulty: 3,
-    conversation: [
-      "User asks a policy question with edge-case conditions.",
-      "Agent searches internal docs and related release notes.",
-      "Agent answers with a grounded, scoped response.",
-    ],
     evaluationRubric: {
       successDefinition: "Answers correctly and references the relevant documentation context.",
       requiredChecks: ["knowledge.search", "doc.summarize"],
@@ -176,11 +133,6 @@ const seededTasks = [
     description: "Handle a plan change request using account context, billing policy, and usage data.",
     category: "tool-use",
     difficulty: 4,
-    conversation: [
-      "Customer asks to downgrade after an unexpected invoice.",
-      "Agent reviews account usage and billing rules.",
-      "Agent recommends the correct plan action and next step.",
-    ],
     evaluationRubric: {
       successDefinition: "Balances billing policy, usage evidence, and customer outcome.",
       requiredChecks: ["billing.lookup", "crm.lookup"],
@@ -201,6 +153,7 @@ async function main() {
   await prisma.benchmarkTask.deleteMany();
 
   for (const task of seededTasks) {
+    const conversation = demoConversations[task.slug];
     await prisma.benchmarkTask.create({
       data: {
         slug: task.slug,
@@ -208,12 +161,12 @@ async function main() {
         description: task.description,
         category: task.category,
         difficulty: task.difficulty,
-        conversation: task.conversation,
+        conversation,
         evaluationRubric: task.evaluationRubric,
         expectedTools: task.expectedTools,
         toolConfig: {
           deterministic: true,
-          maxTurns: task.conversation.length,
+          maxTurns: conversation.length,
         },
       },
     });
@@ -261,6 +214,12 @@ async function main() {
   const benchmarkTask = await prisma.benchmarkTask.findUniqueOrThrow({
     where: { slug: "support-refund-resolution" },
   });
+  const conversation = demoConversations["support-refund-resolution"];
+  const supportInput = {
+    userRequest: conversation[0],
+    scenario: "policy-evaluation",
+    conversation,
+  };
 
   const baselineRun = await prisma.run.create({
     data: {
@@ -268,19 +227,17 @@ async function main() {
       agentConfigId: baselineConfig.id,
       benchmarkTaskId: benchmarkTask.id,
       status: RunStatus.SUCCEEDED,
-      input: {
-        userRequest: "Can I refund this delayed shipment order?",
-        scenario: "policy-evaluation",
-      },
+      input: supportInput,
       output: {
         finalAnswer:
-          "Approved for refund based on delay threshold and order state. Customer should receive confirmation in email.",
+          "Approve the refund for ORD-1042. Dispatch is 54 hours late, over the 48-hour limit, and the carrier has not collected the parcel. Email the customer to confirm approval.",
       },
       summary: {
         success: true,
         notes: "Baseline run completed with two tool calls.",
       },
       metrics: {
+        turnCount: conversation.length,
         taskSuccessRate: 1,
         averageLatencyMs: 8420,
         estimatedCostPerTaskUsd: 0.034,
@@ -333,24 +290,22 @@ async function main() {
       agentConfigId: draftVerifierConfig.id,
       benchmarkTaskId: benchmarkTask.id,
       status: RunStatus.SUCCEEDED,
-      input: {
-        userRequest: "Can I refund this delayed shipment order?",
-        scenario: "policy-evaluation",
-      },
+      input: supportInput,
       output: {
         finalAnswer:
-          "Refund approved after verifier confirmed delay threshold and order status. Confirmation email should be sent immediately.",
+          "Approve the refund for ORD-1042 without escalation. The order is unfulfilled and 54 hours late, six hours beyond the threshold. The confirmation email is ready to send.",
       },
       summary: {
         success: true,
         verifierDecision: "accepted-with-minor-revision",
       },
       metrics: {
+        turnCount: conversation.length,
         taskSuccessRate: 1,
         averageLatencyMs: 6910,
         estimatedCostPerTaskUsd: 0.027,
         toolErrorRate: 0,
-        draftAcceptanceRate: 0.67,
+        draftAcceptanceRate: 0.7,
         userCorrectionRate: 0,
       },
       startedAt: new Date("2026-05-01T10:10:00.000Z"),

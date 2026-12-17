@@ -42,14 +42,14 @@ test("the snapshot pins the English scenarios, catalog and vocabulary", () => {
   const snapshot = JSON.stringify({ evalCases, catalog, categoryLabels, tagLabels });
   assert.equal(
     createHash("sha256").update(snapshot).digest("hex"),
-    "6e961dfa5179e6c91746ed016643831c8750f86f48bdccea7f66e29e6cfbb67f",
+    "7bf59624f67c3592e65053bf5ddb26cbc0605a96c987682ea56e358a7318e939",
   );
   assert.equal(new Set(catalog.map((p) => p.sku)).size, 30);
   assert.deepEqual(new Set(catalog.map((p) => p.category)), new Set(Object.keys(categoryLabels)));
   assert.deepEqual(new Set(catalog.flatMap((p) => p.tags)), new Set(Object.keys(tagLabels)));
 });
 
-test("Chinese and English share the same 168 annotated states and use separate text snapshots", () => {
+test("Chinese and English share the same 420 annotated states and use separate text snapshots", () => {
   assert.equal(casesFor(), evalCases);
   assert.equal(casesFor("zh"), zhEvalCases);
   assert.deepEqual(Object.keys(zhCategoryLabels), Object.keys(categoryLabels));
@@ -62,7 +62,7 @@ test("Chinese and English share the same 168 annotated states and use separate t
   });
   assert.equal(
     createHash("sha256").update(snapshot).digest("hex"),
-    "992dac670d23ddb92451082f70f34debb3d9d433a0bf154732e0ea7170650c28",
+    "674fd604f7a6f82da95a88980ab76ac0b16b13b24fc38e6243a3a5d41b12896c",
   );
   assert.equal(zhEvalCases.length, evalCases.length);
   for (const [i, task] of zhEvalCases.entries()) {
@@ -75,11 +75,12 @@ test("Chinese and English share the same 168 annotated states and use separate t
       task.turns.map((t) => t.target),
       en.turns.map((t) => t.target),
     );
+    assert.equal(new Set(task.turns.map((t) => t.prompt)).size, task.turns.length, task.id);
     for (const turn of task.turns) assert.match(turn.prompt, /\p{Script=Han}/u);
   }
 });
 
-test("each task has four turns, splits share no product categories and the holdout has six cases per type", () => {
+test("each task has at least ten turns, splits share no product categories and the holdout has six cases per type", () => {
   assert.equal(dev.length, 12);
   assert.equal(holdout.length, 30);
   assert.equal(new Set(evalCases.map((c) => c.id)).size, 42);
@@ -93,21 +94,26 @@ test("each task has four turns, splits share no product categories and the holdo
     assert.ok(dev.some((c) => c.change === change));
   }
   for (const c of evalCases) {
-    assert.equal(c.turns.length, 4);
+    assert.ok(c.turns.length >= 10, c.id);
+    assert.equal(new Set(c.turns.map((t) => t.prompt)).size, c.turns.length, c.id);
     for (const { target, prompt } of c.turns) {
       assert.ok(prompt.trim() && categoryLabels[target.category]);
       assert.ok(target.tags.every((t) => tagLabels[t]));
       assert.equal(target.tags.length, new Set(target.tags).size);
     }
     const goals = c.turns.map((t) => t.target);
-    const last = goals[3];
+    const last = goals.at(-1)!;
     const edits = goals.slice(1).map((g, i) => ({
       added: g.tags.some((t) => !goals[i].tags.includes(t)),
       removed: goals[i].tags.some((t) => !g.tags.includes(t)),
     }));
+    for (const [i, edit] of edits.entries()) {
+      assert.ok(edit.added || edit.removed || goals[i].maxPrice !== goals[i + 1].maxPrice, c.id);
+    }
+    // The opening sequence defines the ability. Later turns can reverse earlier edits.
     if (c.change === "add")
       assert.ok(
-        edits.every((e) => e.added && !e.removed),
+        edits.slice(0, 3).every((e) => e.added && !e.removed),
         c.id,
       );
     if (c.change === "replace")
@@ -131,8 +137,8 @@ test("each task has four turns, splits share no product categories and the holdo
   }
 });
 
-test("all 168 turns preserve the original ranking and strict search agrees with the full catalog", async () => {
-  assert.equal(turns.length, 168);
+test("all 420 turns preserve the original ranking and strict search agrees with the full catalog", async () => {
+  assert.equal(turns.length, 420);
   for (const { target, prompt } of turns) {
     const legacy = await queryProductCatalog(
       productDbInputSchema.parse({
@@ -172,7 +178,7 @@ test("monitors allow multiple answers, budgets are inclusive and strict search a
     high = "prod-color-edge-27";
   assert.deepEqual(
     screens.map((q) => eligibleSkus(q).sort()),
-    [[low, high], [high], [], [low]],
+    [[low, high], [high], [], [low], [low], [low], [low], [], [], [high]],
   );
   assert.deepEqual(eligibleSkus({ ...screens[0], maxPrice: 589 }), [low]);
   assert.deepEqual(eligibleSkus({ ...screens[0], maxPrice: 588 }), []);

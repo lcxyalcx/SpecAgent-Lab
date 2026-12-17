@@ -14,7 +14,7 @@ function versions(locale: Locale) {
   const categories = locale === "zh" ? zhCategoryLabels : categoryLabels;
   return {
     datasetVersion:
-      "3.0-" + locale + "-" + fingerprint([casesFor(locale), catalog, tags, categories]),
+      "4.0-" + locale + "-" + fingerprint([casesFor(locale), catalog, tags, categories]),
     graderVersion: "rules-3.0-" + locale,
     protocolVersion: "catalog-3.0-" + locale,
   };

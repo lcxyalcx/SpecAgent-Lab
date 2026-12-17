@@ -8,7 +8,7 @@ A shopper replaces a requirement halfway through a conversation. Did the assista
 
 | Decision | What the reviewer can verify |
 | --- | --- |
-| Which capability should we test? | Browse by behavior or domain. Preview the four turns, check the split and run the selected IDs. |
+| Which capability should we test? | Browse by behavior or domain. Preview all ten turns, check the split and run the selected IDs. |
 | Did a change help? | Compare two retrieval strategies with the model fixed, or two models with retrieval fixed. The run form shows the scope and maximum call count before submission. |
 | Is the improvement worth shipping? | Inspect paired outcomes, new false recommendations, uncertainty and the denominator behind each rate. |
 | What broke first? | Open a failed turn and compare the annotated requirements, submitted query, returned items, eligible products and answer. |
@@ -16,7 +16,7 @@ A shopper replaces a requirement halfway through a conversation. Did the assista
 
 ## Boundaries
 
-The shopping suite fixes the four user messages and the catalog snapshot. Every agent follows the same plan, search and answer sequence. This measures query construction and evidence use. Autonomous tool selection, purchases and customer satisfaction require separate studies.
+The shopping suite fixes the ten user messages and the catalog snapshot. Every agent follows the same plan, search and answer sequence. This measures query construction and evidence use. Autonomous tool selection, purchases and customer satisfaction require separate studies.
 
 English and Chinese use matching task IDs with distinct prompts, run versions and reviews. Switching languages while reading a saved experiment preserves the recorded conversation. The [scenario suite](legacy.md) has its own workflows and scoring.
 

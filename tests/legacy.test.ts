@@ -19,7 +19,7 @@ import {
 } from "../src/lib/benchmark/evaluator";
 import { runBenchmark, type BenchmarkRunnerResult } from "../src/lib/benchmark/runner";
 import { benchmarkCategories } from "../src/lib/benchmark/task-categories";
-import { benchmarkTaskLibrary } from "../src/lib/benchmark/tasks";
+import { benchmarkTaskLibrary, getBenchmarkTasks } from "../src/lib/benchmark/tasks";
 import { summarizeBenchmarkVerification } from "../src/lib/benchmark/verification";
 import { buildDashboardPayload, normalizeDbRun } from "../src/lib/dashboard/build-payload";
 import { listFileRuns, persistRunRecordToFile } from "../src/lib/persistence/file-store";
@@ -220,6 +220,24 @@ test("API accepts a full category, caps batches at 12 and rejects duplicates", a
   assert.equal(data.storage.target, "none");
 });
 
+test("all 60 workflows have at least ten distinct prompts in each language", () => {
+  const chinese = getBenchmarkTasks("zh");
+  assert.deepEqual(chinese.map((task) => task.id), benchmarkTaskLibrary.map((task) => task.id));
+  for (const [i, task] of benchmarkTaskLibrary.entries()) {
+    const zh = chinese[i];
+    assert.equal(task.followUpTurns.length, zh.followUpTurns.length, task.id);
+    for (const variant of [task, zh]) {
+      const prompts = [variant.initialPrompt, ...variant.followUpTurns];
+      assert.ok(prompts.length >= 10, task.id);
+      assert.equal(new Set(prompts).size, prompts.length, task.id);
+      for (const prompt of prompts) {
+        assert.ok(prompt.trim(), task.id);
+        assert.equal(/\p{Script=Han}/u.test(prompt), variant === zh, task.id);
+      }
+    }
+  }
+});
+
 test("all 60 tasks complete in matched pairs with no future leakage or speed PASS", async () => {
   const taskIds = benchmarkTaskLibrary.map((task) => task.id);
   assert.equal(taskIds.length, 60);
@@ -272,6 +290,28 @@ test("all 60 tasks complete in matched pairs with no future leakage or speed PAS
     summarizeBenchmarkVerification({ ...result, results: result.results.slice(1) }).status,
     "FAIL",
   );
+});
+
+test("the Chinese workflow replays all ten turns in order in both modes", async () => {
+  const tasks = getBenchmarkTasks("zh");
+  const result = await runBenchmark({
+    locale: "zh",
+    taskIds: tasks.map((t) => t.id),
+    modes: ["baseline", "draft_verifier"],
+    providerConfig,
+    persistRuns: false,
+  });
+  assert.equal(result.results.length, tasks.length * 2);
+  assert.equal(summarizeBenchmarkVerification(result).status, "PARTIAL");
+  for (const row of result.results) {
+    const task = tasks.find((t) => t.id === row.taskId)!;
+    const prompts = [task.initialPrompt, ...task.followUpTurns];
+    assert.deepEqual(row.turnTraces.map((t) => t.userPrompt), prompts);
+    for (const [index, turn] of row.turnTraces.entries()) {
+      assert.equal(turn.turnNumber, index + 1);
+      assert.ok(prompts.slice(index + 1).every((future) => !turn.assistantResponse.includes(future)));
+    }
+  }
 });
 
 test("dashboard selects a single batch and provider, weighting errors by calls", () => {

@@ -510,7 +510,6 @@
   position: absolute;
   top: 0;
   height: 100%;
-  width: min(33%, 70px);
   transform: translateX(-50%);
 }
 .ev-point > span:first-child {

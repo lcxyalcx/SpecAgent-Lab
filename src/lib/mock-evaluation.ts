@@ -1,3 +1,5 @@
+import { demoConversations } from "./benchmark/demo-conversations";
+
 export type TaskDomain = "planning" | "retrieval" | "tool-use" | "reasoning";
 
 export type WorkflowMode = "baseline" | "draft-verifier";
@@ -11,6 +13,7 @@ export type BenchmarkTask = {
   expectedTools: string[];
   successThreshold: number;
   prompt: string;
+  conversation: readonly string[];
 };
 
 export type LabConfig = {
@@ -65,15 +68,10 @@ export type EvaluationSnapshot = {
   draftVerifierMetrics: AggregateMetrics;
 };
 
-export const DEFAULT_LAB_CONFIG: LabConfig = {
-  baselineModel: "openai/gpt-5.4",
-  draftModel: "openai/gpt-5.4-mini",
-  verifierModel: "openai/gpt-5.4",
-  temperature: 0.2,
-  maxTurns: 6,
-  toolReliability: 0.92,
-  draftAggression: 0.58,
-};
+function demoTask(slug: keyof typeof demoConversations) {
+  const conversation = demoConversations[slug];
+  return { conversation, turns: conversation.length, prompt: conversation[0] };
+}
 
 export const benchmarkTasks: BenchmarkTask[] = [
   {
@@ -81,52 +79,57 @@ export const benchmarkTasks: BenchmarkTask[] = [
     title: "Supplier risk triage",
     domain: "retrieval",
     difficulty: 3,
-    turns: 4,
+    ...demoTask("supplier-risk-triage"),
     expectedTools: ["knowledge.search", "spreadsheet.lookup", "email.draft"],
     successThreshold: 0.78,
-    prompt: "Classify supplier risk from a contract note, shipment log, and policy excerpt.",
   },
   {
     id: "task-refund-policy",
     title: "Refund policy resolution",
     domain: "tool-use",
     difficulty: 2,
-    turns: 3,
+    ...demoTask("support-refund-resolution"),
     expectedTools: ["order.lookup", "policy.match"],
     successThreshold: 0.72,
-    prompt: "Resolve a customer refund request with order status, policy constraints, and escalation rules.",
   },
   {
     id: "task-release-plan",
     title: "Release readiness plan",
     domain: "planning",
     difficulty: 4,
-    turns: 5,
+    ...demoTask("release-readiness-plan"),
     expectedTools: ["issue.search", "calendar.check", "doc.summarize"],
     successThreshold: 0.82,
-    prompt: "Build a launch readiness plan from open issues, owner availability, and rollout gates.",
   },
   {
     id: "task-data-recon",
     title: "Data reconciliation",
     domain: "reasoning",
     difficulty: 5,
-    turns: 6,
+    ...demoTask("revenue-mismatch-investigation"),
     expectedTools: ["warehouse.query", "spreadsheet.diff", "ticket.create"],
     successThreshold: 0.86,
-    prompt: "Explain a revenue mismatch across two exports and create a precise follow-up ticket.",
   },
   {
     id: "task-prioritize-inbox",
     title: "Inbox prioritization",
     domain: "planning",
     difficulty: 2,
-    turns: 3,
+    ...demoTask("inbox-prioritization"),
     expectedTools: ["mail.search", "crm.lookup"],
     successThreshold: 0.7,
-    prompt: "Rank customer emails by revenue impact, urgency, and available next actions.",
   },
 ];
+
+export const DEFAULT_LAB_CONFIG: LabConfig = {
+  baselineModel: "openai/gpt-5.4",
+  draftModel: "openai/gpt-5.4-mini",
+  verifierModel: "openai/gpt-5.4",
+  temperature: 0.2,
+  maxTurns: Math.max(...benchmarkTasks.map((task) => task.turns)),
+  toolReliability: 0.92,
+  draftAggression: 0.58,
+};
 
 const modelCostMultiplier: Record<string, number> = {
   "openai/gpt-5.4": 1,
@@ -266,7 +269,7 @@ function makeTrace(
     steps.push({
       turn,
       actor: "user",
-      label: turn === 1 ? task.prompt : `Follow-up constraint ${turn - 1}`,
+      label: task.conversation[turn - 1],
       status: "answered",
       latencyMs: 0,
     });

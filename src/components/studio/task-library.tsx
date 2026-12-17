@@ -346,6 +346,10 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
     : tr("Real-world scenarios", "应用场景");
   const range = change ? changeLabels[change] : tr("All types", "全部类型");
   const listProps = { choose: preview, create };
+  const minTurns = Math.min(
+    ...cases.map((c) => c.turns.length),
+    ...benchmarkTaskLibrary.map((task) => task.followUpTurns.length + 1),
+  );
   if (home && !query)
     return (
       <div className="ev-library">
@@ -355,8 +359,8 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
             <p>
               {countLabel(cases.length + benchmarkTaskLibrary.length, "task")}
               {tr(
-                ", four turns each. Start with one or run a whole category.",
-                "，每题四轮。选一道试试，也可以整类运行。",
+                `, at least ${minTurns} turns each. Start with one or run a whole category.`,
+                `，每题至少 ${minTurns} 轮。选一道试试，也可以整类运行。`,
               )}
             </p>
           </div>
@@ -474,8 +478,8 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
             <p className="ev-muted">
               {split === "dev"
                 ? tr(
-                    "Use these tasks to tune your setup. A pass requires all four turns to be correct.",
-                    "用开发集调试方案。四轮都正确才算通过。",
+                    "Use these tasks to tune your setup. A pass requires all turns to be correct.",
+                    "用开发集调试方案。每轮都正确才算通过。",
                   )
                 : tr(
                     "Reserve these tasks for evaluation. If you tune on them, verify the change on new tasks.",
