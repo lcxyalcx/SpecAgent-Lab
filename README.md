@@ -8,97 +8,73 @@
   <a href="src/lib/agents/draft-verifier-agent.ts">Routing code</a>
 </p>
 
-## 🧠 When should a small model hand off to a large one?
+## 🧠 When does a draft need a larger model’s review?
 
-SpecAgent Lab has **102 tasks, each with ten turns in English and Chinese**. Both workflows receive the same sequence of user requests. In the **baseline**, a large model handles every turn with the full history. In **draft and verify**, a smaller model drafts from working memory and recent context. The large model reviews selected drafts against the full conversation and can keep, revise or replace them.
+A family planning a trip to Japan sets a budget on turn four. On turn six, they ask to schedule the bullet train ride during their child's nap. On turn ten, they ask what to cut first if prices rise. Can an assistant that sees only recent messages still account for both the budget and the nap?
 
-Can that division of work **cut latency and cost while keeping answer quality close to baseline**? The benchmark pairs both workflows on 60 tasks across travel, customer support, product requirements, data analysis and product advice.
+SpecAgent Lab gives two workflows the same questions to compare answer quality, waiting time and cost. The library has **102 tasks in English and Chinese, each with 10 turns**. The 60 workflow tasks cover travel planning, customer support, product requirements, data analysis and product advice. A separate set of 42 shopping tasks tests search and product selection.
 
-## 🚄 What does the assistant remember by turn ten?
+![The task library groups shopping tasks by capability and real-world scenarios by domain.](docs/task-library.png)
 
-A family is planning eight days in Japan. The final itinerary has to honor the late arrival, the child’s routine and a budget set six turns earlier.
+## 🔀 How a draft becomes a reply
 
-| Turn | What the family asks for | Draft and verify |
-| --- | --- | --- |
-| 1 | Plan a rail trip for three, starting in Shanghai. | Review and revise |
-| 2 | We land at 9 pm. Can we start later the next day? | Use the draft directly |
-| 3 | Our child loves zoos. Can we change hotels less often? | Use the draft directly |
-| 4 | Cap the trip at CNY 25,000 and spend one less day in Kyoto. | Review and revise, with search and a calculator |
-| 5–7 | Fly home from Osaka at 2 pm on day eight. Fit the train ride around nap time and collecting bags. | Review and revise each turn |
-| 8–9 | Visit Kyoto from Osaka. After flights take a third of the budget, what can we spend on hotels and trains? | Review and revise each turn |
-| 10 | Use two hotels, mark the zoo and train ride, and say what to cut if prices rise. | Review and revise |
+The [runner](src/lib/benchmark/runner.ts) reveals the same user messages to both workflows one turn at a time. Each keeps its own conversation history. Neither sees future questions.
 
-In the [Japan trip replay](http://localhost:3000/benchmark?task=travel-japan-family-rail), only turns two and three bypassed review. All eight reviewed drafts needed changes. The [live workflow](src/lib/agents/draft-verifier-agent.ts) separates review from rewriting. The same decisions would require eight large-model reviews and eight rewrites before any additional tool calls.
+- **Single agent** uses a large model to read the conversation so far and answer each turn.
+- **Draft and verify** gives a small model the current request, the previous message and [working memory](src/lib/agents/conversation.ts). It returns a draft, a plan, a confidence estimate and a list of tools it expects to need.
 
-### 📊 Measured results from the local replay
+![The live workflow can skip review, keep a reviewed draft or ask the large model to rewrite it. The final reply updates memory for the next turn.](docs/routing.svg)
 
-We replayed 60 workflow tasks in English and Chinese through both workflows, for **240 conversations and 2,400 turns**. The draft-and-verify workflow produced 1,200 drafts. **170 bypassed review (14.2%).**
+**When can the draft skip review?** The [live workflow](src/lib/agents/draft-verifier-agent.ts) always reviews the first turn. From the second turn on, a draft can skip review if the small model reports confidence of at least 0.88, expects no tool calls and produces at least 120 characters after trimming whitespace.
 
-| Lab Sim routing | Turns | Used directly | Sent for review |
-| --- | ---: | ---: | ---: |
-| English | 600 | 86 (14.3%) | 514 (85.7%) |
-| Chinese | 600 | 84 (14.0%) | 516 (86.0%) |
-| **Combined** | **1,200** | **170 (14.2%)** | **1,030 (85.8%)** |
+**What happens during review?** The large model checks the draft against the full conversation. It can accept the draft as written. A request to revise or a rejection triggers a separate generation step where the large model can use tools. Both skipped reviews and approvals count as accepted drafts. The `verifierEscalated` flag tells them apart.
 
-**When does the verifier step in?** Reviews covered 334 of 480 drafts on turns 1–4 (69.6%) and 696 of 720 on turns 5–10 (96.7%). The simulator lowers draft confidence as follow-ups accumulate. Start by checking how many of those later rewrites actually fix an error.
-
-[Lab Sim](src/lib/agents/lab-sim.ts) uses deterministic rules. The [workflow check](docs/legacy.md) returned `PARTIAL`. The counts describe routing decisions. Live latency, token use and cost still need measurement.
-
-| Metric | Acceptance threshold | How to verify it |
-| --- | ---: | --- |
-| Mean end-to-end latency |  25% lower | Compare elapsed agent time per ten-turn conversation. |
-| Mean inference cost per task |  35% lower | Use billed usage across all answering stages, excluding the judge. |
-| Context tokens per task |  40% fewer | Sum history and memory tokens across all model calls, including rewrites. |
-| Verifier intervention rate | ≤ 50% | Divide reviewed turns by all turns in the draft-and-verify group. |
-| Mean task score | Drop ≤ 0.03 | Compare paired scores on the same 0–1 scale. |
-| Human–judge agreement | ≥ 85% | Count exact matches on independently scored examples using the same rating scale. |
-
-At 1,200 turns, the 50% threshold allows up to 600 reviews. That’s **430 fewer** than the local replay recorded. Check whether the additional drafts that bypass review still meet the quality criterion.
+**What carries over?** The runner keeps excerpts from the request and final reply along with the names of any tools used. Working memory holds up to 320 characters, so earlier details can drop out. In the [Japan trip](src/lib/benchmark/tasks.ts), check whether the last suggestion still fits the budget the family set on turn four.
 
 <a name="quick-start"></a>
 
-## 🧪 Run the comparison
+## 🧪 Try a task locally
 
-Use Node.js 24 and pnpm 10.33.0. The local check needs no key or database.
+Use Node.js 24 and pnpm 10.33.0. [Lab Sim](src/lib/agents/lab-sim.ts) simulates replies and review decisions with local rules. It needs no API key or database.
 
 ```sh
 corepack pnpm install --frozen-lockfile
-corepack pnpm run verify:spec-workflow --tasks travel-japan-family-rail
-corepack pnpm run verify:spec-workflow --all
-corepack pnpm run verify:spec-workflow --all --locale zh
 corepack pnpm dev
 ```
 
-Open the [Japan trip](http://localhost:3000/benchmark?task=travel-japan-family-rail), keep **Single agent** and **Draft and verify** selected, and choose **Run batch**. Open the saved run to see why turn four used the calculator for `25,000 ÷ 8`. The CLI defaults to English and accepts `--locale zh` for Chinese. Switch to **中文** in the app for the Chinese tasks and reports.
+Open the [Japan trip](http://localhost:3000/benchmark?task=travel-japan-family-rail), select both **Single agent** and **Draft and verify**, then choose **Run batch**.
 
-### Pair a small model with a large one
-
-Choose **OpenAI** in [API settings](http://localhost:3000/#settings), then open **Models and scoring** in [Batch testing](http://localhost:3000/benchmark). The [OpenAI preset](src/lib/ai/catalog.ts) uses **Astra** for both the baseline and verification. That keeps the large model fixed while **Luna** takes the first pass and **Sol** scores both workflows.
-
-| Role | [OpenAI model ID](https://developers.openai.com/api/docs/models) | What it does |
-| --- | --- | --- |
-| Single agent | `gpt-6.3-astra` | Answers every turn in the baseline. |
-| Draft model | `gpt-6-luna` | Proposes an answer, estimates confidence and identifies likely tools. |
-| Verifier | `gpt-6.3-astra` | Reviews selected drafts and handles any rewrite or tool use. |
-| Judge | `gpt-6.2-sol` | Scores final conversations from both groups with workflow and model names hidden. |
-
-Enable **Use an LLM judge** and start with one task to check model access. Live calls may incur charges. The app uses fallback rates for these models, so check your provider’s usage report for actual costs. Use a trusted device because the app stores credentials in browser `localStorage`.
-
-## 🔎 How to read a result
-
-- **Routing.** A live draft can skip review from turn two onward if its self-reported confidence is at least 0.88, it expects no tools and the trimmed draft has at least 120 characters. A verifier can also accept a draft unchanged. Track **review rate** and **draft acceptance** separately.
-- **Quality and speed.** For [`PASS`](src/lib/benchmark/verification.ts), a complete live batch needs model judging, no fallbacks or tool errors, lower mean latency per turn and per conversation, and a mean task score no more than 0.03 below baseline on a 0–1 scale.
-- **Cost.** Compare estimated cost per conversation separately. A passing batch can still cost more. Repeat on the same tasks and inspect slow turns and disagreements before rollout. To isolate the effect of routing, run a follow-up with context length held fixed.
+![Batch testing setup with the Japan rail trip and both workflows selected.](docs/batch-setup.png)
 
 <details>
-<summary><strong>🛒 What else can the 102-task library test?</strong></summary>
+<summary>Run one task or the full workflow set from the command line</summary>
 
-The [42 shopping tasks](docs/dataset.md) isolate a different question. Can an agent update its search when a shopper changes their mind? An independent grader checks the query and product choice on every turn.
+```sh
+corepack pnpm run verify:spec-workflow --tasks travel-japan-family-rail
+corepack pnpm run verify:spec-workflow --all
+corepack pnpm run verify:spec-workflow --all --locale zh
+```
 
-On the ten-turn holdout, stricter retrieval moved Fast from **15/30 to 18/30** in English and **13/30 to 11/30** in Chinese. In both languages, it correctly declined 18 of 19 impossible requests, up from two, while missing more valid choices. [Read the retrieval study](docs/experiment-report.md) · [Scoring rules](docs/metric-design.md)
-
-[![Paired outcomes for the separate shopping retrieval study](docs/paired.png)](docs/experiment-report.md)
+The CLI defaults to English. The `--all` flag covers the workflow tasks. Run the shopping example below separately with `corepack pnpm run eval --cases dev-01`.
 
 </details>
 
-[Task library](docs/task-library.png) · [Workflow runner](src/lib/benchmark/runner.ts) · [Scoring](src/lib/benchmark/evaluator.ts) · [Tests](tests) · [CI](.github/workflows/quality.yml)
+### Configure live models and scoring
+
+Choose a provider in [API settings](http://localhost:3000/#settings), then open **Models and scoring** in [Batch testing](http://localhost:3000/benchmark). Use the same large model for the single agent and the verifier. Pick a smaller model to draft, enable **Use an LLM judge** and choose one judge for both workflows. See the [model presets](src/lib/ai/catalog.ts) for the default assignments.
+
+The [judge](src/lib/benchmark/evaluator.ts) reads each conversation separately, along with the rubric and tool records. It checks each reply against the requirements known at that turn. The runner omits model names, workflow labels, private drafts and review decisions. If judging fails, the runner records why and falls back to rule-based scoring.
+
+Live calls may incur charges. Check your provider's bill for actual costs. Use a trusted device because the browser stores credentials in `localStorage`.
+
+## 🛒 How does the grader check a no-match reply?
+
+In the [monitor task](src/lib/assessment/cases.ts), the shopper asks for Mac support, lowers the budget and then drops the Mac requirement on turn four. The next search should keep the 4K requirement and the lower price limit.
+
+![The assistant searches and answers. The grader uses the annotated constraints to check the entire catalog, then verifies the reply and its evidence.](docs/shopping.svg)
+
+An empty search can mean the assistant added an extra filter. The [grader](src/lib/assessment/grader.ts) independently checks the full catalog against the requirements annotated for that turn. A recommendation must meet every requirement, appear in the returned candidates and quote the correct price. A no-match reply must leave the SKU empty and explicitly say that nothing fits. It is valid only when the entire catalog has no match.
+
+The grader flags incorrect queries and missed changes for diagnosis. These flags alone do not fail a turn. Every turn must pass for the task to pass.
+
+[Evaluation protocol](docs/legacy.md) · [Shopping dataset](docs/dataset.md) · [Grading rules](docs/metric-design.md) · [Tests](tests) · [CI](.github/workflows/quality.yml)

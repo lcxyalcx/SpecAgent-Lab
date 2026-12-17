@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 316" width="1200" height="316" role="img" aria-labelledby="title desc">
+  <title id="title">购物任务如何逐轮判分</title>
+  <desc id="desc">助手检索并回答。判分器根据本轮标注独立检查完整目录，再核对回答和检索证据。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="6" markerHeight="8" refX="5" refY="4" orient="auto">
+      <path d="M1 1L5 4L1 7" fill="none" stroke="#82786b" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="316" rx="22" fill="#f8f6f0"/>
+  <g font-family="Arial, Helvetica, Microsoft YaHei, sans-serif" text-anchor="middle">
+    <g fill="#8d3a20">
+      <rect x="32" y="32" width="252" height="104" rx="16" fill="#f7dfce"/>
+      <text x="158" y="78" font-size="26" font-weight="bold">用户对话</text>
+      <text x="158" y="112" font-size="22">截至本轮的消息</text>
+    </g>
+    <g fill="#8d3a20">
+      <rect x="339" y="32" width="246" height="104" rx="16" fill="#f7dfce"/>
+      <text x="462" y="78" font-size="26" font-weight="bold">助手检索</text>
+      <text x="462" y="112" font-size="22">查找候选商品</text>
+    </g>
+    <g fill="#8d3a20">
+      <rect x="640" y="32" width="252" height="104" rx="16" fill="#f7dfce"/>
+      <text x="766" y="78" font-size="26" font-weight="bold">助手作答</text>
+      <text x="766" y="112" font-size="22">推荐或说明无匹配</text>
+    </g>
+    <g fill="#285749">
+      <rect x="32" y="180" width="252" height="104" rx="16" fill="#e0eae2"/>
+      <text x="158" y="226" font-size="26" font-weight="bold">本轮标注</text>
+      <text x="158" y="260" font-size="22">当前有效条件</text>
+    </g>
+    <g fill="#285749">
+      <rect x="339" y="180" width="246" height="104" rx="16" fill="#e0eae2"/>
+      <text x="462" y="226" font-size="26" font-weight="bold">完整商品目录</text>
+      <text x="462" y="260" font-size="22">逐件检查条件</text>
+    </g>
+    <g fill="#285749">
+      <rect x="640" y="180" width="252" height="104" rx="16" fill="#e0eae2"/>
+      <text x="766" y="226" font-size="26" font-weight="bold">合格商品</text>
+      <text x="766" y="260" font-size="22">保留全部匹配项</text>
+    </g>
+    <path d="M291 84H329" fill="none" stroke="#82786b" stroke-width="3" marker-end="url(#arrow)"/>
+    <path d="M592 84H630" fill="none" stroke="#82786b" stroke-width="3" marker-end="url(#arrow)"/>
+    <path d="M291 232H329" fill="none" stroke="#82786b" stroke-width="3" marker-end="url(#arrow)"/>
+    <path d="M592 232H630" fill="none" stroke="#82786b" stroke-width="3" marker-end="url(#arrow)"/>
+    <path d="M900 84H920Q934 84 934 98V124Q934 138 948 138H964" fill="none" stroke="#82786b" stroke-width="3" marker-end="url(#arrow)"/>
+    <path d="M900 232H920Q934 232 934 218V192Q934 178 948 178H964" fill="none" stroke="#82786b" stroke-width="3" marker-end="url(#arrow)"/>
+    <g fill="#454037">
+      <rect x="974" y="106" width="194" height="104" rx="16" fill="#ece9e2"/>
+      <text x="1071" y="152" font-size="26" font-weight="bold">本轮判分</text>
+      <text x="1071" y="186" font-size="22">核对答复与证据</text>
+    </g>
+  </g>
+</svg>

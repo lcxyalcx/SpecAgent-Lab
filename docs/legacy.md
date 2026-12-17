@@ -62,6 +62,19 @@ For remote providers, total latency sums agent time across turns. Cost uses mode
 
 Lab Sim builds responses locally from rules, task metadata and conversation history. Its timing, token counts and costs are estimates. A complete local check therefore reports `PARTIAL`. For a speed claim, repeat the experiment on a remote provider and account for model selection, execution order, caching and network variability. A single batch cannot isolate the effect of workflow design when the models also change.
 
+## Product acceptance targets
+
+These targets guide a release decision. The [automated check](../src/lib/benchmark/verification.ts) covers only part of that decision. Compare the two workflows on the same tasks, using the single agent as the baseline.
+
+| Metric | Target | How to verify it |
+| --- | --- | --- |
+| Mean end-to-end latency | 25% lower | Sum agent time across each ten-turn conversation. |
+| Mean inference cost per task | 35% lower | Use billed usage across all answering stages and account for judging separately. |
+| Context tokens per task | 40% fewer | Sum history and memory tokens across all model calls, including rewrites. |
+| Verifier intervention rate | At most 50% | Divide reviewed turns by all turns in the draft-and-verify group. |
+| Mean task score | Drop of at most 0.03 | Compare paired scores on the same 0–1 scale. |
+| Human–judge agreement | At least 85% | Count exact matches on independently scored examples using the same rating scale. |
+
 ## Save and review runs
 
 The page and API save runs by default. Clear **Save run history** or send `persistRuns: false` to skip database and file writes. Each run and its tool calls go to the database together. If that fails, the runner tries `.specagent-lab/runs.v1.json`. On Vercel, local files live in temporary instance storage.

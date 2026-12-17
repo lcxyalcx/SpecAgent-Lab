@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-labelledby="title desc">
+  <title id="title">How a live draft becomes a reply</title>
+  <desc id="desc">A draft can skip review, pass review unchanged or go through a rewrite. The final reply updates memory for the next turn.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="6" markerHeight="8" refX="5" refY="4" orient="auto">
+      <path d="M1 1L5 4L1 7" fill="none" stroke="#82786b" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="420" rx="22" fill="#f8f6f0"/>
+  <g font-family="Arial, Helvetica, Microsoft YaHei, sans-serif" text-anchor="middle">
+    <g fill="#8d3a20">
+      <rect x="32" y="34" width="276" height="104" rx="16" fill="#f7dfce"/>
+      <text x="170" y="80" font-size="26" font-weight="bold">Small model</text>
+      <text x="170" y="114" font-size="22">Draft and plan</text>
+    </g>
+    <path d="M316 86H397" fill="none" stroke="#82786b" stroke-width="3" marker-end="url(#arrow)"/>
+    <g fill="#454037">
+      <rect x="407" y="34" width="282" height="104" rx="16" fill="#ece9e2"/>
+      <text x="548" y="80" font-size="26" font-weight="bold">Skip review?</text>
+      <text x="548" y="114" font-size="22">Check all four rules</text>
+    </g>
+    <text x="779" y="69" font-size="22" fill="#62584b">Yes</text>
+    <path d="M697 86H859" fill="none" stroke="#82786b" stroke-width="3" marker-end="url(#arrow)"/>
+    <g fill="#454037">
+      <rect x="869" y="34" width="262" height="104" rx="16" fill="#ece9e2"/>
+      <text x="1000" y="80" font-size="26" font-weight="bold">Use draft</text>
+      <text x="1000" y="114" font-size="22">Return it unchanged</text>
+    </g>
+    <text x="585" y="194" font-size="22" fill="#62584b">No</text>
+    <path d="M548 146V222" fill="none" stroke="#82786b" stroke-width="3" marker-end="url(#arrow)"/>
+    <g fill="#285749">
+      <rect x="407" y="232" width="282" height="104" rx="16" fill="#e0eae2"/>
+      <text x="548" y="278" font-size="26" font-weight="bold">Large model</text>
+      <text x="548" y="312" font-size="22">Read the full history</text>
+    </g>
+    <path d="M697 257H727Q741 257 741 243V199Q741 185 755 185H986Q1000 185 1000 171V147" fill="none" stroke="#82786b" stroke-width="3" marker-end="url(#arrow)"/>
+    <text x="870" y="171" font-size="22" fill="#62584b">Accept</text>
+    <text x="778" y="284" font-size="22" fill="#62584b">Revise or reject</text>
+    <path d="M697 302H859" fill="none" stroke="#82786b" stroke-width="3" marker-end="url(#arrow)"/>
+    <g fill="#285749">
+      <rect x="869" y="232" width="262" height="104" rx="16" fill="#e0eae2"/>
+      <text x="1000" y="278" font-size="26" font-weight="bold">Rewrite</text>
+      <text x="1000" y="312" font-size="22">Tools available</text>
+    </g>
+    <path d="M1139 86H1155Q1170 86 1170 101V367Q1170 382 1155 382H185Q170 382 170 367V346" fill="none" stroke="#82786b" stroke-width="3" marker-end="url(#arrow)"/>
+    <path d="M1139 284H1168" fill="none" stroke="#82786b" stroke-width="3" marker-end="url(#arrow)"/>
+    <text x="588" y="370" font-size="22" fill="#62584b">Final reply</text>
+    <g fill="#454037">
+      <rect x="32" y="232" width="276" height="104" rx="16" fill="#ece9e2"/>
+      <text x="170" y="278" font-size="26" font-weight="bold">Update memory</text>
+      <text x="170" y="312" font-size="22">Keep recent excerpts</text>
+    </g>
+    <path d="M170 224V148" fill="none" stroke="#82786b" stroke-width="3" marker-end="url(#arrow)" stroke-dasharray="7 5"/>
+    <text x="106" y="194" font-size="22" fill="#62584b">Next turn</text>
+  </g>
+</svg>
