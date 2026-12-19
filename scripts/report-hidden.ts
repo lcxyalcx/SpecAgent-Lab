@@ -1,11 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { readFrontier } from "../src/lib/suite/current-record";
 import { recompute } from "./hidden/report";
+import { coreReport } from "./hidden/core-report";
 
 // Compare the previous leaders on the last change only. This describes the
 // two panels without treating different tasks as paired or pooling their ranks.
 async function main() {
   const source = recompute();
+  coreReport();
   const panels = await Promise.all(
     (["zh", "en"] as const).map(async (lang) => {
       const raw = await readFile("public/benchmark/frontier-" + lang + ".json", "utf8");

@@ -17,7 +17,7 @@
 
 ## News
 
-**2026-12-20** · Frontier 100 用 100 道隐藏题复测了 4 个模型和 3 个组合，结果见[单模型榜](https://spec-agent-lab.vercel.app/leaderboard)和[模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?board=teams)。
+**2026-12-20** · Frontier 100 已复测 [12 个单模型](https://spec-agent-lab.vercel.app/leaderboard)和 [9 个模型组合](https://spec-agent-lab.vercel.app/leaderboard?board=teams)，新增[同厂商与跨厂商对照](https://spec-agent-lab.vercel.app/leaderboard?board=teams#vendor-comparison)。
 
 ## 用户只改了一个条件，模型能选对另一款商品吗？
 
@@ -29,8 +29,8 @@ SpecAgent Lab 用八项能力标记 **102 道双语任务**。其中 **30 道核
 
 | 评测中心 | 可以验证什么 |
 | --- | --- |
-| [单模型榜](https://spec-agent-lab.vercel.app/leaderboard) | 比较 Luna、Terra、Sol 和 Astra 的正确率。按题型或复测轮次查看分差，也可回到 [Frontier 32](https://spec-agent-lab.vercel.app/leaderboard?run=frontier) 核对公开题和答案。 |
-| [模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?board=teams) | Luna 先答，哪些题还要交给第二个模型？点击组合名，比较这套流程和第二个模型直接作答的正确率、耗时与费用。[实测报告](docs/zh/leaderboard.md) |
+| [单模型榜](https://spec-agent-lab.vercel.app/leaderboard) | 比较 GPT、GLM、Qwen 和 DeepSeek 的正确率。按题型或复测轮次查看分差，也可回到 [Frontier 32](https://spec-agent-lab.vercel.app/leaderboard?run=frontier) 核对公开题和答案。 |
+| [模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?board=teams) | 首答通过检查后能省多少次调用？点击组合名与兜底模型单独作答的结果对比，或查看 GLM 和 Qwen 交叉搭配的[实测报告](docs/zh/leaderboard.md)。 |
 | [覆盖与金标](http://localhost:3000/suite) | 从能力定位题目，核对生效条件、可接受答案和最小对照。搜索 `holdout-01` 即可查看上面的笔记本案例。 |
 | [能力画像](http://localhost:3000/suite?view=profiles) | 查看 Qwen3 0.6B 和 4B 的真实回答、逐项验收率、配对统计区间与质量、延迟、成本之间的取舍。 |
 | [失败归因](http://localhost:3000/suite?view=failures) | 按错误类型与条件变化聚类，核对前后两轮证据，导出失败编号重跑。 |

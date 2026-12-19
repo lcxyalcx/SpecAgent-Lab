@@ -15,6 +15,14 @@ The [single-model](https://spec-agent-lab.vercel.app/leaderboard) and [team](htt
 
 The [protocol and dataset fingerprint](../../docs/frontier-100-protocol.md) were committed before the first request. We keep the questions, reference answers and responses private. [Anonymous records](hidden-observations.json) include task strata, pass flags, models, times, token counts and finish reasons. Run `corepack pnpm suite:hidden-report` to reproduce the [rankings and intervals](hidden.json) offline. Checking the underlying grades requires the private tasks. See the [report](../../docs/leaderboard.md).
 
+### Same-vendor and cross-vendor comparison
+
+Each of the 12 models and nine teams completed three runs. OpenAI used low reasoning effort. Paratera requests asked for thinking to be disabled, subject to model support. Both requested a 1,536-token completion limit. Usage includes discarded drafts. Unknown prices are missing. Reasons for fallback and counts of abstentions appear only in aggregate.
+
+GLM-4.5-AirX and Qwen3.8-Flash each pair with both GLM-5.2 and Qwen3.8-Max. The two diagonal pairs and two cross-vendor pairs each contribute 600 decisions per side. Exploratory intervals for accuracy, fallback, latency and token differences preserve all four configurations and three runs together for each task. [Team comparison](https://spec-agent-lab.vercel.app/leaderboard?board=teams#vendor-comparison) · [Original OpenAI panel](hidden-openai.json)
+
+The same four teams also ran on the last turn of 30 public single-item tasks, three times in each language. A draft must finish and pick an in-budget catalog item to bypass fallback. Scoring checks every requirement. Rebuilding the [Core 30 summary](core-vendor.json) from [720 observations](core-vendor-observations.json) keeps both translations together in every resample. These results are separate from Frontier 100.
+
 ## Frontier 32 · Cross-store orders
 
 The [single-model](https://spec-agent-lab.vercel.app/leaderboard?run=frontier) and [model team](https://spec-agent-lab.vercel.app/leaderboard?board=teams&run=frontier) archives retain `frontier-32-v1`. This independent run uses `bundle-low-v1`, low reasoning effort and a completion limit of 1,536 tokens including reasoning.

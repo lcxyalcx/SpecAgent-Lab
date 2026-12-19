@@ -4,6 +4,13 @@ import { arms, labelFor } from "./current";
 
 const groups = ["budget", "priority", "capacity", "store", "rollback"] as const;
 const sizes = [625, 1024] as const;
+export type Roster = readonly { id: string; models: readonly string[]; name: string }[];
+const defaultRoster: Roster = arms.map(({ id, models }) => ({
+  id,
+  models,
+  name: models.map(labelFor).join(" → "),
+}));
+
 const observation = z.object({
   task: z.string().trim().min(1),
   lang: z.enum(["zh", "en"]),
@@ -13,7 +20,8 @@ const observation = z.object({
   repeat: z.number().int().positive(),
   pass: z.boolean(),
   ms: z.number().finite().nonnegative(),
-  cost: z.number().finite().nonnegative(),
+  cost: z.number().finite().nonnegative().nullable(),
+  tokens: z.number().int().nonnegative().optional(),
   escalated: z.boolean(),
   truncated: z.boolean(),
 });
@@ -33,7 +41,8 @@ export type Row = {
   variable: number;
   groups: Slice[];
   sizes: Slice[];
-  cost: number; // USD per 1,000 decisions, including discarded drafts
+  cost: number | null; // USD per 1,000 decisions, including discarded drafts
+  tokens: number; // Mean input + output per decision across all calls
   mean: number;
   p95: number;
   escalation: number;
@@ -60,22 +69,35 @@ type Task = Pick<Observation, "lang" | "group" | "size"> & {
   correct: number[]; // count per arm, kept intact when resampling
 };
 
-function stratify(observations: Observation[], repeats: number) {
+function stratify(observations: Observation[], repeats: number, roster: Roster) {
   if (repeats !== 2 && repeats !== 3) throw new Error("Expected two or three repeats");
-  if (observations.length !== 100 * arms.length * repeats)
+  const indices = new Map(roster.map(({ id }, i) => [id, i]));
+  if (!roster.length || indices.size !== roster.length) throw new Error("Empty or duplicate roster");
+  for (const { id, models, name } of roster) {
+    if (!id.trim() || !name.trim() || !models.length || models.some((m) => !m.trim()))
+      throw new Error("Invalid roster entry");
+  }
+  if (observations.length !== 100 * roster.length * repeats)
     throw new Error("Incomplete Frontier 100 panel");
 
   const tasks = new Map<string, Task>();
+  const first: Observation[] = [];
   for (const raw of observations) {
     const trial = observation.parse(raw);
     const { task, lang, group, size, repeat } = trial;
-    const a = arms.findIndex((arm) => arm.id === trial.arm);
-    if (a < 0 || repeat > repeats) throw new Error("Unexpected arm or repeat");
-    if ((trial.escalated && arms[a].models.length === 1) || (trial.truncated && trial.pass))
+    const a = indices.get(trial.arm);
+    if (a === undefined || repeat > repeats) throw new Error("Unexpected arm or repeat");
+    if ((trial.escalated && roster[a].models.length === 1) || (trial.truncated && trial.pass))
       throw new Error("Inconsistent decision status");
+    // A provider may omit pricing, but cannot selectively omit expensive decisions.
+    first[a] ??= trial;
+    if ((first[a].cost === null) !== (trial.cost === null))
+      throw new Error("Inconsistent cost availability within arm");
+    if ((first[a].tokens === undefined) !== (trial.tokens === undefined))
+      throw new Error("Inconsistent token availability within arm");
     let t = tasks.get(task);
     if (!t) {
-      t = { lang, group, size, trials: arms.map(() => []), correct: arms.map(() => 0) };
+      t = { lang, group, size, trials: roster.map(() => []), correct: roster.map(() => 0) };
       tasks.set(task, t);
     }
     if (t.lang !== lang || t.group !== group || t.size !== size)
@@ -103,8 +125,8 @@ function stratify(observations: Observation[], repeats: number) {
 }
 
 const draws = 20_000;
-function bootstrap(strata: Task[][]) {
-  const samples = () => arms.map(() => new Int16Array(draws));
+function bootstrap(strata: Task[][], roster: Roster) {
+  const samples = () => roster.map(() => new Int16Array(draws));
   const sums = { all: samples(), en: samples(), zh: samples() };
   let state = 0x18c64;
   for (const stratum of strata) {
@@ -114,7 +136,7 @@ function bootstrap(strata: Task[][]) {
         state = (Math.imul(1664525, state) + 1013904223) >>> 0;
         const { correct } = stratum[Math.floor((state / 4294967296) * stratum.length)];
         // Share each sampled task across every model, team and language view.
-        for (let a = 0; a < arms.length; a++) {
+        for (let a = 0; a < roster.length; a++) {
           local[a][i] += correct[a];
           sums.all[a][i] += correct[a];
         }
@@ -162,15 +184,15 @@ function interval(sorted: Int16Array, total: number, comparisons = 1): Interval 
   return [at(tail), at(1 - tail)];
 }
 
-function report(tasks: Task[], repeats: number, samples: Int16Array[]): Report {
+function report(tasks: Task[], repeats: number, samples: Int16Array[], roster: Roster): Report {
   const n = tasks.length;
   const count = n * repeats;
   const hits = (a: number, subset: Task[]) => subset.reduce((sum, t) => sum + t.correct[a], 0);
-  const totals = arms.map((_, a) => hits(a, tasks));
-  const boards = [1, 2].map((length) =>
-    arms
+  const totals = roster.map((_, a) => hits(a, tasks));
+  const boards = [false, true].map((team) =>
+    roster
       .map((_, i) => i)
-      .filter((i) => arms[i].models.length === length)
+      .filter((i) => (roster[i].models.length > 1) === team)
       .sort((a, b) => totals[b] - totals[a]),
   );
   const comparisons = boards.reduce((s, b) => s + (b.length * (b.length - 1)) / 2, 0);
@@ -178,7 +200,7 @@ function report(tasks: Task[], repeats: number, samples: Int16Array[]): Report {
   const pairs: Pair[] = [];
   for (const board of boards) {
     for (const [i, a] of board.entries()) {
-      const arm = arms[a];
+      const arm = roster[a];
       const decisions = tasks.flatMap((t) => t.trials[a]);
       const times = decisions.map((d) => d.ms).sort((x, y) => x - y);
       const slice = (name: string, subset: Task[]) => ({
@@ -188,8 +210,8 @@ function report(tasks: Task[], repeats: number, samples: Int16Array[]): Report {
       });
       rows.push({
         id: arm.id,
-        name: arm.models.map(labelFor).join(" → "),
-        team: arm.models.length === 2,
+        name: arm.name,
+        team: arm.models.length > 1,
         rank: board.findIndex((b) => totals[b] === totals[a]) + 1,
         score: points(totals[a], count),
         ci: interval(samples[a].slice().sort(), count),
@@ -210,7 +232,10 @@ function report(tasks: Task[], repeats: number, samples: Int16Array[]): Report {
             tasks.filter((t) => t.size === s),
           ),
         ),
-        cost: Number(((decisions.reduce((s, d) => s + d.cost, 0) * 1000) / count).toFixed(6)),
+        cost: decisions[0].cost === null
+          ? null
+          : Number(((decisions.reduce((s, d) => s + (d.cost ?? 0), 0) * 1000) / count).toFixed(6)),
+        tokens: Math.round((decisions.reduce((s, d) => s + (d.tokens ?? 0), 0) * 100) / count) / 100,
         mean: Number((times.reduce((s, ms) => s + ms, 0) / count).toFixed(3)),
         p95: Number(percentile(times, 0.95).toFixed(3)),
         escalation: points(decisions.filter((d) => d.escalated).length, count),
@@ -225,7 +250,7 @@ function report(tasks: Task[], repeats: number, samples: Int16Array[]): Report {
         const permutationP = swapTail(tasks.map((t) => t.correct[a] - t.correct[b]));
         pairs.push({
           a: arm.id,
-          b: arms[b].id,
+          b: roster[b].id,
           gap: points(totals[a] - totals[b], count),
           ci: interval(deltas, count),
           adjusted: interval(deltas, count, comparisons),
@@ -249,12 +274,12 @@ function report(tasks: Task[], repeats: number, samples: Int16Array[]): Report {
   return { n, rows, pairs };
 }
 
-export function analyzeHidden(observations: Observation[], repeats: number) {
-  const { en, zh } = stratify(observations, repeats);
-  const samples = bootstrap([...en, ...zh]);
+export function analyzeHidden(observations: Observation[], repeats: number, roster = defaultRoster) {
+  const { en, zh } = stratify(observations, repeats, roster);
+  const samples = bootstrap([...en, ...zh], roster);
   return {
-    all: report([...en, ...zh].flat(), repeats, samples.all),
-    en: report(en.flat(), repeats, samples.en),
-    zh: report(zh.flat(), repeats, samples.zh),
+    all: report([...en, ...zh].flat(), repeats, samples.all, roster),
+    en: report(en.flat(), repeats, samples.en, roster),
+    zh: report(zh.flat(), repeats, samples.zh, roster),
   };
 }

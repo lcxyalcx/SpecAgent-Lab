@@ -9,17 +9,20 @@ import {
 } from "@/components/ui/dialog";
 import hidden from "../../../public/benchmark/hidden.json";
 import type { HiddenPair, HiddenRow } from "./hidden";
+import { ModelMarks } from "./model-marks";
 import styles from "./leaderboard.module.css";
 import chart from "./hidden.module.css";
 
 const { repeats } = hidden;
+const comparisons = hidden.reports.all.pairs.length;
+export const providerFor = (name: string) => (name.startsWith("GPT") ? "OpenAI" : "Paratera");
 const signed = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(2);
 const range = (ci: number[]) => "[" + ci.map((x) => x.toFixed(2)).join(", ") + "]";
 const probability = (p: number) => (p < 0.0001 ? p.toExponential(2) : p.toFixed(4));
 const short = (row: HiddenRow) =>
   row.name
     .split(" → ")
-    .map((part) => part.split(" ").at(-1))
+    .map((part) => part.replace(/^GPT-\S+\s+/, ""))
     .join(" → ");
 
 export function HiddenRules() {
@@ -45,22 +48,29 @@ export function HiddenRules() {
           <p>
             <b>{t("Accuracy and repeats", "正确率与复测")}</b>
             {t(
-              `Each model and team answers every task ${repeats} times. We score the final turn only. Each answer counts equally. Truncated answers fail. Equal scores share a rank. Time and cost do not affect accuracy.`,
-              `每个模型和组合独立作答 ${repeats} 次，只评最后一轮。每次作答权重相同，最终回答截断算错。正确率相同则并列，耗时和费用不计入分数。`,
+              `Each entry answers every task ${repeats} times. We score the final answer only, with equal weights. Truncation fails. Ties share a rank. Ten orders are infeasible, so always answering NONE would score 10%.`,
+              `每个模型和组合独立作答 ${repeats} 次，只评最后一轮。每次作答权重相同，截断算错，同分并列。100 题中有 10 题无解，始终回答 NONE 也会得到 10%。`,
             )}
           </p>
           <p>
             <b>{t("Second calls", "何时调用第二个模型")}</b>
             {t(
-              "Luna answers first. NONE and invalid answers always go to the second model. For a valid bundle, we try swapping one item at a time. If any swap improves it, the second model gets the original task. We score the final answer and include both calls in the totals.",
-              "Luna 先答。若返回 NONE、答案格式有误或违反条件，第二个模型会独立重答。对于可行方案，逐件尝试替换，只要换一件就有更优解，也会交给第二个模型。只评最终答案，首答和重答都计入耗时与费用。",
+              "The first model’s answer goes through a check. NONE, invalid codes and orders that break any requirement trigger a second call. So does any bundle that can improve with one swap. The second model sees the original task. Only the final answer is graded. Both calls count toward time and token usage.",
+              "首答为 NONE、格式有误或违反条件时，第二个模型会根据原题独立重答。对于可行方案，逐件尝试替换，只要换一件就有更优解，也会交给第二个模型。只评最终答案，首答和重答都计入耗时和用量。",
+            )}
+          </p>
+          <p>
+            <b>{t("API, time and cost", "接口、耗时与费用")}</b>
+            {t(
+              "All requests set a 1,536-token output limit. OpenAI used low reasoning effort. Paratera requests asked for direct answers with thinking disabled. Providers may implement these settings differently. Scores describe the tested configurations. Time includes network delays. Entries with unverified prices show a dash and receive no cost rank.",
+              "两组请求的输出上限都设为 1,536 token。OpenAI 使用低推理强度，并行科技请求关闭思考。不同服务对这些参数的处理有差异，成绩只代表本次配置。耗时包括网络延迟。单价未核实的模型以“—”标注，不参与费用排名。",
             )}
           </p>
           <p>
             <b>{t("Reading the intervals", "怎样看置信区间")}</b>
             {t(
-              "We draw 20,000 paired bootstrap samples, keeping each task’s repeats together and preserving the mix of languages, changes and catalogue sizes. The comparison panel adjusts for nine pairs across the two boards in the selected view.",
-              "按题目语言、变更类型和候选组合数分层，配对重采样 20,000 次。每次都保留同一题的全部复测结果。比较正确率差距时，对当前语言范围内两个榜单的 9 组比较做 Bonferroni 校正。",
+              `We draw 20,000 paired bootstrap samples, keeping each task’s repeats together and preserving the mix of languages, changes and catalogue sizes. We apply a Bonferroni correction for ${comparisons} pairs across both boards in the selected view.`,
+              `按题目语言、变更类型和候选组合数分层，配对重采样 20,000 次。每次都保留同一题的全部复测结果。比较正确率差距时，对当前语言范围内两个榜单的 ${comparisons} 组比较做 Bonferroni 校正。`,
             )}
           </p>
         </div>
@@ -98,30 +108,48 @@ export function HiddenModel({
   const correct = (r: HiddenRow) => Math.round((r.score * count) / 100);
   const stats = [
     [t("Correct answers", "答对次数"), `${correct(row)}/${count}`],
+    [t("Feasible orders correct", "有解时选对"), `${row.feasibleHits}/${count * 0.9}`],
+    [t("No match identified", "无解时答对"), `${row.correctNone}/${count * 0.1}`],
+    [t("Answered NONE", "回答无解"), `${row.none}/${count}`],
+    ...(row.team
+      ? [
+          [
+            t("Draft accepted", "直接采纳首答"),
+            `${count - Math.round((row.escalation * count) / 100)}/${count}`,
+          ],
+        ]
+      : []),
     [t("Accuracy", "正确率"), row.score.toFixed(2) + "%"],
     [t("95% CI", "95% 置信区间"), row.ci.join("–") + "%"],
     [t("Always right", "每次都对"), row.stable + "%"],
     [t("Mixed", "有对有错"), row.variable + "%"],
     [t("Always wrong", "每次都错"), 100 - row.stable - row.variable + "%"],
     [t("Mean time", "平均耗时"), (row.mean / 1000).toFixed(2) + " s"],
-    [t("Cost per 1k", "每千次费用"), "$" + row.cost.toFixed(3)],
+    [t("Cost per 1k", "每千次费用"), row.cost == null ? "—" : "$" + row.cost.toFixed(3)],
+    [t("Mean tokens", "平均 token 数"), row.tokens == null ? "—" : row.tokens.toFixed(1)],
     [t("Truncated finals", "最终回答截断"), `${row.truncated}/${count}`],
   ];
   return (
     <Dialog>
       <DialogTrigger className={styles.model}>
+        <ModelMarks name={row.name} />
         <span>
           <b>{row.name}</b>
           <ChevronRight size={15} />
         </span>
         <small>
-          {t("95% CI", "95% 区间")} {row.ci.join("–")}%
+          {providerFor(row.name)} · {t("95% CI", "95% 区间")} {row.ci.join("–")}%
+          {row.truncated > 0 && t(` · ${row.truncated} cut short`, ` · 截断 ${row.truncated} 次`)}
         </small>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]">
-        <DialogTitle>{row.name}</DialogTitle>
+        <DialogTitle className={styles.modelHeading}>
+          <ModelMarks name={row.name} />
+          {row.name}
+        </DialogTitle>
         <DialogDescription>
-          Frontier 100 · {t(`${n} tasks × ${repeats} runs`, `${n} 道题 × ${repeats} 次作答`)}
+          Frontier 100 · {providerFor(row.name)} ·{" "}
+          {t(`${n} tasks × ${repeats} runs`, `${n} 道题 × ${repeats} 次作答`)}
         </DialogDescription>
         <dl className={styles.stats + " " + chart.summary}>
           {stats.map(([label, value]) => (
@@ -131,6 +159,35 @@ export function HiddenModel({
             </div>
           ))}
         </dl>
+        {row.cost == null && (
+          <p className="text-xs text-stone-600">
+            {t(
+              "Price unverified. Usage includes all input and output tokens.",
+              "单价尚未核实。用量含全部调用的输入和输出 token。",
+            )}
+          </p>
+        )}
+        {row.team && row.reasons && (
+          <section className={styles.comparison}>
+            <h3>{t("Why the second model answered", "为什么需要重答")}</h3>
+            <dl className={styles.stats + " " + chart.summary}>
+              {(
+                [
+                  [t("Answered NONE", "首答无解"), row.reasons.none],
+                  [t("Incomplete", "首答未完成"), row.reasons.incomplete],
+                  [t("Invalid code", "组合码错误"), row.reasons.invalid],
+                  [t("Constraint violated", "违反约束"), row.reasons.infeasible],
+                  [t("Better with one swap", "换一件可改进"), row.reasons.improvable],
+                ] as const
+              ).map(([label, num]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{num}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
         {reference && (
           <section className={styles.comparison}>
             <h3>
@@ -159,7 +216,11 @@ export function HiddenModel({
               </div>
               <div>
                 <dt>{t("Cost", "费用")}</dt>
-                <dd>{signed((row.cost / reference.cost - 1) * 100)}%</dd>
+                <dd>
+                  {row.cost == null || reference.cost == null || reference.cost === 0
+                    ? "—"
+                    : signed((row.cost / reference.cost - 1) * 100) + "%"}
+                </dd>
               </div>
             </dl>
           </section>
@@ -273,8 +334,8 @@ export function HiddenComparison({
       </div>
       <p className={chart.note}>
         {t(
-          "Intervals use 20,000 paired resamples. We keep repeat answers together and adjust for all nine comparisons across both boards.",
-          "按题目配对重采样 20,000 次，保留同一题的全部作答记录。校正范围包括两个榜单内的 9 组比较。",
+          `Intervals use 20,000 paired resamples. We keep repeat answers together and adjust for all ${comparisons} comparisons across both boards.`,
+          `按题目配对重采样 20,000 次，保留同一题的全部作答记录。校正范围包括两个榜单内的 ${comparisons} 组比较。`,
         )}
       </p>
       <details className={chart.checks}>
@@ -303,7 +364,7 @@ export function HiddenComparison({
         </p>
         <p>
           <b>p = {probability(pair.permutationP)}</b> ·{" "}
-          {t("Bonferroni (9 pairs)", "Bonferroni 校正（9 组）")}{" "}
+          {t(`Bonferroni (${comparisons} pairs)`, `Bonferroni 校正（${comparisons} 组）`)}{" "}
           <b>p = {probability(pair.adjustedP)}</b>
         </p>
       </details>

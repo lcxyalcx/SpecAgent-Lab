@@ -3,9 +3,22 @@ import test from "node:test";
 import { mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { acceptDraft, generate, messages, type Task } from "../scripts/hidden/tasks";
+import {
+  acceptDraft,
+  generate,
+  messages,
+  rejectedBecause,
+  type Task,
+} from "../scripts/hidden/tasks";
 import { verify } from "../scripts/hidden/verify";
-import { summarize, recordsPath, summaryPath, type Artifact } from "../scripts/hidden/report";
+import {
+  summarize,
+  recordsPath,
+  summaryPath,
+  type Artifact,
+  originalPanel,
+} from "../scripts/hidden/report";
+import { combined, vendorGrid } from "../scripts/hidden/roster";
 import { ledger, protocol } from "../scripts/hidden/plan";
 
 test("resuming preserves outstanding charges and the original third-wave decision", (t) => {
@@ -68,6 +81,12 @@ test("the gate rejects locally improvable codes without looking up the global op
   // AA (130) and BB (120) are both local optima. Mixed kits cost 145.
   assert.ok(acceptDraft(order, " AA "));
   assert.ok(acceptDraft(order, "BB"));
+  assert.equal(rejectedBecause(order, "AB", "stop"), "improvable");
+  assert.equal(rejectedBecause(order, "NONE", "stop"), "none");
+  assert.equal(rejectedBecause(order, "A B", "stop"), "invalid");
+  assert.equal(rejectedBecause(order, "", "length"), "incomplete");
+  assert.equal(rejectedBecause({ ...order, ban: "AA" }, "AA", "stop"), "infeasible");
+  assert.throws(() => rejectedBecause(order, "BB", "stop"));
   for (const x of ["AB", "BA", "aa", "A", "AAA", "A B", "NONE", ""])
     assert.ok(!acceptDraft(order, x));
   assert.ok(!acceptDraft({ ...order, ban: "AA" }, "AA"));
@@ -79,14 +98,26 @@ test("the public file suffices to reconstruct the complete release with no priva
   const source = JSON.parse(readFileSync(recordsPath, "utf8")) as Artifact;
   const summary = JSON.parse(readFileSync(summaryPath, "utf8"));
   assert.deepEqual(summarize(source), summary);
-  assert.equal(source.decisions.length, 700 * summary.repeats);
-  assert.ok(summary.usd > 0 && summary.usd <= protocol.limit);
+  assert.equal(source.decisions.length, 100 * combined.length * summary.repeats);
+  assert.equal(summary.repeats, 3);
+  assert.equal(summary.reports.all.pairs.length, 102);
+  assert.deepEqual(summary.vendor.all.grid, vendorGrid);
+  assert.ok(summary.openaiUsd > 0 && summary.openaiUsd <= protocol.limit);
+  const base = summarize(originalPanel(source));
+  assert.equal(base.recordHash, "1fbc4fb46e41cce0177138af421611a5384c32d12960666d08c8a42107da8f81");
+  assert.deepEqual(base, JSON.parse(readFileSync("public/benchmark/hidden-openai.json", "utf8")));
+  assert.equal(summary.calls - summary.unpricedCalls, base.calls);
+  assert.equal(summary.openaiUsd, base.openaiUsd);
+  assert.equal(
+    summary.reports.all.rows.filter((r: { cost: number | null }) => r.cost === null).length,
+    14,
+  );
   assert.equal(
     summary.calls,
     source.decisions.reduce((s, d) => s + d.calls.length, 0),
   );
   for (const { arm, calls } of source.decisions) {
-    if (!arm.startsWith("luna+")) assert.equal(calls.length, 1);
+    if (!arm.includes("+")) assert.equal(calls.length, 1);
   }
   const draft = source.decisions[0];
   const change = (d: unknown) =>

@@ -13,6 +13,7 @@ import { cap, labelFor, models, policyVersion, prices, protocol } from "@/lib/su
 import { challengeHeader, frontierHeader } from "@/lib/suite/current-record";
 import type { LeaderRow } from "@/lib/suite/leaderboard";
 import { CallEvidence } from "./call-evidence";
+import { ModelMarks } from "./model-marks";
 import { cloud, display, type Series } from "./labels";
 import { Breakdown, type Scoring } from "./weighting";
 import styles from "./leaderboard.module.css";
@@ -345,6 +346,7 @@ export function Model({
   return (
     <Dialog>
       <DialogTrigger className={styles.model} aria-label={t("Inspect ", "查看 ") + entry.name}>
+        <ModelMarks name={entry.name} />
         <span>
           <b>{entry.name}</b>
           <ChevronRight size={14} />
@@ -355,7 +357,10 @@ export function Model({
         </small>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]">
-        <DialogTitle className="pr-5 leading-snug">{entry.name}</DialogTitle>
+        <DialogTitle className={styles.modelHeading}>
+          <ModelMarks name={entry.name} />
+          {entry.name}
+        </DialogTitle>
         <DialogDescription className="break-all">
           {row.model} · {row.createdAt.slice(0, 10)}
         </DialogDescription>

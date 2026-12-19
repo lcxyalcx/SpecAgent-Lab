@@ -384,11 +384,11 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
           <h2 id="news-heading">News</h2>
           <time dateTime="2026-12-20">2026.12.20</time>
           <span>
-            {tr("Frontier 100 compares ", "Frontier 100 用 100 道隐藏题复测了 4 个模型和 3 个组合，结果见")}
-            <Link href="/leaderboard" prefetch={false}>{tr("4 models", "单模型榜")}</Link>
+            {tr("Frontier 100 now covers ", "Frontier 100 已收录 12 个模型和 9 个组合，可在")}
+            <Link href="/leaderboard" prefetch={false}>{tr("12 models", "单模型榜")}</Link>
             {tr(" and ", "和")}
-            <Link href="/leaderboard?board=teams" prefetch={false}>{tr("3 teams", "模型组合榜")}</Link>
-            {tr(" across repeated runs on 100 hidden tasks.", "。")}
+            <Link href="/leaderboard?board=teams" prefetch={false}>{tr("9 teams", "模型组合榜")}</Link>
+            {tr(", including same-vendor and cross-vendor pairs.", "查看三次复测结果。")}
           </span>
         </section>
         <section className="ev-scenarios" aria-label={tr("Workflow evaluation", "工作流评测")}>

@@ -5,7 +5,7 @@ import styles from "./leaderboard.module.css";
 
 type Column<M> = { id: M; title: string; note: string; fixed?: boolean };
 
-export function RankingTable<R extends { rank: number }, M extends string>({
+export function RankingTable<R extends { rank: number | null }, M extends string>({
   rows,
   teams,
   columns,
@@ -29,7 +29,7 @@ export function RankingTable<R extends { rank: number }, M extends string>({
   heatmap?: boolean;
   keyFor: (row: R) => string;
   model: (row: R) => ReactNode;
-  value: (row: R, id: M) => number;
+  value: (row: R, id: M) => number | null;
   format: (score: number, id: M) => ReactNode;
 }) {
   const { t } = useLocale();
@@ -64,8 +64,8 @@ export function RankingTable<R extends { rank: number }, M extends string>({
           <tr key={keyFor(row)}>
             <td className={styles.rank}>
               <span data-place={row.rank}>
-                {row.rank <= 3 && <Medal size={18} aria-hidden />}
-                {row.rank}
+                {row.rank != null && row.rank <= 3 && <Medal size={18} aria-hidden />}
+                {row.rank ?? "—"}
               </span>
             </td>
             <th scope="row">{model(row)}</th>
@@ -77,14 +77,14 @@ export function RankingTable<R extends { rank: number }, M extends string>({
                   <span className={styles.cellLabel}>{c.title}</span>
                   <strong
                     style={
-                      heatmap && !active
+                      heatmap && !active && score != null
                         ? { backgroundColor: "rgba(93, 132, 109, " + (score / scale) * 0.2 + ")" }
                         : undefined
                     }
                   >
-                    {format(score, c.id)}
+                    {score == null ? "—" : format(score, c.id)}
                   </strong>
-                  {active && (
+                  {active && score != null && (
                     <span aria-hidden className={styles.track}>
                       <i style={{ width: (score / scale) * 100 + "%" }} />
                     </span>

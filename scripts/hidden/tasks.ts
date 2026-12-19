@@ -60,6 +60,21 @@ export function acceptDraft(order: Order, answer: string) {
   return true;
 }
 
+// Classification after collection. The dispatcher only uses acceptDraft.
+export function rejectedBecause(order: Order, answer: string, finish: string) {
+  if (finish !== "stop") return "incomplete";
+  const s = answer.trim();
+  if (s === "NONE") return "none";
+  if (
+    s.length !== order.items.length ||
+    Array.from(s).some((c, i) => !letters.slice(0, order.items[i].length).includes(c))
+  )
+    return "invalid";
+  if (!assess(order, s)) return "infeasible";
+  if (acceptDraft(order, s)) throw Error("Expected a rejected draft");
+  return "improvable";
+}
+
 function sample(
   group: Task["group"],
   size: Task["size"],

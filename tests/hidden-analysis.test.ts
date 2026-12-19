@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { arms } from "../src/lib/suite/current";
-import { analyzeHidden, swapTail, type Observation } from "../src/lib/suite/hidden-analysis";
+import { arms, labelFor } from "../src/lib/suite/current";
+import { analyzeHidden, swapTail, type Observation, type Roster } from "../src/lib/suite/hidden-analysis";
 
 test("whole-task label swaps agree with exhaustive paired permutations", () => {
   for (const diff of [
@@ -69,6 +69,7 @@ test("balanced reports rank within boards and pool measured decisions across all
   );
   assert.equal(all.rows[4].name, "GPT-6 Luna → GPT-6.2 Sol");
   assert.equal(all.rows[4].cost, 0.453333);
+  assert.equal(all.rows[4].tokens, 0);
   assert.equal(all.rows[4].escalation, 33.33);
   assert.equal(all.rows[4].mean, 150.5);
   assert.equal(all.rows[4].p95, 285);
@@ -93,6 +94,70 @@ test("balanced reports rank within boards and pool measured decisions across all
       n: 20,
     })),
   );
+});
+
+const original: Roster = arms.map(({ id, models }) => ({
+  id,
+  models,
+  name: models.map(labelFor).join(" → "),
+}));
+
+test("expanded roster preserves paired draws and adjusts for all 43 comparisons", () => {
+  const extra = arms.map(({ id, models }, i) => ({
+    id: "extra-" + id,
+    name: "Provider B / Configuration " + i,
+    models: models.map((m) => "extra-" + m),
+  }));
+  const data = fixture();
+  const extraData = data.map((d) => ({
+    ...d,
+    arm: "extra-" + d.arm,
+    cost: null,
+    tokens: (d.lang === "zh" ? 105 : 107) + (d.escalated ? 200 : 0),
+  }));
+  const base = analyzeHidden(data, 3);
+  assert.deepEqual(analyzeHidden(data, 3, original), base);
+  const result = analyzeHidden([...data, ...extraData], 3, [...original, ...extra]);
+  for (const report of Object.values(result)) {
+    assert.equal(report.rows.length, 14);
+    assert.equal(report.pairs.length, 43); // 8 choose 2 plus 6 choose 2
+    for (const { id, name } of extra) {
+      const row = report.rows.find((r) => r.id === id)!;
+      assert.equal(row.name, name);
+      assert.equal(row.cost, null);
+    }
+    const matched = report.pairs.find((p) => p.a === original[2].id && p.b === extra[2].id)!;
+    assert.deepEqual(matched.adjusted, [0, 0]);
+    assert.equal(matched.ties, report.n);
+  }
+  const { all, en, zh } = result;
+  const team = extra[4].id;
+  assert.equal(all.rows.find((r) => r.id === team)!.tokens, 172.67);
+  assert.equal(en.rows.find((r) => r.id === team)!.tokens, 173.67);
+  assert.equal(zh.rows.find((r) => r.id === team)!.tokens, 171.67);
+  assert.equal(all.rows.find((r) => r.id === original[5].id)!.cost, base.all.rows[4].cost);
+  const pair = (a: number, b: number) =>
+    all.pairs.find((p) => p.a === original[a].id && p.b === original[b].id)!;
+  assert.equal(pair(1, 0).adjustedP, 43 * 2 ** -99);
+  assert.deepEqual(pair(5, 6).ci, base.all.pairs[6].ci);
+  assert.deepEqual(pair(5, 6).adjusted, [-29, 28]);
+});
+
+test("reject invalid rosters and partial metering across languages or repeats", () => {
+  const data = fixture(2);
+  assert.throws(() => analyzeHidden([], 2, []), /roster/);
+  assert.throws(() => analyzeHidden(data, 2, [...original, original[1]]), /roster/);
+  assert.throws(() => analyzeHidden(data, 2, [{ ...original[0], models: [] }]), /roster/);
+  assert.throws(() => analyzeHidden(data, 2, original.slice(1)), /Incomplete/);
+  const unpriced = data.map((r) =>
+    r.lang === "zh" && r.arm === original[0].id ? { ...r, cost: null } : r,
+  );
+  assert.throws(() => analyzeHidden(unpriced, 2, original), /cost availability/);
+  const changed = (tokens: number) =>
+    analyzeHidden([{ ...data[0], tokens }, ...data.slice(1)], 2, original);
+  assert.throws(() => changed(123), /token availability/);
+  assert.throws(() => changed(-1));
+  assert.throws(() => changed(1.5));
 });
 
 test("paired draws keep tasks, strata and arms together, including every tied pair", () => {

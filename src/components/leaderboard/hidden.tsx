@@ -2,14 +2,24 @@ import { useState } from "react";
 import { ArrowDown, Info } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import type { Pair, Row } from "@/lib/suite/hidden-analysis";
+import type { VendorComparison } from "@/lib/suite/vendor-comparison";
 import hidden from "../../../public/benchmark/hidden.json";
 import { BoardFilters, BoardHeader } from "./board-controls";
 import { RankingTable } from "./ranking-table";
 import { downloadCsv } from "./labels";
-import { HiddenComparison, HiddenModel, HiddenRules } from "./hidden-details";
+import { HiddenComparison, HiddenModel, HiddenRules, providerFor } from "./hidden-details";
+import { VendorPanel } from "./vendor-panel";
 import styles from "./leaderboard.module.css";
 
-export type HiddenRow = Omit<Row, "ci"> & { ci: number[] };
+export type HiddenRow = Omit<Row, "ci" | "rank" | "tokens"> & {
+  none?: number;
+  correctNone?: number;
+  feasibleHits?: number;
+  reasons?: Record<"incomplete" | "invalid" | "none" | "infeasible" | "improvable", number>;
+  ci: number[];
+  rank: number | null;
+  tokens?: number;
+};
 export type HiddenPair = Omit<Pair, "ci" | "adjusted"> & { ci: number[]; adjusted: number[] };
 type Tasks = keyof typeof hidden.reports;
 type View = "overview" | "tasks" | "runs";
@@ -17,7 +27,7 @@ type Column = {
   id: string;
   title: string;
   note: string;
-  value: (row: HiddenRow) => number;
+  value: (row: HiddenRow) => number | null;
   lower?: boolean;
 };
 
@@ -42,7 +52,12 @@ function exportRanking(rows: HiddenRow[], metric: string, language: Tasks) {
       "mean_ms",
       "p95_ms",
       "usd_per_1000",
+      "mean_tokens",
+      "provider",
       "truncated_finals",
+      "feasible_correct",
+      "infeasible_correct",
+      "answered_none",
       ...rows[0].rounds.map((_, i) => `run_${i + 1}_pct`),
       ...buckets.map((g) => `accuracy_${g.name}_pct`),
       "recorded_at",
@@ -64,7 +79,12 @@ function exportRanking(rows: HiddenRow[], metric: string, language: Tasks) {
       row.mean,
       row.p95,
       row.cost,
+      row.tokens,
+      providerFor(row.name),
       row.truncated,
+      row.feasibleHits,
+      row.correctNone,
+      row.none,
       ...row.rounds,
       ...buckets.map((g) => [...row.groups, ...row.sizes].find((b) => b.name === g.name)!.score),
       hidden.createdAt,
@@ -90,6 +110,8 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
   const singles = rows.filter((r) => !r.team);
   const combinations = rows.filter((r) => r.team);
   const models = teams ? combinations : singles;
+  const { vendor } = hidden as typeof hidden & { vendor?: VendorComparison };
+  const comparison = teams && vendor?.[language];
   const boardPairs = pairs.filter((pair) => models.some((row) => row.id === pair.a));
   const first = boardPairs[0];
   const sample = models[0];
@@ -195,15 +217,20 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
         : overview.filter((c) => teams || c.id !== "escalation");
   const current = columns.find((c) => c.id === sortBy) ?? score;
   const lower = !!current.lower;
-  const order = [...models].sort(
-    (a, b) => (lower ? 1 : -1) * (current.value(a) - current.value(b)),
-  );
-  const ranked = order.map((row) => ({
+  // Keep models with unverified prices visible, outside the cost ranking.
+  const order = models
+    .map((row) => ({ row, value: current.value(row) }))
+    .sort((a, b) => {
+      if (a.value == null) return b.value == null ? 0 : 1;
+      if (b.value == null) return -1;
+      return (lower ? 1 : -1) * (a.value - b.value);
+    });
+  const ranked = order.map(({ row, value }) => ({
     ...row,
-    rank: order.findIndex((r) => current.value(r) === current.value(row)) + 1,
+    rank: value == null ? null : order.findIndex((r) => r.value === value) + 1,
   }));
   const scale = ["mean", "p95", "cost"].includes(current.id)
-    ? Math.max(Number.EPSILON, ...models.map(current.value))
+    ? Math.max(Number.EPSILON, ...order.flatMap(({ value }) => (value == null ? [] : [value])))
     : 100;
   const subtitle =
     language === "all"
@@ -228,8 +255,14 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
         {teams && (
           <p className={styles.routing}>
             {t(
-              "Luna answers first. The second model takes over if Luna returns NONE, gives an invalid answer or a one-item swap improves the order. Both calls count toward time and cost.",
-              "Luna 先答。若返回 NONE、答案无效，或只换一件商品就能改进方案，第二个模型会独立重答。两次调用都计入耗时和费用。",
+              "The first model answers. If it returns NONE, gives an invalid answer or a one-item swap improves the order, the second model tries independently. Both calls count.",
+              "箭头左侧的模型先答。若返回 NONE、答案无效，或只换一件商品就能改进方案，右侧模型会独立重答。两次调用都计入统计。",
+            )}
+            {comparison && (
+              <a href="#vendor-comparison">
+                {t("Compare same and cross-vendor teams", "同厂商与跨厂商对比")}{" "}
+                <ArrowDown size={13} />
+              </a>
             )}
           </p>
         )}
@@ -302,7 +335,9 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
             <HiddenModel
               row={row}
               n={n}
-              reference={singles.find((s) => row.id === "luna+" + s.id)}
+              reference={
+                row.team ? singles.find((s) => s.name === row.name.split(" → ")[1]) : undefined
+              }
             />
           )}
         />
@@ -320,8 +355,8 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
                     "每次复测使用相同的题目。“有对有错”指同一题至少答对一次，也至少答错一次。",
                   )
                 : t(
-                    "The 95% intervals refer to accuracy. Times include the network. Costs use standard API rates.",
-                    "95% 置信区间对应正确率。耗时含网络延迟，费用按 API 标准价格估算。",
+                    "The 95% intervals refer to accuracy. Times include API and network delays. A dash means the price is unverified and excluded from cost rankings.",
+                    "95% 置信区间对应正确率。耗时含接口和网络延迟。费用栏的“—”表示单价尚未核实，不参与费用排名。",
                   )}
             {teams &&
               t(
@@ -331,6 +366,7 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
           </span>
         </div>
       </section>
+      {comparison && <VendorPanel report={comparison} models={combinations} language={language} />}
       <HiddenComparison
         models={models}
         pairs={boardPairs}

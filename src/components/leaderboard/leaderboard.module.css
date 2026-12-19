@@ -167,6 +167,24 @@
   line-height: 1.65;
   padding: 12px 23px;
 }
+.routing:has(a) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 20px;
+}
+.routing a {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  color: var(--rust);
+  font-weight: 600;
+}
+.routing a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .empty {
   color: var(--muted);
   padding: 32px 16px;
@@ -290,13 +308,16 @@
   width: 7%;
 }
 .table thead th:nth-child(2) {
-  width: 18%;
+  width: 23%;
   text-align: left;
 }
 .table[data-teams="true"] thead th:nth-child(2) {
-  width: 24%;
+  width: 29%;
 }
 .table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   border-block: 1px solid var(--line);
   background: #f6f3ed;
   height: 49px;
@@ -323,8 +344,8 @@
 }
 .table tbody td,
 .table tbody th {
-  padding: 13px 6px;
-  height: 72px;
+  padding: 10px 6px;
+  height: 65px;
   vertical-align: middle;
 }
 .table tbody th {
@@ -393,16 +414,53 @@
 }
 .model {
   text-align: left;
-  display: block;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
   width: 100%;
 }
-.model span {
+.modelHeading {
+  display: flex;
+  gap: 10px;
+  padding-right: 20px;
+  align-items: center;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.marks {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  grid-row: 1 / span 2;
+}
+.marks i {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  font-style: normal;
+  color: #6c625a;
+  background: white;
+  border: 1px solid #e6e1d8;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px #44301b08;
+}
+.marks i + i {
+  margin-left: -5px;
+}
+.marks img {
+  width: 21px;
+  height: 21px;
+}
+.model > span:not(.marks) {
   gap: 5px;
 }
 .model b {
   font-weight: 600;
   font-size: 15px;
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .model svg {
   flex: none;
@@ -414,6 +472,9 @@
 }
 .model:hover b {
   color: var(--rust);
+}
+.model:hover .marks i {
+  border-color: #cdb9a7;
 }
 .model small {
   display: block;
@@ -675,6 +736,17 @@
   .model small {
     font-size: 11px;
   }
+  .model {
+    column-gap: 7px;
+  }
+  .marks i {
+    width: 29px;
+    height: 29px;
+  }
+  .marks img {
+    width: 18px;
+    height: 18px;
+  }
   .caption span {
     margin-left: 0;
   }
@@ -704,6 +776,10 @@
   }
   .routing {
     padding: 12px 16px;
+  }
+  .routing:has(a) {
+    flex-direction: column;
+    align-items: flex-start;
   }
   .filters {
     gap: 12px;
