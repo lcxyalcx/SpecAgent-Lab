@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { z } from "zod";
 import { credential } from "../openai-credential";
-import { acceptDraft, messages, type Task } from "./tasks";
-import { plan, root, protocol, hash, keyFor, type Result } from "./plan";
+import { acceptDraft, messages } from "./tasks";
+import { plan, root, protocol, hash, type Result } from "./plan";
 import { extraArms, type ExtraModel } from "./roster";
 
 export const log = join(root, "paratera-panel.jsonl");
@@ -35,7 +35,7 @@ export const batch = {
   },
   concurrency: 40,
 };
-export function readLog(datasetHash: string) {
+export function readLog(datasetHash: string, log = join(root, "paratera-panel.jsonl")) {
   const [header, ...rows] = readFileSync(log, "utf8").trimEnd().split("\n");
   const meta = JSON.parse(header);
   if (meta.datasetHash !== datasetHash || meta.batch !== hash(batch)) throw Error("Stale manifest");
@@ -61,6 +61,31 @@ export function readLog(datasetHash: string) {
 }
 export async function collect() {
   const { tasks, datasetHash } = plan();
+  return collectPanel({
+    tasks,
+    datasetHash,
+    log,
+    arms: extraArms,
+    prompt: messages,
+    keep: (t, a) => acceptDraft(t.order, a),
+  });
+}
+export async function collectPanel<T extends { id: string }>({
+  tasks,
+  datasetHash,
+  log,
+  arms,
+  prompt,
+  keep,
+}: {
+  tasks: T[];
+  datasetHash: string;
+  log: string;
+  arms: typeof extraArms;
+  prompt: (t: T) => { role: string; content: string }[];
+  keep: (t: T, a: string) => boolean;
+}) {
+  const keyFor = (r: number, t: T, arm: string, stage: number) => [r, t.id, arm, stage].join("/");
   const lock = log + ".lock";
   writeFileSync(lock, String(process.pid), { flag: "wx" });
   process.once("exit", () => unlinkSync(lock));
@@ -71,7 +96,7 @@ export async function collect() {
         "\n",
       { flag: "wx", mode: 0o600 },
     );
-  const state = readLog(datasetHash);
+  const state = readLog(datasetHash, log);
   const output = (row: unknown) => appendFileSync(log, JSON.stringify(row) + "\n");
   const status = () =>
     console.log(
@@ -84,7 +109,7 @@ export async function collect() {
   status();
   const secret = await credential("PARATERA_API_KEY");
   let stop = false;
-  const call = async (model: ExtraModel, task: Task, key: string): Promise<ExtraResult> => {
+  const call = async (model: ExtraModel, task: T, key: string): Promise<ExtraResult> => {
     const prior = state.completed.get(key);
     if (prior) {
       if (prior.model !== model) throw Error("checkpoint");
@@ -92,7 +117,7 @@ export async function collect() {
     }
     const payload = JSON.stringify({
       model,
-      messages: messages(task),
+      messages: prompt(task),
       max_tokens: batch.max_tokens,
       ...batch.options,
     });
@@ -154,17 +179,14 @@ export async function collect() {
     let cursor = 0;
     await Promise.all(
       Array.from({ length: batch.concurrency }, async () => {
-        while (!stop && cursor < tasks.length * extraArms.length) {
+        while (!stop && cursor < tasks.length * arms.length) {
           const i = cursor++,
-            n = Math.floor(i / extraArms.length);
+            n = Math.floor(i / arms.length);
           const t = tasks[(n + 37 * (r - 1)) % tasks.length];
-          const arm = extraArms[(i + n + r) % extraArms.length];
+          const arm = arms[(i + n + r) % arms.length];
           try {
             const draft = await call(arm.models[0], t, keyFor(r, t, arm.id, 0));
-            if (
-              arm.models.length === 2 &&
-              (draft.finish !== "stop" || !acceptDraft(t.order, draft.answer))
-            )
+            if (arm.models.length === 2 && (draft.finish !== "stop" || !keep(t, draft.answer)))
               await call(arm.models[1], t, keyFor(r, t, arm.id, 1));
           } catch {
             if (!stop) console.log("Paused at", arm.id);
