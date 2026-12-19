@@ -1,0 +1,4963 @@
+{
+  "datasetVersion": "core-30-v1",
+  "protocolVersion": "sku-replay-v1",
+  "datasetHash": "5869b7bf6e8b2406095ed86b459fc655494e6c40eab785770d3cae341a04bb03",
+  "locale": "en",
+  "createdAt": "2026-12-19T15:24:51.092Z",
+  "models": {
+    "small": "Qwen3-1.7B-Q8_0",
+    "large": "Qwen3-4B-Instruct-2507-Q4_K_M"
+  },
+  "records": [
+    {
+      "id": "holdout-01-01",
+      "small": {
+        "answer": "NONE",
+        "ms": 66.352,
+        "inputTokens": 200,
+        "outputTokens": 2
+      },
+      "large": {
+        "answer": "prod-roadbook-13",
+        "ms": 138.363,
+        "inputTokens": 196,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-01-02",
+      "small": {
+        "answer": "prod-roadbook-13",
+        "ms": 81.511,
+        "inputTokens": 216,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-roadbook-13",
+        "ms": 135.397,
+        "inputTokens": 212,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-01-03",
+      "small": {
+        "answer": "prod-roadbook-13",
+        "ms": 78.29,
+        "inputTokens": 231,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-roadbook-13",
+        "ms": 138.893,
+        "inputTokens": 227,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-01-04",
+      "small": {
+        "answer": "prod-ultralite-13",
+        "ms": 97.811,
+        "inputTokens": 250,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-ultralite-13",
+        "ms": 154.577,
+        "inputTokens": 246,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-01-05",
+      "small": {
+        "answer": "prod-ultralite-13",
+        "ms": 97.381,
+        "inputTokens": 269,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-ultralite-13",
+        "ms": 163.419,
+        "inputTokens": 265,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-01-06",
+      "small": {
+        "answer": "prod-ultralite-13",
+        "ms": 91.912,
+        "inputTokens": 284,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-ultralite-13",
+        "ms": 172.525,
+        "inputTokens": 280,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-01-07",
+      "small": {
+        "answer": "prod-roadbook-13",
+        "ms": 86.037,
+        "inputTokens": 297,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-ultralite-13",
+        "ms": 178.296,
+        "inputTokens": 293,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-01-08",
+      "small": {
+        "answer": "prod-ultralite-13",
+        "ms": 95.832,
+        "inputTokens": 313,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-ultralite-13",
+        "ms": 171.905,
+        "inputTokens": 309,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-01-09",
+      "small": {
+        "answer": "prod-ultralite-13",
+        "ms": 111.181,
+        "inputTokens": 335,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-ultralite-13",
+        "ms": 186.42,
+        "inputTokens": 331,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-01-10",
+      "small": {
+        "answer": "prod-ultralite-13",
+        "ms": 107.646,
+        "inputTokens": 360,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-ultralite-13",
+        "ms": 175.798,
+        "inputTokens": 356,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-01-contrast",
+      "small": {
+        "answer": "prod-roadbook-13",
+        "ms": 97.229,
+        "inputTokens": 379,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-ultralite-13",
+        "ms": 181.615,
+        "inputTokens": 375,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-02-01",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 92.218,
+        "inputTokens": 176,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 155.134,
+        "inputTokens": 172,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-02-02",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 88.64,
+        "inputTokens": 186,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 136.136,
+        "inputTokens": 182,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-02-03",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 83.431,
+        "inputTokens": 197,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 140.334,
+        "inputTokens": 193,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-02-04",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 85.262,
+        "inputTokens": 207,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 135.347,
+        "inputTokens": 203,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-02-05",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 85.467,
+        "inputTokens": 224,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 138.97,
+        "inputTokens": 220,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-02-06",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 92.88,
+        "inputTokens": 236,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 140.722,
+        "inputTokens": 232,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-02-07",
+      "small": {
+        "answer": "prod-budgetboard",
+        "ms": 64.464,
+        "inputTokens": 254,
+        "outputTokens": 4
+      },
+      "large": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 135.997,
+        "inputTokens": 250,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-02-08",
+      "small": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 82.763,
+        "inputTokens": 269,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 158.498,
+        "inputTokens": 265,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-02-09",
+      "small": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 87.304,
+        "inputTokens": 283,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 150.699,
+        "inputTokens": 279,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-02-10",
+      "small": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 78.977,
+        "inputTokens": 297,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 143.073,
+        "inputTokens": 293,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-02-contrast",
+      "small": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 89.069,
+        "inputTokens": 314,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 155.615,
+        "inputTokens": 310,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-03-01",
+      "small": {
+        "answer": "NONE",
+        "ms": 47.62,
+        "inputTokens": 140,
+        "outputTokens": 2
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 89.401,
+        "inputTokens": 136,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-03-02",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 74.808,
+        "inputTokens": 160,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 126.835,
+        "inputTokens": 156,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-03-03",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 79.779,
+        "inputTokens": 177,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 128.793,
+        "inputTokens": 173,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-03-04",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 90.346,
+        "inputTokens": 192,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 141.654,
+        "inputTokens": 188,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-03-05",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 77.108,
+        "inputTokens": 208,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 131.898,
+        "inputTokens": 204,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-03-06",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 83.152,
+        "inputTokens": 219,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 128.345,
+        "inputTokens": 215,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-03-07",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 85.538,
+        "inputTokens": 234,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 142.699,
+        "inputTokens": 230,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-03-08",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 101.233,
+        "inputTokens": 255,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 144.493,
+        "inputTokens": 251,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-03-09",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 91.556,
+        "inputTokens": 272,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 155.585,
+        "inputTokens": 268,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-03-10",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 117.27,
+        "inputTokens": 288,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 153.422,
+        "inputTokens": 284,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-03-contrast",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 104.156,
+        "inputTokens": 305,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 158.523,
+        "inputTokens": 301,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-04-01",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 63.165,
+        "inputTokens": 144,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 131.84,
+        "inputTokens": 140,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-04-02",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 80.722,
+        "inputTokens": 152,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 124.908,
+        "inputTokens": 148,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-04-03",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 71.232,
+        "inputTokens": 170,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 129.674,
+        "inputTokens": 166,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-04-04",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 77.726,
+        "inputTokens": 184,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 118.233,
+        "inputTokens": 180,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-04-05",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 80.442,
+        "inputTokens": 195,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 124.114,
+        "inputTokens": 191,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-04-06",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 103.237,
+        "inputTokens": 211,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-pacepilot-255",
+        "ms": 233.419,
+        "inputTokens": 207,
+        "outputTokens": 10
+      }
+    },
+    {
+      "id": "holdout-04-07",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 77.698,
+        "inputTokens": 224,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-pacepilot-255",
+        "ms": 173.886,
+        "inputTokens": 220,
+        "outputTokens": 10
+      }
+    },
+    {
+      "id": "holdout-04-08",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 81.235,
+        "inputTokens": 238,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-pacepilot-255",
+        "ms": 187.256,
+        "inputTokens": 234,
+        "outputTokens": 10
+      }
+    },
+    {
+      "id": "holdout-04-09",
+      "small": {
+        "answer": "prod-pacepilot-255",
+        "ms": 117.594,
+        "inputTokens": 259,
+        "outputTokens": 10
+      },
+      "large": {
+        "answer": "prod-pacepilot-255",
+        "ms": 179.274,
+        "inputTokens": 255,
+        "outputTokens": 10
+      }
+    },
+    {
+      "id": "holdout-04-10",
+      "small": {
+        "answer": "prod-pacepilot-255",
+        "ms": 102.23,
+        "inputTokens": 278,
+        "outputTokens": 10
+      },
+      "large": {
+        "answer": "prod-pacepilot-255",
+        "ms": 188.978,
+        "inputTokens": 274,
+        "outputTokens": 10
+      }
+    },
+    {
+      "id": "holdout-04-contrast",
+      "small": {
+        "answer": "prod-pacepilot-255",
+        "ms": 112.951,
+        "inputTokens": 294,
+        "outputTokens": 10
+      },
+      "large": {
+        "answer": "prod-pacepilot-255",
+        "ms": 192.061,
+        "inputTokens": 290,
+        "outputTokens": 10
+      }
+    },
+    {
+      "id": "holdout-05-01",
+      "small": {
+        "answer": "prod-focusbuds",
+        "ms": 67.552,
+        "inputTokens": 156,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-focusbuds",
+        "ms": 127.512,
+        "inputTokens": 152,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-05-02",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 71.991,
+        "inputTokens": 168,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-focusbuds",
+        "ms": 133.677,
+        "inputTokens": 164,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-05-03",
+      "small": {
+        "answer": "prod-focusbuds",
+        "ms": 74.02,
+        "inputTokens": 181,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-focusbuds",
+        "ms": 130.931,
+        "inputTokens": 177,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-05-04",
+      "small": {
+        "answer": "prod-focusbuds",
+        "ms": 75.334,
+        "inputTokens": 198,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-focusbuds",
+        "ms": 118.831,
+        "inputTokens": 194,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-05-05",
+      "small": {
+        "answer": "prod-focusbuds",
+        "ms": 76.886,
+        "inputTokens": 213,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-focusbuds",
+        "ms": 133.962,
+        "inputTokens": 209,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-05-06",
+      "small": {
+        "answer": "prod-focusbuds",
+        "ms": 71.584,
+        "inputTokens": 226,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-focusbuds",
+        "ms": 123.894,
+        "inputTokens": 222,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-05-07",
+      "small": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 73.843,
+        "inputTokens": 239,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-office-tone-nc",
+        "ms": 133.155,
+        "inputTokens": 235,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-05-08",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 78.857,
+        "inputTokens": 249,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 144.117,
+        "inputTokens": 245,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-05-09",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 83.579,
+        "inputTokens": 260,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-office-tone-nc",
+        "ms": 148.007,
+        "inputTokens": 256,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-05-10",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 89.831,
+        "inputTokens": 274,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-office-tone-nc",
+        "ms": 145.378,
+        "inputTokens": 270,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-05-contrast",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 93.073,
+        "inputTokens": 292,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-office-tone-nc",
+        "ms": 162.88,
+        "inputTokens": 288,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-06-01",
+      "small": {
+        "answer": "prod-firmrest-duo",
+        "ms": 89.198,
+        "inputTokens": 148,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 122.385,
+        "inputTokens": 144,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-06-02",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 88.919,
+        "inputTokens": 154,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-firmrest-duo",
+        "ms": 153.18,
+        "inputTokens": 150,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-06-03",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 84.247,
+        "inputTokens": 169,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-firmrest-duo",
+        "ms": 150.488,
+        "inputTokens": 165,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-06-04",
+      "small": {
+        "answer": "prod-firmrest-duo",
+        "ms": 84.758,
+        "inputTokens": 183,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-firmrest-duo",
+        "ms": 149.347,
+        "inputTokens": 179,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-06-05",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 72.526,
+        "inputTokens": 197,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-firmrest-duo",
+        "ms": 147.245,
+        "inputTokens": 193,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-06-06",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 77.877,
+        "inputTokens": 209,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 147.265,
+        "inputTokens": 205,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-06-07",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 79.169,
+        "inputTokens": 228,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 142.42,
+        "inputTokens": 224,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-06-08",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 77.617,
+        "inputTokens": 238,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 131.295,
+        "inputTokens": 234,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-06-09",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 96.942,
+        "inputTokens": 258,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 147.842,
+        "inputTokens": 254,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-06-10",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 82.53,
+        "inputTokens": 275,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 142.874,
+        "inputTokens": 271,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-06-contrast",
+      "small": {
+        "answer": "prod-firmrest-duo",
+        "ms": 100.062,
+        "inputTokens": 292,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 155.661,
+        "inputTokens": 288,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-07-01",
+      "small": {
+        "answer": "prod-studio-air-14",
+        "ms": 90.656,
+        "inputTokens": 195,
+        "outputTokens": 8
+      },
+      "large": {
+        "answer": "prod-studio-air-14",
+        "ms": 169.164,
+        "inputTokens": 191,
+        "outputTokens": 8
+      }
+    },
+    {
+      "id": "holdout-07-02",
+      "small": {
+        "answer": "prod-studio-air-14",
+        "ms": 94.872,
+        "inputTokens": 206,
+        "outputTokens": 8
+      },
+      "large": {
+        "answer": "prod-studio-air-14",
+        "ms": 148.195,
+        "inputTokens": 202,
+        "outputTokens": 8
+      }
+    },
+    {
+      "id": "holdout-07-03",
+      "small": {
+        "answer": "prod-studio-air-14",
+        "ms": 129.593,
+        "inputTokens": 225,
+        "outputTokens": 8
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 154.668,
+        "inputTokens": 221,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-07-04",
+      "small": {
+        "answer": "prod-ultralite-13",
+        "ms": 100.431,
+        "inputTokens": 236,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-studio-air-14",
+        "ms": 159.02,
+        "inputTokens": 232,
+        "outputTokens": 8
+      }
+    },
+    {
+      "id": "holdout-07-05",
+      "small": {
+        "answer": "prod-studio-air-14",
+        "ms": 101.837,
+        "inputTokens": 248,
+        "outputTokens": 8
+      },
+      "large": {
+        "answer": "prod-workbench-15",
+        "ms": 149.312,
+        "inputTokens": 244,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-07-06",
+      "small": {
+        "answer": "prod-ultralite-13",
+        "ms": 110.872,
+        "inputTokens": 267,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 109.328,
+        "inputTokens": 263,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-07-07",
+      "small": {
+        "answer": "prod-ultralite-13",
+        "ms": 110.27,
+        "inputTokens": 286,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-ultralite-13",
+        "ms": 169.675,
+        "inputTokens": 282,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-07-08",
+      "small": {
+        "answer": "prod-ultralite-13",
+        "ms": 111.92,
+        "inputTokens": 300,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-studio-air-14",
+        "ms": 171.668,
+        "inputTokens": 296,
+        "outputTokens": 8
+      }
+    },
+    {
+      "id": "holdout-07-09",
+      "small": {
+        "answer": "prod-studio-air-14",
+        "ms": 103.967,
+        "inputTokens": 315,
+        "outputTokens": 8
+      },
+      "large": {
+        "answer": "prod-roadbook-13",
+        "ms": 157.6,
+        "inputTokens": 311,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-07-10",
+      "small": {
+        "answer": "prod-studio-air-14",
+        "ms": 103.386,
+        "inputTokens": 336,
+        "outputTokens": 8
+      },
+      "large": {
+        "answer": "prod-roadbook-13",
+        "ms": 177.747,
+        "inputTokens": 332,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-07-contrast",
+      "small": {
+        "answer": "prod-roadbook-13",
+        "ms": 89.789,
+        "inputTokens": 355,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-roadbook-13",
+        "ms": 165.275,
+        "inputTokens": 351,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-08-01",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 72.96,
+        "inputTokens": 157,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 133.417,
+        "inputTokens": 153,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-08-02",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 114.093,
+        "inputTokens": 170,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 163.825,
+        "inputTokens": 166,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-08-03",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 85.997,
+        "inputTokens": 190,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-office-tone-nc",
+        "ms": 148.535,
+        "inputTokens": 186,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-08-04",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 90.388,
+        "inputTokens": 197,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-office-tone-nc",
+        "ms": 149.769,
+        "inputTokens": 193,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-08-05",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 100.922,
+        "inputTokens": 214,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-office-tone-nc",
+        "ms": 143.301,
+        "inputTokens": 210,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-08-06",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 109.137,
+        "inputTokens": 227,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-office-tone-nc",
+        "ms": 133.151,
+        "inputTokens": 223,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-08-07",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 93.839,
+        "inputTokens": 240,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 139.332,
+        "inputTokens": 236,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-08-08",
+      "small": {
+        "answer": "prod-focusbuds",
+        "ms": 81.793,
+        "inputTokens": 258,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-focusbuds",
+        "ms": 134.485,
+        "inputTokens": 254,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-08-09",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 92.449,
+        "inputTokens": 284,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 176.26,
+        "inputTokens": 280,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-08-10",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 83.809,
+        "inputTokens": 299,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 156.695,
+        "inputTokens": 295,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-08-contrast",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 88.331,
+        "inputTokens": 316,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 158.737,
+        "inputTokens": 312,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-09-01",
+      "small": {
+        "answer": "prod-budgetboard",
+        "ms": 71.586,
+        "inputTokens": 164,
+        "outputTokens": 4
+      },
+      "large": {
+        "answer": "prod-budgetboard",
+        "ms": 108.426,
+        "inputTokens": 160,
+        "outputTokens": 4
+      }
+    },
+    {
+      "id": "holdout-09-02",
+      "small": {
+        "answer": "prod-budgetboard",
+        "ms": 73.7,
+        "inputTokens": 170,
+        "outputTokens": 4
+      },
+      "large": {
+        "answer": "prod-budgetboard",
+        "ms": 127.506,
+        "inputTokens": 166,
+        "outputTokens": 4
+      }
+    },
+    {
+      "id": "holdout-09-03",
+      "small": {
+        "answer": "prod-budgetboard",
+        "ms": 62.908,
+        "inputTokens": 189,
+        "outputTokens": 4
+      },
+      "large": {
+        "answer": "prod-budgetboard",
+        "ms": 116.494,
+        "inputTokens": 185,
+        "outputTokens": 4
+      }
+    },
+    {
+      "id": "holdout-09-04",
+      "small": {
+        "answer": "prod-budgetboard",
+        "ms": 74.291,
+        "inputTokens": 204,
+        "outputTokens": 4
+      },
+      "large": {
+        "answer": "prod-budgetboard",
+        "ms": 120.739,
+        "inputTokens": 200,
+        "outputTokens": 4
+      }
+    },
+    {
+      "id": "holdout-09-05",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 78.176,
+        "inputTokens": 217,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-budgetboard",
+        "ms": 125.163,
+        "inputTokens": 213,
+        "outputTokens": 4
+      }
+    },
+    {
+      "id": "holdout-09-06",
+      "small": {
+        "answer": "prod-budgetboard",
+        "ms": 59.635,
+        "inputTokens": 232,
+        "outputTokens": 4
+      },
+      "large": {
+        "answer": "prod-budgetboard",
+        "ms": 109.919,
+        "inputTokens": 228,
+        "outputTokens": 4
+      }
+    },
+    {
+      "id": "holdout-09-07",
+      "small": {
+        "answer": "prod-budgetboard",
+        "ms": 60.955,
+        "inputTokens": 257,
+        "outputTokens": 4
+      },
+      "large": {
+        "answer": "prod-budgetboard",
+        "ms": 113.637,
+        "inputTokens": 253,
+        "outputTokens": 4
+      }
+    },
+    {
+      "id": "holdout-09-08",
+      "small": {
+        "answer": "prod-budgetboard",
+        "ms": 66.066,
+        "inputTokens": 272,
+        "outputTokens": 4
+      },
+      "large": {
+        "answer": "prod-budgetboard",
+        "ms": 136.225,
+        "inputTokens": 268,
+        "outputTokens": 4
+      }
+    },
+    {
+      "id": "holdout-09-09",
+      "small": {
+        "answer": "prod-budgetboard",
+        "ms": 77.536,
+        "inputTokens": 287,
+        "outputTokens": 4
+      },
+      "large": {
+        "answer": "prod-budgetboard",
+        "ms": 137.414,
+        "inputTokens": 283,
+        "outputTokens": 4
+      }
+    },
+    {
+      "id": "holdout-09-10",
+      "small": {
+        "answer": "prod-budgetboard",
+        "ms": 79.164,
+        "inputTokens": 303,
+        "outputTokens": 4
+      },
+      "large": {
+        "answer": "prod-budgetboard",
+        "ms": 123.136,
+        "inputTokens": 299,
+        "outputTokens": 4
+      }
+    },
+    {
+      "id": "holdout-09-contrast",
+      "small": {
+        "answer": "prod-budgetboard",
+        "ms": 82.657,
+        "inputTokens": 320,
+        "outputTokens": 4
+      },
+      "large": {
+        "answer": "prod-budgetboard",
+        "ms": 130.383,
+        "inputTokens": 316,
+        "outputTokens": 4
+      }
+    },
+    {
+      "id": "holdout-10-01",
+      "small": {
+        "answer": "prod-familyshield-max",
+        "ms": 74.181,
+        "inputTokens": 139,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 129.733,
+        "inputTokens": 135,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-10-02",
+      "small": {
+        "answer": "prod-familyshield-max",
+        "ms": 78.118,
+        "inputTokens": 151,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 128.014,
+        "inputTokens": 147,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-10-03",
+      "small": {
+        "answer": "prod-familyshield-max",
+        "ms": 65.951,
+        "inputTokens": 166,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 105.857,
+        "inputTokens": 162,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-10-04",
+      "small": {
+        "answer": "prod-familyshield-max",
+        "ms": 77.599,
+        "inputTokens": 184,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-quietpure-s",
+        "ms": 145.534,
+        "inputTokens": 180,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-10-05",
+      "small": {
+        "answer": "prod-quietpure-s",
+        "ms": 92.75,
+        "inputTokens": 198,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-quietpure-s",
+        "ms": 144.737,
+        "inputTokens": 194,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-10-06",
+      "small": {
+        "answer": "prod-quietpure-s",
+        "ms": 74.126,
+        "inputTokens": 216,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-quietpure-s",
+        "ms": 135.436,
+        "inputTokens": 212,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-10-07",
+      "small": {
+        "answer": "prod-familyshield-max",
+        "ms": 68.403,
+        "inputTokens": 246,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 134.159,
+        "inputTokens": 242,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-10-08",
+      "small": {
+        "answer": "prod-familyshield-max",
+        "ms": 84.03,
+        "inputTokens": 262,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 162.387,
+        "inputTokens": 258,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-10-09",
+      "small": {
+        "answer": "prod-familyshield-max",
+        "ms": 78.013,
+        "inputTokens": 274,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 147.908,
+        "inputTokens": 270,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-10-10",
+      "small": {
+        "answer": "prod-familyshield-max",
+        "ms": 77.948,
+        "inputTokens": 298,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 140.294,
+        "inputTokens": 294,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-10-contrast",
+      "small": {
+        "answer": "prod-familyshield-max",
+        "ms": 71.323,
+        "inputTokens": 316,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 140.248,
+        "inputTokens": 312,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-11-01",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 87.047,
+        "inputTokens": 147,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 140.115,
+        "inputTokens": 143,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-11-02",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 92.971,
+        "inputTokens": 156,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 131.908,
+        "inputTokens": 152,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-11-03",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 87.882,
+        "inputTokens": 172,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 138.517,
+        "inputTokens": 168,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-11-04",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 141.956,
+        "inputTokens": 187,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 156.903,
+        "inputTokens": 183,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-11-05",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 95.876,
+        "inputTokens": 198,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 159.151,
+        "inputTokens": 194,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-11-06",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 98.932,
+        "inputTokens": 214,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 156.678,
+        "inputTokens": 210,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-11-07",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 91.026,
+        "inputTokens": 229,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 146.366,
+        "inputTokens": 225,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-11-08",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 95.632,
+        "inputTokens": 241,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 141.494,
+        "inputTokens": 237,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-11-09",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 109.389,
+        "inputTokens": 264,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 162.442,
+        "inputTokens": 260,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-11-10",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 128.194,
+        "inputTokens": 280,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 175.786,
+        "inputTokens": 276,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-11-contrast",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 115.864,
+        "inputTokens": 297,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 182.737,
+        "inputTokens": 293,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-12-01",
+      "small": {
+        "answer": "prod-pacepilot-255",
+        "ms": 102.45,
+        "inputTokens": 145,
+        "outputTokens": 10
+      },
+      "large": {
+        "answer": "prod-pacepilot-255",
+        "ms": 168.637,
+        "inputTokens": 141,
+        "outputTokens": 10
+      }
+    },
+    {
+      "id": "holdout-12-02",
+      "small": {
+        "answer": "prod-pacepilot-255",
+        "ms": 118.58,
+        "inputTokens": 155,
+        "outputTokens": 10
+      },
+      "large": {
+        "answer": "prod-pacepilot-255",
+        "ms": 168.2,
+        "inputTokens": 151,
+        "outputTokens": 10
+      }
+    },
+    {
+      "id": "holdout-12-03",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 70.106,
+        "inputTokens": 168,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 130.985,
+        "inputTokens": 164,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-12-04",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 78.829,
+        "inputTokens": 185,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-pacepilot-255",
+        "ms": 197.513,
+        "inputTokens": 181,
+        "outputTokens": 10
+      }
+    },
+    {
+      "id": "holdout-12-05",
+      "small": {
+        "answer": "prod-pacepilot-255",
+        "ms": 137.772,
+        "inputTokens": 198,
+        "outputTokens": 10
+      },
+      "large": {
+        "answer": "prod-pacepilot-255",
+        "ms": 210.105,
+        "inputTokens": 194,
+        "outputTokens": 10
+      }
+    },
+    {
+      "id": "holdout-12-06",
+      "small": {
+        "answer": "prod-pacepilot-255",
+        "ms": 109.317,
+        "inputTokens": 212,
+        "outputTokens": 10
+      },
+      "large": {
+        "answer": "prod-pacepilot-255",
+        "ms": 208.773,
+        "inputTokens": 208,
+        "outputTokens": 10
+      }
+    },
+    {
+      "id": "holdout-12-07",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 89.541,
+        "inputTokens": 228,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 140.011,
+        "inputTokens": 224,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-12-08",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 91.455,
+        "inputTokens": 249,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 244.929,
+        "inputTokens": 245,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-12-09",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 80.599,
+        "inputTokens": 263,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 134.856,
+        "inputTokens": 259,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-12-10",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 84.551,
+        "inputTokens": 282,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 141.332,
+        "inputTokens": 278,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-12-contrast",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 80.669,
+        "inputTokens": 303,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 143.803,
+        "inputTokens": 299,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-13-01",
+      "small": {
+        "answer": "prod-workbench-15",
+        "ms": 83.581,
+        "inputTokens": 199,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-workbench-15",
+        "ms": 149.635,
+        "inputTokens": 195,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-13-02",
+      "small": {
+        "answer": "prod-ultralite-13",
+        "ms": 93.606,
+        "inputTokens": 216,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-workbench-15",
+        "ms": 150.395,
+        "inputTokens": 212,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-13-03",
+      "small": {
+        "answer": "prod-ultralite-13",
+        "ms": 94.747,
+        "inputTokens": 233,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 100.735,
+        "inputTokens": 229,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-13-04",
+      "small": {
+        "answer": "prod-ultralite-13",
+        "ms": 111.123,
+        "inputTokens": 250,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-workbench-15",
+        "ms": 150.299,
+        "inputTokens": 246,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-13-05",
+      "small": {
+        "answer": "prod-ultralite-13",
+        "ms": 107.883,
+        "inputTokens": 265,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-studio-air-14",
+        "ms": 173.101,
+        "inputTokens": 261,
+        "outputTokens": 8
+      }
+    },
+    {
+      "id": "holdout-13-06",
+      "small": {
+        "answer": "prod-ultralite-13",
+        "ms": 99.249,
+        "inputTokens": 278,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-roadbook-13",
+        "ms": 159.883,
+        "inputTokens": 274,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-13-07",
+      "small": {
+        "answer": "prod-ultralite-13",
+        "ms": 94.641,
+        "inputTokens": 291,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-roadbook-13",
+        "ms": 163.964,
+        "inputTokens": 287,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-13-08",
+      "small": {
+        "answer": "prod-workbench-15",
+        "ms": 87.422,
+        "inputTokens": 302,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-workbench-15",
+        "ms": 154.584,
+        "inputTokens": 298,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-13-09",
+      "small": {
+        "answer": "prod-workbench-15",
+        "ms": 92.483,
+        "inputTokens": 317,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-workbench-15",
+        "ms": 175.628,
+        "inputTokens": 313,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-13-10",
+      "small": {
+        "answer": "prod-workbench-15",
+        "ms": 86.64,
+        "inputTokens": 340,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-workbench-15",
+        "ms": 164.698,
+        "inputTokens": 336,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-13-contrast",
+      "small": {
+        "answer": "prod-ultralite-13",
+        "ms": 103.53,
+        "inputTokens": 361,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-workbench-15",
+        "ms": 169.9,
+        "inputTokens": 357,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-14-01",
+      "small": {
+        "answer": "prod-familyshield-max",
+        "ms": 77.019,
+        "inputTokens": 141,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 123.934,
+        "inputTokens": 137,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-14-02",
+      "small": {
+        "answer": "prod-familyshield-max",
+        "ms": 77.822,
+        "inputTokens": 155,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 128.18,
+        "inputTokens": 151,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-14-03",
+      "small": {
+        "answer": "prod-quietpure-s",
+        "ms": 84.42,
+        "inputTokens": 171,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 120.648,
+        "inputTokens": 167,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-14-04",
+      "small": {
+        "answer": "prod-quietpure-s",
+        "ms": 81.241,
+        "inputTokens": 187,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 126.868,
+        "inputTokens": 183,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-14-05",
+      "small": {
+        "answer": "prod-quietpure-s",
+        "ms": 71.923,
+        "inputTokens": 200,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 124.842,
+        "inputTokens": 196,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-14-06",
+      "small": {
+        "answer": "prod-quietpure-s",
+        "ms": 72.968,
+        "inputTokens": 214,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 123.077,
+        "inputTokens": 210,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-14-07",
+      "small": {
+        "answer": "prod-quietpure-s",
+        "ms": 75.62,
+        "inputTokens": 227,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 123.122,
+        "inputTokens": 223,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-14-08",
+      "small": {
+        "answer": "prod-quietpure-s",
+        "ms": 79.402,
+        "inputTokens": 239,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 126.644,
+        "inputTokens": 235,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-14-09",
+      "small": {
+        "answer": "prod-quietpure-s",
+        "ms": 88.608,
+        "inputTokens": 261,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-quietpure-s",
+        "ms": 144.376,
+        "inputTokens": 257,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-14-10",
+      "small": {
+        "answer": "prod-quietpure-s",
+        "ms": 80.318,
+        "inputTokens": 278,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-quietpure-s",
+        "ms": 145.504,
+        "inputTokens": 274,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-14-contrast",
+      "small": {
+        "answer": "prod-quietpure-s",
+        "ms": 92.779,
+        "inputTokens": 296,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-quietpure-s",
+        "ms": 159.001,
+        "inputTokens": 292,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-15-01",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 95.199,
+        "inputTokens": 144,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-trailnest-360",
+        "ms": 171.672,
+        "inputTokens": 140,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-15-02",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 98.557,
+        "inputTokens": 155,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-trailnest-360",
+        "ms": 157.23,
+        "inputTokens": 151,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-15-03",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 94.058,
+        "inputTokens": 173,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-trailnest-360",
+        "ms": 202.61,
+        "inputTokens": 169,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-15-04",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 158.937,
+        "inputTokens": 192,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 222.253,
+        "inputTokens": 188,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-15-05",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 103.517,
+        "inputTokens": 206,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 137.401,
+        "inputTokens": 202,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-15-06",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 120.494,
+        "inputTokens": 218,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 137.073,
+        "inputTokens": 214,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-15-07",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 113.761,
+        "inputTokens": 233,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 173.603,
+        "inputTokens": 229,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-15-08",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 138.3,
+        "inputTokens": 245,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-trailnest-360",
+        "ms": 160.164,
+        "inputTokens": 241,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-15-09",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 116.356,
+        "inputTokens": 265,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-trailnest-360",
+        "ms": 203.423,
+        "inputTokens": 261,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-15-10",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 104.21,
+        "inputTokens": 280,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-trailnest-360",
+        "ms": 200.863,
+        "inputTokens": 276,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-15-contrast",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 108.262,
+        "inputTokens": 299,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-trailnest-360",
+        "ms": 201.729,
+        "inputTokens": 295,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-16-01",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 155.811,
+        "inputTokens": 168,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 159.191,
+        "inputTokens": 164,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-16-02",
+      "small": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 89.857,
+        "inputTokens": 179,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 194.344,
+        "inputTokens": 175,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-16-03",
+      "small": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 83.28,
+        "inputTokens": 192,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 135.483,
+        "inputTokens": 188,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-16-04",
+      "small": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 79.424,
+        "inputTokens": 211,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 101.418,
+        "inputTokens": 207,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-16-05",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 88.882,
+        "inputTokens": 221,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 172.083,
+        "inputTokens": 217,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-16-06",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 81.456,
+        "inputTokens": 230,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 140.393,
+        "inputTokens": 226,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-16-07",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 84.869,
+        "inputTokens": 243,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 147.675,
+        "inputTokens": 239,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-16-08",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 93.599,
+        "inputTokens": 255,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-budgetboard",
+        "ms": 124.715,
+        "inputTokens": 251,
+        "outputTokens": 4
+      }
+    },
+    {
+      "id": "holdout-16-09",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 84.516,
+        "inputTokens": 272,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-budgetboard",
+        "ms": 132.401,
+        "inputTokens": 268,
+        "outputTokens": 4
+      }
+    },
+    {
+      "id": "holdout-16-10",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 93.71,
+        "inputTokens": 285,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-budgetboard",
+        "ms": 136.659,
+        "inputTokens": 281,
+        "outputTokens": 4
+      }
+    },
+    {
+      "id": "holdout-16-contrast",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 87.828,
+        "inputTokens": 305,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 152.819,
+        "inputTokens": 301,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-17-01",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 73.088,
+        "inputTokens": 148,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 132.457,
+        "inputTokens": 144,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-17-02",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 89.866,
+        "inputTokens": 159,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 127.471,
+        "inputTokens": 155,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-17-03",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 72.948,
+        "inputTokens": 168,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 97.929,
+        "inputTokens": 164,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-17-04",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 87.825,
+        "inputTokens": 182,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 109.821,
+        "inputTokens": 178,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-17-05",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 80.2,
+        "inputTokens": 193,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 97.499,
+        "inputTokens": 189,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-17-06",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 91.344,
+        "inputTokens": 209,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 109.685,
+        "inputTokens": 205,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-17-07",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 79.231,
+        "inputTokens": 223,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 122.535,
+        "inputTokens": 219,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-17-08",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 85.773,
+        "inputTokens": 237,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 133.341,
+        "inputTokens": 233,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-17-09",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 91.18,
+        "inputTokens": 248,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 99.959,
+        "inputTokens": 244,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-17-10",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 85.57,
+        "inputTokens": 270,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 146.631,
+        "inputTokens": 266,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-17-contrast",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 77.126,
+        "inputTokens": 287,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 120.967,
+        "inputTokens": 283,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-18-01",
+      "small": {
+        "answer": "prod-petsweep-ultra",
+        "ms": 81.802,
+        "inputTokens": 152,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 90.012,
+        "inputTokens": 148,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-18-02",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 77.458,
+        "inputTokens": 163,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 95.17,
+        "inputTokens": 159,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-18-03",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 91.775,
+        "inputTokens": 174,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 99.163,
+        "inputTokens": 170,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-18-04",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 90.413,
+        "inputTokens": 192,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 150.976,
+        "inputTokens": 188,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-18-05",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 82.336,
+        "inputTokens": 204,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 140.433,
+        "inputTokens": 200,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-18-06",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 91.503,
+        "inputTokens": 217,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 152.432,
+        "inputTokens": 213,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-18-07",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 94.601,
+        "inputTokens": 228,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 142.094,
+        "inputTokens": 224,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-18-08",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 79.903,
+        "inputTokens": 240,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 151.591,
+        "inputTokens": 236,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-18-09",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 98.879,
+        "inputTokens": 258,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-petsweep-ultra",
+        "ms": 146.07,
+        "inputTokens": 254,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-18-10",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 92.618,
+        "inputTokens": 272,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-petsweep-ultra",
+        "ms": 161.246,
+        "inputTokens": 268,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-18-contrast",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 107.435,
+        "inputTokens": 292,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-petsweep-ultra",
+        "ms": 165.494,
+        "inputTokens": 288,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-19-01",
+      "small": {
+        "answer": "NONE",
+        "ms": 48.308,
+        "inputTokens": 200,
+        "outputTokens": 2
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 104.379,
+        "inputTokens": 196,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-19-02",
+      "small": {
+        "answer": "NONE",
+        "ms": 51.975,
+        "inputTokens": 209,
+        "outputTokens": 2
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 107.331,
+        "inputTokens": 205,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-19-03",
+      "small": {
+        "answer": "prod-studio-air-14",
+        "ms": 87.149,
+        "inputTokens": 223,
+        "outputTokens": 8
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 95.716,
+        "inputTokens": 219,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-19-04",
+      "small": {
+        "answer": "prod-studio-air-14",
+        "ms": 92.253,
+        "inputTokens": 245,
+        "outputTokens": 8
+      },
+      "large": {
+        "answer": "prod-studio-air-14",
+        "ms": 149.613,
+        "inputTokens": 241,
+        "outputTokens": 8
+      }
+    },
+    {
+      "id": "holdout-19-05",
+      "small": {
+        "answer": "prod-studio-air-14",
+        "ms": 89.936,
+        "inputTokens": 265,
+        "outputTokens": 8
+      },
+      "large": {
+        "answer": "prod-studio-air-14",
+        "ms": 159.808,
+        "inputTokens": 261,
+        "outputTokens": 8
+      }
+    },
+    {
+      "id": "holdout-19-06",
+      "small": {
+        "answer": "prod-studio-air-14",
+        "ms": 99.806,
+        "inputTokens": 278,
+        "outputTokens": 8
+      },
+      "large": {
+        "answer": "prod-studio-air-14",
+        "ms": 160.858,
+        "inputTokens": 274,
+        "outputTokens": 8
+      }
+    },
+    {
+      "id": "holdout-19-07",
+      "small": {
+        "answer": "prod-studio-air-14",
+        "ms": 94.594,
+        "inputTokens": 289,
+        "outputTokens": 8
+      },
+      "large": {
+        "answer": "prod-studio-air-14",
+        "ms": 165.69,
+        "inputTokens": 285,
+        "outputTokens": 8
+      }
+    },
+    {
+      "id": "holdout-19-08",
+      "small": {
+        "answer": "prod-studio-air-14",
+        "ms": 103.202,
+        "inputTokens": 310,
+        "outputTokens": 8
+      },
+      "large": {
+        "answer": "prod-studio-air-14",
+        "ms": 171.792,
+        "inputTokens": 306,
+        "outputTokens": 8
+      }
+    },
+    {
+      "id": "holdout-19-09",
+      "small": {
+        "answer": "prod-studio-air-14",
+        "ms": 96.345,
+        "inputTokens": 323,
+        "outputTokens": 8
+      },
+      "large": {
+        "answer": "prod-studio-air-14",
+        "ms": 167.467,
+        "inputTokens": 319,
+        "outputTokens": 8
+      }
+    },
+    {
+      "id": "holdout-19-10",
+      "small": {
+        "answer": "prod-studio-air-14",
+        "ms": 95.919,
+        "inputTokens": 341,
+        "outputTokens": 8
+      },
+      "large": {
+        "answer": "prod-studio-air-14",
+        "ms": 174.78,
+        "inputTokens": 337,
+        "outputTokens": 8
+      }
+    },
+    {
+      "id": "holdout-19-contrast",
+      "small": {
+        "answer": "prod-studio-air-14",
+        "ms": 113.124,
+        "inputTokens": 358,
+        "outputTokens": 8
+      },
+      "large": {
+        "answer": "prod-studio-air-14",
+        "ms": 185.767,
+        "inputTokens": 354,
+        "outputTokens": 8
+      }
+    },
+    {
+      "id": "holdout-20-01",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 71.18,
+        "inputTokens": 146,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 133.185,
+        "inputTokens": 142,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-20-02",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 76.758,
+        "inputTokens": 156,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 128.933,
+        "inputTokens": 152,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-20-03",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 82.649,
+        "inputTokens": 169,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 130.673,
+        "inputTokens": 165,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-20-04",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 78.532,
+        "inputTokens": 184,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 131.268,
+        "inputTokens": 180,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-20-05",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 77.006,
+        "inputTokens": 195,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 106.477,
+        "inputTokens": 191,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-20-06",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 77.644,
+        "inputTokens": 205,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 144.826,
+        "inputTokens": 201,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-20-07",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 94.446,
+        "inputTokens": 220,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 151.179,
+        "inputTokens": 216,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-20-08",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 96.802,
+        "inputTokens": 235,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 145.152,
+        "inputTokens": 231,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-20-09",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 73.801,
+        "inputTokens": 250,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 137.308,
+        "inputTokens": 246,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-20-10",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 87.841,
+        "inputTokens": 269,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-trailnest-360",
+        "ms": 167.838,
+        "inputTokens": 265,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-20-contrast",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 81.444,
+        "inputTokens": 286,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-trailnest-360",
+        "ms": 169.701,
+        "inputTokens": 282,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-21-01",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 85.308,
+        "inputTokens": 150,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 130.06,
+        "inputTokens": 146,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-21-02",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 91.802,
+        "inputTokens": 158,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 91.611,
+        "inputTokens": 154,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-21-03",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 93.033,
+        "inputTokens": 171,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 139.367,
+        "inputTokens": 167,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-21-04",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 85.726,
+        "inputTokens": 191,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 104.386,
+        "inputTokens": 187,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-21-05",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 78.389,
+        "inputTokens": 209,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 134.732,
+        "inputTokens": 205,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-21-06",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 70.798,
+        "inputTokens": 221,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 148.538,
+        "inputTokens": 217,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-21-07",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 87.969,
+        "inputTokens": 231,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 133.398,
+        "inputTokens": 227,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-21-08",
+      "small": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 84.427,
+        "inputTokens": 246,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-supportcloud-hybrid",
+        "ms": 138.566,
+        "inputTokens": 242,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-21-09",
+      "small": {
+        "answer": "prod-firmrest-duo",
+        "ms": 87.206,
+        "inputTokens": 266,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-firmrest-duo",
+        "ms": 186.632,
+        "inputTokens": 262,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-21-10",
+      "small": {
+        "answer": "prod-firmrest-duo",
+        "ms": 90.489,
+        "inputTokens": 290,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-firmrest-duo",
+        "ms": 161.598,
+        "inputTokens": 286,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-21-contrast",
+      "small": {
+        "answer": "prod-firmrest-duo",
+        "ms": 92.267,
+        "inputTokens": 309,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-firmrest-duo",
+        "ms": 160.06,
+        "inputTokens": 305,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-22-01",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 77.254,
+        "inputTokens": 143,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 116.576,
+        "inputTokens": 139,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-22-02",
+      "small": {
+        "answer": "NONE",
+        "ms": 58.496,
+        "inputTokens": 150,
+        "outputTokens": 2
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 115.598,
+        "inputTokens": 146,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-22-03",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 65.737,
+        "inputTokens": 162,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 103.978,
+        "inputTokens": 158,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-22-04",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 78.992,
+        "inputTokens": 180,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 126.858,
+        "inputTokens": 176,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-22-05",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 70.728,
+        "inputTokens": 193,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 126.969,
+        "inputTokens": 189,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-22-06",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 79.968,
+        "inputTokens": 205,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 129.864,
+        "inputTokens": 201,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-22-07",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 79.846,
+        "inputTokens": 219,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 132.712,
+        "inputTokens": 215,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-22-08",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 65.056,
+        "inputTokens": 232,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 130.224,
+        "inputTokens": 228,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-22-09",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 71.958,
+        "inputTokens": 248,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 122.688,
+        "inputTokens": 244,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-22-10",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 79.729,
+        "inputTokens": 276,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 146.72,
+        "inputTokens": 272,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-22-contrast",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 87.746,
+        "inputTokens": 294,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 144.315,
+        "inputTokens": 290,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-23-01",
+      "small": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 74.472,
+        "inputTokens": 160,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 132.728,
+        "inputTokens": 156,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-23-02",
+      "small": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 79.913,
+        "inputTokens": 169,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 143.73,
+        "inputTokens": 165,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-23-03",
+      "small": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 76.686,
+        "inputTokens": 178,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 131.67,
+        "inputTokens": 174,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-23-04",
+      "small": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 82.899,
+        "inputTokens": 198,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 128.655,
+        "inputTokens": 194,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-23-05",
+      "small": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 75.169,
+        "inputTokens": 212,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 99.874,
+        "inputTokens": 208,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-23-06",
+      "small": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 80.672,
+        "inputTokens": 225,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "NONE",
+        "ms": 113.639,
+        "inputTokens": 221,
+        "outputTokens": 2
+      }
+    },
+    {
+      "id": "holdout-23-07",
+      "small": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 74.891,
+        "inputTokens": 235,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 144.721,
+        "inputTokens": 231,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-23-08",
+      "small": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 82.233,
+        "inputTokens": 248,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 132.267,
+        "inputTokens": 244,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-23-09",
+      "small": {
+        "answer": "prod-focusbuds",
+        "ms": 77.264,
+        "inputTokens": 262,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-office-tone-nc",
+        "ms": 152.404,
+        "inputTokens": 258,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-23-10",
+      "small": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 86.439,
+        "inputTokens": 283,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-office-tone-nc",
+        "ms": 153.412,
+        "inputTokens": 279,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-23-contrast",
+      "small": {
+        "answer": "prod-focusbuds",
+        "ms": 86.596,
+        "inputTokens": 300,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-office-tone-nc",
+        "ms": 146.724,
+        "inputTokens": 296,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-24-01",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 81.497,
+        "inputTokens": 147,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-petsweep-ultra",
+        "ms": 151.148,
+        "inputTokens": 143,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-24-02",
+      "small": {
+        "answer": "prod-petsweep-ultra",
+        "ms": 97.469,
+        "inputTokens": 163,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-petsweep-ultra",
+        "ms": 149.728,
+        "inputTokens": 159,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-24-03",
+      "small": {
+        "answer": "prod-petsweep-ultra",
+        "ms": 115.587,
+        "inputTokens": 173,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-petsweep-ultra",
+        "ms": 149.312,
+        "inputTokens": 169,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-24-04",
+      "small": {
+        "answer": "prod-petsweep-ultra",
+        "ms": 84.717,
+        "inputTokens": 191,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 160.955,
+        "inputTokens": 187,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-24-05",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 94.834,
+        "inputTokens": 204,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 227.705,
+        "inputTokens": 200,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-24-06",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 96.279,
+        "inputTokens": 215,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 148.403,
+        "inputTokens": 211,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-24-07",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 81.639,
+        "inputTokens": 229,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 152.512,
+        "inputTokens": 225,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-24-08",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 92.37,
+        "inputTokens": 250,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 145.03,
+        "inputTokens": 246,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-24-09",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 98.298,
+        "inputTokens": 264,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-petsweep-ultra",
+        "ms": 189.239,
+        "inputTokens": 260,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-24-10",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 104.952,
+        "inputTokens": 283,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-petsweep-ultra",
+        "ms": 169.213,
+        "inputTokens": 279,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-24-contrast",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 94.694,
+        "inputTokens": 301,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-petsweep-ultra",
+        "ms": 190.082,
+        "inputTokens": 297,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-25-01",
+      "small": {
+        "answer": "NONE",
+        "ms": 67.949,
+        "inputTokens": 167,
+        "outputTokens": 2
+      },
+      "large": {
+        "answer": "prod-budgetboard",
+        "ms": 118.892,
+        "inputTokens": 163,
+        "outputTokens": 4
+      }
+    },
+    {
+      "id": "holdout-25-02",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 81.236,
+        "inputTokens": 176,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 143.557,
+        "inputTokens": 172,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-25-03",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 91.775,
+        "inputTokens": 190,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 157.966,
+        "inputTokens": 186,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-25-04",
+      "small": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 89.272,
+        "inputTokens": 204,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 140.934,
+        "inputTokens": 200,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-25-05",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 84.558,
+        "inputTokens": 219,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 145.262,
+        "inputTokens": 215,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-25-06",
+      "small": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 99.875,
+        "inputTokens": 232,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 157.227,
+        "inputTokens": 228,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-25-07",
+      "small": {
+        "answer": "prod-pipeline-pilot",
+        "ms": 83.558,
+        "inputTokens": 243,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 164.459,
+        "inputTokens": 239,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-25-08",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 98.794,
+        "inputTokens": 261,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 168.576,
+        "inputTokens": 257,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-25-09",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 88.144,
+        "inputTokens": 272,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 173.711,
+        "inputTokens": 268,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-25-10",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 86.288,
+        "inputTokens": 296,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 162.674,
+        "inputTokens": 292,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-25-contrast",
+      "small": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 90.889,
+        "inputTokens": 313,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-dealtrack-starter",
+        "ms": 166.167,
+        "inputTokens": 309,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-26-01",
+      "small": {
+        "answer": "NONE",
+        "ms": 60.37,
+        "inputTokens": 139,
+        "outputTokens": 2
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 131.469,
+        "inputTokens": 135,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-26-02",
+      "small": {
+        "answer": "prod-quietpure-s",
+        "ms": 87.415,
+        "inputTokens": 150,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-quietpure-s",
+        "ms": 154.992,
+        "inputTokens": 146,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-26-03",
+      "small": {
+        "answer": "prod-familyshield-max",
+        "ms": 86.899,
+        "inputTokens": 161,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 135.982,
+        "inputTokens": 157,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-26-04",
+      "small": {
+        "answer": "prod-familyshield-max",
+        "ms": 164.638,
+        "inputTokens": 178,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 137.476,
+        "inputTokens": 174,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-26-05",
+      "small": {
+        "answer": "prod-familyshield-max",
+        "ms": 71.928,
+        "inputTokens": 192,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-familyshield-max",
+        "ms": 137.933,
+        "inputTokens": 188,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-26-06",
+      "small": {
+        "answer": "prod-quietpure-s",
+        "ms": 90.568,
+        "inputTokens": 208,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-quietpure-s",
+        "ms": 138.426,
+        "inputTokens": 204,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-26-07",
+      "small": {
+        "answer": "prod-quietpure-s",
+        "ms": 100.607,
+        "inputTokens": 224,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-quietpure-s",
+        "ms": 142.654,
+        "inputTokens": 220,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-26-08",
+      "small": {
+        "answer": "prod-quietpure-s",
+        "ms": 97.786,
+        "inputTokens": 238,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-quietpure-s",
+        "ms": 152.326,
+        "inputTokens": 234,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-26-09",
+      "small": {
+        "answer": "prod-quietpure-s",
+        "ms": 79.604,
+        "inputTokens": 251,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-quietpure-s",
+        "ms": 147.012,
+        "inputTokens": 247,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-26-10",
+      "small": {
+        "answer": "prod-quietpure-s",
+        "ms": 93.465,
+        "inputTokens": 273,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-quietpure-s",
+        "ms": 157.922,
+        "inputTokens": 269,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-26-contrast",
+      "small": {
+        "answer": "prod-quietpure-s",
+        "ms": 94.664,
+        "inputTokens": 289,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-quietpure-s",
+        "ms": 152.421,
+        "inputTokens": 285,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-27-01",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 98.159,
+        "inputTokens": 156,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-office-tone-nc",
+        "ms": 134.801,
+        "inputTokens": 152,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-27-02",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 81.994,
+        "inputTokens": 164,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-office-tone-nc",
+        "ms": 147.122,
+        "inputTokens": 160,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-27-03",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 94.972,
+        "inputTokens": 177,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-focusbuds",
+        "ms": 296.028,
+        "inputTokens": 173,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-27-04",
+      "small": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 123.776,
+        "inputTokens": 199,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-focusbuds",
+        "ms": 301.654,
+        "inputTokens": 195,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-27-05",
+      "small": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 109.695,
+        "inputTokens": 213,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 161.681,
+        "inputTokens": 209,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-27-06",
+      "small": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 94.817,
+        "inputTokens": 226,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 150.774,
+        "inputTokens": 222,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-27-07",
+      "small": {
+        "answer": "prod-cloudcommute-max",
+        "ms": 174.242,
+        "inputTokens": 242,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-focusbuds",
+        "ms": 136.481,
+        "inputTokens": 238,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-27-08",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 86.6,
+        "inputTokens": 257,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-focusbuds",
+        "ms": 144.476,
+        "inputTokens": 253,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-27-09",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 124.867,
+        "inputTokens": 269,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-office-tone-nc",
+        "ms": 161.462,
+        "inputTokens": 265,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-27-10",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 112.646,
+        "inputTokens": 292,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-office-tone-nc",
+        "ms": 166.211,
+        "inputTokens": 288,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-27-contrast",
+      "small": {
+        "answer": "prod-office-tone-nc",
+        "ms": 91.84,
+        "inputTokens": 308,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-office-tone-nc",
+        "ms": 165.162,
+        "inputTokens": 304,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-28-01",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 146.151,
+        "inputTokens": 145,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 155.123,
+        "inputTokens": 141,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-28-02",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 81.978,
+        "inputTokens": 153,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 133.299,
+        "inputTokens": 149,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-28-03",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 109.675,
+        "inputTokens": 160,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-trailnest-360",
+        "ms": 169.993,
+        "inputTokens": 156,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-28-04",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 105.928,
+        "inputTokens": 171,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-trailnest-360",
+        "ms": 158.261,
+        "inputTokens": 167,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-28-05",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 90.172,
+        "inputTokens": 184,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-trailnest-360",
+        "ms": 175.4,
+        "inputTokens": 180,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-28-06",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 103.739,
+        "inputTokens": 204,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-trailnest-360",
+        "ms": 153.843,
+        "inputTokens": 200,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-28-07",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 94.042,
+        "inputTokens": 217,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-trailnest-360",
+        "ms": 155.784,
+        "inputTokens": 213,
+        "outputTokens": 9
+      }
+    },
+    {
+      "id": "holdout-28-08",
+      "small": {
+        "answer": "prod-trailnest-360",
+        "ms": 92.264,
+        "inputTokens": 236,
+        "outputTokens": 9
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 131.484,
+        "inputTokens": 232,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-28-09",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 75.767,
+        "inputTokens": 257,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 148.186,
+        "inputTokens": 253,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-28-10",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 74.427,
+        "inputTokens": 282,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 150.188,
+        "inputTokens": 278,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-28-contrast",
+      "small": {
+        "answer": "prod-metrofold-air",
+        "ms": 90.348,
+        "inputTokens": 299,
+        "outputTokens": 6
+      },
+      "large": {
+        "answer": "prod-metrofold-air",
+        "ms": 146.35,
+        "inputTokens": 295,
+        "outputTokens": 6
+      }
+    },
+    {
+      "id": "holdout-29-01",
+      "small": {
+        "answer": "prod-pacepilot-255",
+        "ms": 106.557,
+        "inputTokens": 143,
+        "outputTokens": 10
+      },
+      "large": {
+        "answer": "prod-pacepilot-255",
+        "ms": 158.097,
+        "inputTokens": 139,
+        "outputTokens": 10
+      }
+    },
+    {
+      "id": "holdout-29-02",
+      "small": {
+        "answer": "prod-pacepilot-255",
+        "ms": 108.427,
+        "inputTokens": 152,
+        "outputTokens": 10
+      },
+      "large": {
+        "answer": "prod-pacepilot-255",
+        "ms": 170.903,
+        "inputTokens": 148,
+        "outputTokens": 10
+      }
+    },
+    {
+      "id": "holdout-29-03",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 64.366,
+        "inputTokens": 161,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 128.068,
+        "inputTokens": 157,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-29-04",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 71.496,
+        "inputTokens": 174,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-pacepilot-255",
+        "ms": 170.542,
+        "inputTokens": 170,
+        "outputTokens": 10
+      }
+    },
+    {
+      "id": "holdout-29-05",
+      "small": {
+        "answer": "prod-pacepilot-255",
+        "ms": 93.413,
+        "inputTokens": 189,
+        "outputTokens": 10
+      },
+      "large": {
+        "answer": "prod-pacepilot-255",
+        "ms": 177.382,
+        "inputTokens": 185,
+        "outputTokens": 10
+      }
+    },
+    {
+      "id": "holdout-29-06",
+      "small": {
+        "answer": "prod-pacepilot-255",
+        "ms": 105.571,
+        "inputTokens": 204,
+        "outputTokens": 10
+      },
+      "large": {
+        "answer": "prod-pacepilot-255",
+        "ms": 172.495,
+        "inputTokens": 200,
+        "outputTokens": 10
+      }
+    },
+    {
+      "id": "holdout-29-07",
+      "small": {
+        "answer": "prod-pacepilot-255",
+        "ms": 105.187,
+        "inputTokens": 217,
+        "outputTokens": 10
+      },
+      "large": {
+        "answer": "prod-pacepilot-255",
+        "ms": 182.217,
+        "inputTokens": 213,
+        "outputTokens": 10
+      }
+    },
+    {
+      "id": "holdout-29-08",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 88.949,
+        "inputTokens": 236,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 131.375,
+        "inputTokens": 232,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-29-09",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 73.517,
+        "inputTokens": 248,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 124.261,
+        "inputTokens": 244,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-29-10",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 75.134,
+        "inputTokens": 270,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 144.661,
+        "inputTokens": 266,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-29-contrast",
+      "small": {
+        "answer": "prod-marathon-one",
+        "ms": 84.701,
+        "inputTokens": 290,
+        "outputTokens": 5
+      },
+      "large": {
+        "answer": "prod-marathon-one",
+        "ms": 155.287,
+        "inputTokens": 286,
+        "outputTokens": 5
+      }
+    },
+    {
+      "id": "holdout-30-01",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 86.098,
+        "inputTokens": 150,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 138.077,
+        "inputTokens": 146,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-30-02",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 84.007,
+        "inputTokens": 158,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 137.372,
+        "inputTokens": 154,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-30-03",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 78.73,
+        "inputTokens": 168,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-petsweep-ultra",
+        "ms": 144.124,
+        "inputTokens": 164,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-30-04",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 77.447,
+        "inputTokens": 183,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-petsweep-ultra",
+        "ms": 140.242,
+        "inputTokens": 179,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-30-05",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 96.223,
+        "inputTokens": 197,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-petsweep-ultra",
+        "ms": 158.422,
+        "inputTokens": 193,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-30-06",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 86.787,
+        "inputTokens": 216,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-petsweep-ultra",
+        "ms": 144.305,
+        "inputTokens": 212,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-30-07",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 111.843,
+        "inputTokens": 229,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-petsweep-ultra",
+        "ms": 157.086,
+        "inputTokens": 225,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-30-08",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 100.902,
+        "inputTokens": 246,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 180.89,
+        "inputTokens": 242,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-30-09",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 140.648,
+        "inputTokens": 265,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 185.324,
+        "inputTokens": 261,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-30-10",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 105.047,
+        "inputTokens": 290,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 177.922,
+        "inputTokens": 286,
+        "outputTokens": 7
+      }
+    },
+    {
+      "id": "holdout-30-contrast",
+      "small": {
+        "answer": "prod-cleandock-lite",
+        "ms": 126.697,
+        "inputTokens": 308,
+        "outputTokens": 7
+      },
+      "large": {
+        "answer": "prod-cleandock-lite",
+        "ms": 194.13,
+        "inputTokens": 304,
+        "outputTokens": 7
+      }
+    }
+  ]
+}

@@ -15,6 +15,10 @@
   <a href="src/lib/agents/draft-verifier-agent.ts">Routing code</a>
 </p>
 
+## News
+
+**2026-12-19** · The [Core 30 leaderboard](https://spec-agent-lab.vercel.app/leaderboard) now compares five models on the same English and Chinese tasks.
+
 ## Can a model revise one decision without losing the rest of the brief?
 
 An engineer needs a lightweight laptop with long battery life. They drop the coding requirement because they can work remotely. On turn ten, the connection fails. Can the assistant restore the requirement and stay under budget? Change just **coding** to **commuting**. The correct laptop changes.

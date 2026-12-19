@@ -15,6 +15,7 @@
     "verify:spec-workflow": "tsx scripts/verify-spec-workflow.ts",
     "eval:live": "tsx scripts/run-live-workflow.ts",
     "suite": "tsx scripts/run-suite.ts",
+    "suite:openai": "node --use-env-proxy --import tsx scripts/run-openai-suite.ts",
     "prisma:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
