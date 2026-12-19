@@ -453,6 +453,9 @@
 .comparison h3 {
   margin-bottom: 8px;
 }
+.comparison .stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .stats dd[data-improved="true"] {
   color: #236955;
 }
@@ -681,6 +684,9 @@
     gap: 6px;
     border-top: 1px solid var(--line);
     position: relative;
+  }
+  .table[data-columns="9"] tbody tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .table tbody tr + tr :is(td, th) {
     border-top: 0;

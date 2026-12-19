@@ -6,6 +6,19 @@ Dataset `core-30-v1` tests whether a model can track a changing brief, choose an
 
 The [single-model and model team leaderboards](../../docs/leaderboard.md) use a separate inference profile, `sku-low-v2`. The [English](current-en.json) and [Chinese](current-zh.json) recordings include every retained call, including replaced answers. Run `corepack pnpm suite:rankings` to verify and score both files offline. The task inputs and answer keys are shared with the original `sku-replay-v1` protocol described below. The two inference profiles are ranked separately.
 
+## Challenge 30 and weighted rankings
+
+The [default board](https://spec-agent-lab.vercel.app/leaderboard) gives 20% to the original 300 Core turns, 50% to 90 new volume orders at turns 3, 5 and 8, and 30% to 30 new turn-ten pairs. Both decisions in each pair must pass. Earlier Core contrasts remain diagnostic. Adjust weights in the browser or select [Core only](https://spec-agent-lab.vercel.app/leaderboard?weights=core). See the [method and comparison](../../docs/leaderboard.md) for eligibility, cost, intervals and limitations.
+
+The separate release `challenge-30-v1` uses `checkout-low-v1`. Each task has ten user turns and an additional single change. The [generator](../../src/lib/suite/challenge.ts) fixes 8–10 offers, stock, shipping times, fees, coupons and feature constraints per task. Select the unique best affordable offer under the current priorities or return `NONE`. The two languages share synthetic data and use the same procurement template. References are checked by an independent program. Human review is pending.
+
+| Language | Inputs | Gold | Recorded calls |
+| --- | --- | --- | --- |
+| English | [Prompts](challenge-inputs-en.jsonl) | [Answers](challenge-gold-en.jsonl) | [Runs](challenge-en.json) |
+| Chinese | [Prompts](challenge-inputs-zh.jsonl) | [Answers](challenge-gold-zh.jsonl) | [Runs](challenge-zh.json) |
+
+Run `corepack pnpm suite:challenge-export` to regenerate the files with model inputs and gold answers. Use `corepack pnpm suite:weighted` to regrade both sets offline. The [dataset fingerprint](../../src/lib/suite/protocol.ts) uses the shared input and reference serializer. The actual inference profile in the input files and recording header specifies low reasoning and a 512-token limit. The following sections describe the original Core suite.
+
 ## Scope and provenance
 
 The [index](tasks-en.jsonl) tags 102 bilingual ten-turn tasks. For 60 open scenarios and 12 catalog development tasks the tags describe intended coverage. The other 30 tasks come from the public `holdout` split of the [shopping collection](../../src/lib/assessment/cases.ts). This release keeps their IDs for regression testing. Collect fresh scenarios and freeze policies before assessing generalization to unseen tasks.

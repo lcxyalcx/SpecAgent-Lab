@@ -46,6 +46,14 @@ const recording = z
   .strict();
 export type CurrentFile = z.infer<typeof recording>;
 export const currentHeader = recording.omit({ runs: true });
+export const challengeHeader = currentHeader.extend({
+  datasetVersion: z.literal("challenge-30-v1"),
+  protocolVersion: z.literal("checkout-low-v1"),
+});
+const challengeRecording = challengeHeader.extend({
+  runs: z.array(run.extend({ rows: z.array(row).length(150) })).length(arms.length),
+});
+export type ChallengeFile = z.infer<typeof challengeRecording>;
 const checkpoint = z.object({ arm: z.string(), row }).strict();
 
 function verifyTurn(
@@ -143,9 +151,21 @@ function regrade(run: CurrentFile["runs"][number], probes: Probe[]) {
 }
 
 export async function readCurrent(raw: unknown, locale: SuiteRun["locale"]) {
-  const file = recording.parse(raw);
+  return readRecording(recording.parse(raw), locale, getProbes(locale));
+}
+
+export async function readChallenge(raw: unknown, locale: SuiteRun["locale"]) {
+  const file = challengeRecording.parse(raw);
+  const { getChallenges } = await import("./challenge");
+  return readRecording(file, locale, getChallenges(locale));
+}
+
+async function readRecording(
+  file: CurrentFile | ChallengeFile,
+  locale: SuiteRun["locale"],
+  probes: Probe[],
+) {
   if (file.locale !== locale) throw new Error("Unexpected leaderboard language");
-  const probes = getProbes(locale);
   if (file.datasetHash !== (await datasetFingerprint(probes, locale))) {
     throw new Error("Unexpected dataset fingerprint");
   }

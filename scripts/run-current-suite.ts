@@ -19,8 +19,10 @@ async function waitForApi() {
 }
 
 async function main() {
+  const args = process.argv.slice(2).filter((arg) => arg !== "--");
+  if (args.some((arg) => arg !== "--challenge")) throw new Error("Invalid collection option");
+  const budget = new CollectionBudget(args.includes("--challenge") ? "challenge" : "current");
   const key = await credential();
-  const budget = new CollectionBudget();
   for (let retry = 0; ; retry++) {
     try {
       await measureCurrent(key, budget, retry ? waitForApi : undefined);

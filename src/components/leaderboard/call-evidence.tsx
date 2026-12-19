@@ -3,22 +3,41 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocale } from "@/components/locale";
+import type { Locale } from "@/lib/locale";
 import type { LeaderRow } from "@/lib/suite/leaderboard";
 import type { Pair } from "@/lib/suite/types";
 import { labelFor, prices } from "@/lib/suite/current";
-import { readCurrent, type CurrentFile } from "@/lib/suite/current-record";
+import {
+  readChallenge,
+  readCurrent,
+  type CurrentFile,
+  type ChallengeFile,
+} from "@/lib/suite/current-record";
+import { messagesFor } from "@/lib/suite/protocol";
 import css from "./evidence.module.css";
 
 type Trace = { pair: Pair; reading: CurrentFile["runs"][number]["rows"][number] };
-type View = "all" | "failure" | "handoff" | "kept" | "contrast";
+type View = "all" | "failure" | "handoff" | "kept" | "contrast" | "advanced" | "paired";
 
-function TraceViewer({ traces, team }: { traces: Trace[]; team: boolean }) {
+function TraceViewer({
+  traces,
+  team,
+  language,
+  challenge,
+}: {
+  traces: Trace[];
+  team: boolean;
+  language: Locale;
+  challenge: boolean;
+}) {
   const { t } = useLocale();
-  const [filter, setFilter] = useState<View>(team ? "handoff" : "all");
+  const [filter, setFilter] = useState<View>(challenge ? "all" : team ? "handoff" : "all");
   const [cursor, setCursor] = useState(0);
   const groups = {
     all: traces,
     failure: traces.filter((x) => !x.pair.large.pass),
+    advanced: traces.filter((x) => x.pair.probe.turn !== 10),
+    paired: traces.filter((x) => x.pair.probe.turn === 10),
     handoff: traces.filter((x) => x.reading.calls.length === 2),
     kept: traces.filter((x) => x.reading.calls.length === 1),
     contrast: traces.filter((x) => x.pair.probe.variant === "contrast"),
@@ -44,10 +63,18 @@ function TraceViewer({ traces, team }: { traces: Trace[]; team: boolean }) {
   const labels: Record<View, string> = {
     all: t("All", "全部"),
     failure: t("Failed", "答错"),
+    advanced: t("Advanced · T3/5/8", "进阶 · 3/5/8 轮"),
+    paired: t("T10 + edit", "第十轮与改题"),
     handoff: t("Escalated", "已接手"),
     kept: t("Luna only", "仅 Luna"),
     contrast: t("Contrast", "最小对照"),
   };
+  const pairPassed =
+    probe.turn === 10 &&
+    groups.paired
+      .filter((x) => x.pair.probe.taskId === probe.taskId)
+      .every((x) => x.pair.large.pass);
+  const [rules, input] = messagesFor(probe, language);
   const two = reading.calls.length === 2;
   const amount = reading.calls.reduce(
     (sum, c) =>
@@ -57,10 +84,15 @@ function TraceViewer({ traces, team }: { traces: Trace[]; team: boolean }) {
   return (
     <div className={css.viewer}>
       <small>
-        {t(
-          "Filters include 300 main turns and 30 contrasts. The escalation rate uses main turns only.",
-          "筛选范围含 300 轮主测和 30 道对照题。榜单升级率仅统计主测。",
-        )}
+        {challenge
+          ? t(
+              "90 advanced turns and 30 pairs (60 decisions). Both answers in each pair must pass.",
+              "90 轮进阶和 30 组对照（60 轮）。每组两次回答均正确才算双过。",
+            )
+          : t(
+              "300 Core turns and 30 edits. Core edits are diagnostic only.",
+              "300 轮原主测和 30 道原改题。原改题只用于诊断。",
+            )}
       </small>
       <div className={css.bar}>
         <select
@@ -72,6 +104,7 @@ function TraceViewer({ traces, team }: { traces: Trace[]; team: boolean }) {
           }}
         >
           {(Object.keys(groups) as View[])
+            .filter((k) => challenge || (k !== "advanced" && k !== "paired"))
             .filter((k) => team || !(k === "kept" || k === "handoff"))
             .map((k) => (
               <option key={k} value={k} disabled={!groups[k].length}>
@@ -123,6 +156,11 @@ function TraceViewer({ traces, team }: { traces: Trace[]; team: boolean }) {
           </details>
         )}
         <p>{probe.prompt}</p>
+        <details className={css.history}>
+          <summary>{t("Catalog and rules", "商品目录与规则")}</summary>
+          <p>{rules.content}</p>
+          <pre>{input.content.split("\n\n")[0]}</pre>
+        </details>
         {team && (
           <p className={css.reason}>
             {!two
@@ -162,6 +200,18 @@ function TraceViewer({ traces, team }: { traces: Trace[]; team: boolean }) {
           {t("Accepted answers", "可接受答案")} ·{" "}
           <code>{probe.validSkus.join(" / ") || "NONE"}</code>
         </p>
+        {challenge && (
+          <div className={css.checks}>
+            {probe.checks.map((check) => (
+              <p key={check}>{check}</p>
+            ))}
+            {probe.turn === 10 && (
+              <b>
+                {pairPassed ? t("Joint pass", "该组双过") : t("Joint pass failed", "该组未双过")}
+              </b>
+            )}
+          </div>
+        )}
         <small>
           {t("End to end", "端到端")} {reading.ms.toFixed(0)} ms · {t("Estimated", "估算")} $
           {amount.toFixed(7)}
@@ -171,22 +221,33 @@ function TraceViewer({ traces, team }: { traces: Trace[]; team: boolean }) {
   );
 }
 
-export function CallEvidence({ row }: { row: LeaderRow }) {
+function Recording({
+  row,
+  language,
+  challenge,
+}: {
+  row: LeaderRow;
+  language: Locale;
+  challenge: boolean;
+}) {
   const { t } = useLocale();
   const [traces, setTraces] = useState<Trace[]>();
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const source = challenge ? row.weighted : row;
   async function load() {
-    if (!row.live || busy || traces) return;
+    if (!row.live || !source || busy || traces) return;
     setBusy(true);
     setError(false);
     try {
-      const res = await fetch("/benchmark/" + row.file);
+      const res = await fetch("/benchmark/" + source.file);
       if (!res.ok) throw new Error();
-      const raw: CurrentFile = await res.json();
-      const verified = await readCurrent(raw, row.file === "current-en.json" ? "en" : "zh");
+      const raw: CurrentFile | ChallengeFile = await res.json();
+      const verified = challenge
+        ? await readChallenge(raw, language)
+        : await readCurrent(raw, language);
       const run = verified.find((r) => r.live.id === row.live?.id);
-      if (!run || run.createdAt !== row.createdAt) throw new Error();
+      if (!run || run.createdAt !== source.createdAt) throw new Error();
       const records = new Map(
         raw.runs.find((r) => r.id === run.live.id)!.rows.map((r) => [r.id, r]),
       );
@@ -197,7 +258,7 @@ export function CallEvidence({ row }: { row: LeaderRow }) {
       setBusy(false);
     }
   }
-  if (!row.live) return null;
+  if (!row.live || !source) return null;
   return (
     <details
       className={css.trace}
@@ -205,9 +266,18 @@ export function CallEvidence({ row }: { row: LeaderRow }) {
         if (e.currentTarget.open) void load();
       }}
     >
-      <summary>{t("Inspect individual calls", "查看逐轮调用记录")}</summary>
+      <summary>
+        {challenge
+          ? t("Inspect Challenge calls", "查看进阶逐轮调用记录")
+          : t("Inspect Core calls", "查看原主测逐轮调用记录")}
+      </summary>
       {traces ? (
-        <TraceViewer traces={traces} team={row.live.kind === "team"} />
+        <TraceViewer
+          traces={traces}
+          team={row.live.kind === "team"}
+          language={language}
+          challenge={challenge}
+        />
       ) : error ? (
         <button type="button" onClick={() => void load()}>
           {t("Could not verify records. Retry", "记录校验失败，点击重试")}
@@ -216,5 +286,14 @@ export function CallEvidence({ row }: { row: LeaderRow }) {
         <p role="status">{t("Verifying records…", "正在校验记录…")}</p>
       )}
     </details>
+  );
+}
+
+export function CallEvidence({ row, language }: { row: LeaderRow; language: Locale }) {
+  return (
+    <section className="min-w-0">
+      <Recording row={row} language={language} challenge />
+      <Recording row={row} language={language} challenge={false} />
+    </section>
   );
 }

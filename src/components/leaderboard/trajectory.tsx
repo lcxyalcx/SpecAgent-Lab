@@ -22,7 +22,11 @@ export function Trajectory({
     <section className={styles.trends}>
       <header>
         <div>
-          <h2>{t("Accuracy over ten turns", "逐轮通过率")}</h2>
+          <h2>
+            {rows[0].live
+              ? t("Core 30 · Accuracy over ten turns", "原主测 · 逐轮通过率")
+              : t("Accuracy over ten turns", "逐轮通过率")}
+          </h2>
           <p>
             {t(
               "30 tasks per turn. Select a turn to inspect the scores. Toggle lines in the legend.",
