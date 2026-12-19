@@ -17,7 +17,7 @@
 
 ## News
 
-**2026-12-19** · The [Core 30 leaderboard](https://spec-agent-lab.vercel.app/leaderboard) now compares five models on the same English and Chinese tasks.
+**2026-12-20** · Core 30 now ranks four GPT-6 models and three cascades on separate [single-model](https://spec-agent-lab.vercel.app/leaderboard) and [model team](https://spec-agent-lab.vercel.app/leaderboard?board=teams) leaderboards.
 
 ## Can a model revise one decision without losing the rest of the brief?
 
@@ -29,6 +29,8 @@ SpecAgent Lab maps **102 bilingual tasks** to eight skills. **Core 30** turns th
 
 | Workspace | What to inspect |
 | --- | --- |
+| [Single models](https://spec-agent-lab.vercel.app/leaderboard) | Compare GPT-6 Luna, GPT-6.1 Terra, GPT-6.2 Sol and GPT-6.3 Astra by language. Earlier recordings remain under the legacy protocol. |
+| [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) | Compare Luna paired with Terra, Sol or Astra. Inspect the first answer, handoff trigger, final answer and all call costs. [Ranking method](docs/leaderboard.md) |
 | [Coverage & gold](http://localhost:3000/suite) | Trace a skill to the original task, active conditions, acceptance checks and contrast. Search for `holdout-01` to try the laptop example. |
 | [Model profiles](http://localhost:3000/suite?view=profiles) | Compare recorded Qwen3 0.6B and 4B responses, direct checks, paired intervals and quality, latency and cost trade-offs. |
 | [Failure review](http://localhost:3000/suite?view=failures) | Inspect clusters, previous requirements and per-turn evidence. Export failed IDs for replay. |

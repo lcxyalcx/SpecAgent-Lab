@@ -1,5 +1,6 @@
 import { percentile } from "../paired-stats";
 import { completeCore, contrastScores, passRate, sides, type Side } from "./analysis";
+import { readCurrent, type LiveSummary } from "./current-record";
 import { pinnedModels } from "./inference";
 import { readRun } from "./record";
 import type { Pair, SuiteRun } from "./types";
@@ -9,7 +10,8 @@ export type LeaderRow = {
   model: string;
   file: string;
   createdAt: string;
-  size: "0.6B" | "1.7B" | "4B" | "nano" | "mini";
+  size: string;
+  live?: LiveSummary;
   overall: number;
   early: number;
   late: number;
@@ -23,25 +25,22 @@ export type LeaderRow = {
 };
 
 type NumericColumn = {
-  [K in keyof LeaderRow]: LeaderRow[K] extends number ? K : never;
+  [K in keyof LeaderRow]-?: LeaderRow[K] extends number ? K : never;
 }[keyof LeaderRow];
-export type RankMetric = NumericColumn | `category:${string}`;
+type LiveMetric = "cost" | "calls" | "escalation";
+export type RankMetric = NumericColumn | LiveMetric | `category:${string}`;
 
-function summarize(run: SuiteRun, side: Side, size: LeaderRow["size"], file: string): LeaderRow {
-  const main = run.pairs.filter(({ probe }) => probe.variant === "main");
+function scores(pairs: Pair[], side: Side) {
+  const main = pairs.filter(({ probe }) => probe.variant === "main");
   const rate = (subset: Pair[]) => {
     const value = passRate(subset, side);
     if (value === null) throw new Error("Empty leaderboard slice");
     return value;
   };
-  const contrasts = contrastScores(run.pairs, side);
+  const contrasts = contrastScores(pairs, side);
   const times = main.map((pair) => pair[side].ms).sort((a, b) => a - b);
   const categories = new Set(main.map(({ probe }) => probe.target.category));
   return {
-    model: run.models[side],
-    file,
-    createdAt: run.createdAt,
-    size,
     overall: rate(main),
     early: rate(main.filter(({ probe }) => probe.turn <= 5)),
     late: rate(main.filter(({ probe }) => probe.turn > 5)),
@@ -60,6 +59,31 @@ function summarize(run: SuiteRun, side: Side, size: LeaderRow["size"], file: str
       rate(main.filter(({ probe }) => probe.turn === i + 1)),
     ),
   };
+}
+
+function summarize(run: SuiteRun, side: Side, size: string, file: string): LeaderRow {
+  return {
+    model: run.models[side],
+    file,
+    createdAt: run.createdAt,
+    size,
+    ...scores(run.pairs, side),
+  };
+}
+
+export async function buildCurrentLeaderboard(
+  raw: unknown,
+  locale: SuiteRun["locale"],
+): Promise<LeaderRow[]> {
+  const runs = await readCurrent(raw, locale);
+  return runs.map(({ pairs, live, createdAt }) => ({
+    model: live.id,
+    size: live.id,
+    file: `current-${locale}.json`,
+    createdAt,
+    live,
+    ...scores(pairs, "large"),
+  }));
 }
 
 export async function buildLeaderboard(
@@ -115,17 +139,32 @@ export async function buildLeaderboard(
   return rows;
 }
 
+function isLiveMetric(metric: RankMetric): metric is LiveMetric {
+  return metric === "cost" || metric === "calls" || metric === "escalation";
+}
+
+export function lowerIsBetter(metric: RankMetric) {
+  return metric === "latency" || metric === "p95" || isLiveMetric(metric);
+}
+
 export function valueFor(row: LeaderRow, metric: RankMetric): number {
-  const value = metric.startsWith("category:")
-    ? row.categories[metric.slice("category:".length)]
-    : row[metric as NumericColumn];
-  if (!Number.isFinite(value)) throw new Error("Unknown leaderboard metric: " + metric);
+  const value = isLiveMetric(metric)
+    ? row.live?.[metric]
+    : metric.startsWith("category:")
+      ? row.categories[metric.slice("category:".length)]
+      : row[metric as NumericColumn];
+  if (value === undefined || !Number.isFinite(value)) {
+    throw new Error("Unknown leaderboard metric: " + metric);
+  }
   return value;
 }
 
 /** Competition ranking (1, 1, 3) uses unrounded measurements. Ties retain input order. */
 export function rankRows(rows: readonly LeaderRow[], metric: RankMetric) {
-  const direction = metric === "latency" || metric === "p95" ? 1 : -1;
+  if (rows.some((row) => row.live?.kind !== rows[0].live?.kind)) {
+    throw new Error("Rank individual models, teams and historical recordings separately");
+  }
+  const direction = lowerIsBetter(metric) ? 1 : -1;
   const ordered = rows
     .map((row) => ({ row, value: valueFor(row, metric) }))
     .sort((a, b) => direction * (a.value - b.value));

@@ -2,7 +2,9 @@
 
 [简体中文](README.zh-CN.md) · [Project home](../../README.md) · [Recorded comparison](../../docs/core-30.md)
 
-Dataset `core-30-v1` uses protocol `sku-replay-v1`. Can a model keep a changing brief straight, choose any item that meets every requirement, and abstain when the catalog has no solution?
+Dataset `core-30-v1` tests whether a model can track a changing brief, choose any item that meets every requirement, and abstain when the catalog has no solution.
+
+The [single-model and model team leaderboards](../../docs/leaderboard.md) use a separate inference profile, `sku-low-v2`. The [English](current-en.json) and [Chinese](current-zh.json) recordings include every retained call, including replaced answers. Run `corepack pnpm suite:rankings` to verify and score both files offline. The task inputs and answer keys are shared with the original `sku-replay-v1` protocol described below. The two inference profiles are ranked separately.
 
 ## Scope and provenance
 
@@ -55,7 +57,7 @@ corepack pnpm suite --score .specagent-lab/new.json --baseline public/benchmark/
 
 ## Review and release
 
-For the [five-model leaderboard](https://spec-agent-lab.vercel.app/leaderboard), see the [recordings, inference settings and ranking rules](../../docs/leaderboard.md).
+For the [five legacy models](https://spec-agent-lab.vercel.app/leaderboard?run=legacy), see the [recordings, inference settings and ranking rules](../../docs/leaderboard.md).
 
 [Judge Lab](http://localhost:3000/suite?view=judge) starts empty. Use separate browser profiles and distinct aliases for two reviewers on the same run. Review shuffled A/B responses, lock each vote and optionally reveal identities and references afterward. Identical answers receive the same verdict. Critical failures require evidence. Votes stay in the browser. Export JSON and import both sets together. Check aliases, answers and notes for privacy before sharing. UI masking provides no identity verification or tamper protection.
 

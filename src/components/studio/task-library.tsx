@@ -382,11 +382,14 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
         </section>
         <section className="ev-news" aria-labelledby="news-heading">
           <h2 id="news-heading">News</h2>
-          <time dateTime="2026-12-19">2026.12.19</time>
-          <Link href="/leaderboard" prefetch={false}>
-            {tr("The Core 30 leaderboard now compares five models on the same English and Chinese tasks.", "Core 30 模型榜单上线，可对比五款模型在相同中英文任务上的表现。")}
-            <ArrowUpRight size={16} aria-hidden />
-          </Link>
+          <time dateTime="2026-12-20">2026.12.20</time>
+          <span>
+            {tr("Core 30 now ranks four GPT-6 models and three cascades on separate ", "Core 30 新增 GPT-6 系列实测，四款模型与三组协作方案分别进入")}
+            <Link href="/leaderboard" prefetch={false}>{tr("single-model", "单模型榜")}</Link>
+            {tr(" and ", "和")}
+            <Link href="/leaderboard?board=teams" prefetch={false}>{tr("model team", "模型组合榜")}</Link>
+            {tr(" leaderboards.", "。")}
+          </span>
         </section>
         <section className="ev-scenarios" aria-label={tr("Workflow evaluation", "工作流评测")}>
           <div className="ev-shelf">
