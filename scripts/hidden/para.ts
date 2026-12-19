@@ -7,7 +7,7 @@ import { acceptDraft, messages, type Task } from "./tasks";
 import { plan, root, protocol, hash, keyFor, type Result } from "./plan";
 import { extraArms, type ExtraModel } from "./roster";
 
-export const log = join(root, "paratera.jsonl");
+export const log = join(root, "paratera-direct.jsonl");
 export type ExtraResult = Omit<Result, "model"> & { model: ExtraModel };
 const schema = z.object({
   id: z.string().min(1),
@@ -28,7 +28,11 @@ export const batch = {
   arms: extraArms,
   repeats: 3,
   max_tokens: protocol.cap,
-  reasoning_effort: "low",
+  options: {
+    thinking: { type: "disabled" },
+    enable_thinking: false,
+    chat_template_kwargs: { enable_thinking: false },
+  },
   concurrency: 40,
 };
 export function readLog(datasetHash: string) {
@@ -90,7 +94,7 @@ export async function collect() {
       model,
       messages: messages(task),
       max_tokens: batch.max_tokens,
-      reasoning_effort: batch.reasoning_effort,
+      ...batch.options,
     });
     const started = performance.now();
     for (let retry = 0; retry < 7 && !stop; retry++) {
