@@ -1,149 +1,26 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import {
-  ArrowUpRight,
-  ArrowDown,
-  ArrowUp,
-  BookOpenText,
-  ChevronRight,
-  Download,
-  Info,
-  Medal,
-  Trophy,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, Box, Download, Info, Layers, Medal, Trophy } from "lucide-react";
 import { useLocale } from "@/components/locale";
-import {
-  Dialog,
-  DialogTrigger,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
 import { categoryLabels, zhCategoryLabels } from "@/lib/assessment/catalog";
 import type { Locale } from "@/lib/locale";
-import { rankRows, valueFor, type LeaderRow, type RankMetric } from "@/lib/suite/leaderboard";
-import { cloud, csv, series, display, isTime } from "./labels";
+import {
+  lowerIsBetter,
+  rankRows,
+  valueFor,
+  type LeaderRow,
+  type RankMetric,
+} from "@/lib/suite/leaderboard";
+import { Model, Rules } from "./details";
+import { cloud, csv, seriesFor, display } from "./labels";
 import { Trajectory } from "./trajectory";
 import styles from "./leaderboard.module.css";
 
 type Column = { id: RankMetric; title: string; note: string };
 type Scope = "all" | "local" | "api";
-
-function Rules({ language }: { language: Locale }) {
-  const { locale, t } = useLocale();
-  return (
-    <Dialog>
-      <DialogTrigger className={styles.action}>
-        <BookOpenText size={16} />
-        {t("How we rank", "排名规则")}
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-lg max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]">
-        <DialogTitle>{t("How we rank", "排名规则")}</DialogTitle>
-        <DialogDescription>
-          {t(
-            "Core 30 · Public catalog regression · sku-replay-v1",
-            "Core 30 · 公开商品回归集 · sku-replay-v1",
-          )}
-        </DialogDescription>
-        <div className={styles.notes}>
-          <p>
-            {t(
-              "Every model sees the same user history and full category catalog. Only a valid SKU or NONE for an empty result passes. Each language is ranked separately.",
-              "每款模型看到相同的用户历史和完整品类目录。仅接受符合全部要求的商品编号，或无解时的 NONE。中英文题独立排名。",
-            )}
-          </p>
-          <p>
-            {t(
-              "Overall counts 300 main turns. Each contrast edits one requirement after turn ten. Both answers must be correct for the pair to pass. Contrasts are scored separately.",
-              "总通过率基于 300 个主测回合。每题第十轮后只改一个条件，前后都答对才算双过。30 道对照题单独统计。",
-            )}
-          </p>
-          <p>
-            {t(
-              "Higher rates and lower times rank first. Exact ties share a place and skip the next rank. Ranks reflect point estimates. Small differences may be sampling noise.",
-              "通过率越高、耗时越短，排名越靠前。用未舍入值排序，同分并列，后续名次顺延。名次基于点估计，小差异可能源于抽样波动。",
-            )}
-          </p>
-          <p>
-            {t(
-              "Only complete measured runs qualify. The 4B control is counted once from its original run. The local models ran on an RTX 5060. OpenAI times include network and service latency, with up to four requests in flight. Filter by environment for timing comparisons.",
-              "仅收录完整的实测记录。4B 复测对照只取原始批次一次。本地模型运行于 RTX 5060，OpenAI 计时包含网络和服务端耗时，最多四个请求并发。对比速度时请筛选相同运行环境。",
-            )}
-          </p>
-          <div className={styles.links}>
-            <a download href={"/benchmark/README" + (locale === "zh" ? ".zh-CN" : "") + ".md"}>
-              {t("Protocol", "评测协议")} <Download size={14} />
-            </a>
-            <a download href={"/benchmark/inputs-" + language + ".jsonl"}>
-              {t("Inputs", "模型输入")} <Download size={14} />
-            </a>
-            <a download href={"/benchmark/gold-" + language + ".jsonl"}>
-              {t("Answer keys", "验收金标")} <Download size={14} />
-            </a>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function Model({ row, labels }: { row: LeaderRow; labels: Record<string, string> }) {
-  const { t } = useLocale();
-  const entry = series[row.size];
-  return (
-    <Dialog>
-      <DialogTrigger className={styles.model} aria-label={t("Inspect ", "查看 ") + entry.name}>
-        <span>
-          <b>{entry.name}</b>
-          <ChevronRight size={14} />
-        </span>
-        <small>
-          {cloud(row) ? "OpenAI API" : t("Local", "本地")} · {entry.detail}
-        </small>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-lg max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]">
-        <DialogTitle>{entry.name}</DialogTitle>
-        <DialogDescription>
-          {row.model} · {row.createdAt.slice(0, 10)}
-        </DialogDescription>
-        <section className={styles.modelDetail}>
-          <h3>{t("Pass rate by category", "各品类通过率")}</h3>
-          {Object.entries(row.categories)
-            .sort((a, b) => b[1] - a[1])
-            .map(([code, rate]) => (
-              <div key={code}>
-                <span>{labels[code]}</span>
-                <span aria-hidden className={styles.track}>
-                  <i style={{ width: rate * 100 + "%", backgroundColor: entry.color }} />
-                </span>
-                <strong>{display(rate, "overall")}</strong>
-              </div>
-            ))}
-        </section>
-        <p>
-          {t("Correct main turns", "主测答对")} {Math.round(row.overall * 300)}/300 ·{" "}
-          {t("Jointly correct pairs", "对照双过")} {Math.round(row.joint * 30)}/30
-        </p>
-        <p className="text-xs text-stone-600">
-          {t("This model is the ", "该模型在原始配对文件中对应 ")}
-          <code>{row.size === "4B" || row.size === "mini" ? "large" : "small"}</code>
-          {t(" entry in the paired file.", " 字段。")}
-        </p>
-        <div className={styles.links}>
-          <a href={"/benchmark/" + row.file} download>
-            <Download size={15} />
-            {t("Download raw run", "下载实测记录")}
-          </a>
-          <Link href="/suite">
-            {t("Explore tasks", "查看题目")} <ArrowUpRight size={15} />
-          </Link>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 export function Leaderboard({
   data,
@@ -153,14 +30,33 @@ export function Leaderboard({
   counts: Record<string, number>;
 }) {
   const { locale, t } = useLocale();
-  const [chosen, setLanguage] = useState<Locale>();
-  const language = chosen ?? locale;
+  const search = useSearchParams();
+  const teams = search.get("board") === "teams";
+  const legacy = !teams && search.get("run") === "legacy";
+  const chosen = search.get("tasks");
+  const language = chosen === "en" || chosen === "zh" ? chosen : locale;
   const [scope, setScope] = useState<Scope>("all");
-  const [metric, sort] = useState<RankMetric>("overall");
-  const categories = metric.startsWith("category:");
-  const models = data[language].filter((r) => scope === "all" || cloud(r) === (scope === "api"));
-  const ranked = rankRows(models, metric);
+  const [sortBy, sort] = useState<RankMetric>("overall");
+  const categories = sortBy.startsWith("category:");
+  const singles = data[language].filter((r) => r.live?.kind === "single");
+  const combinations = data[language].filter((r) => r.live?.kind === "team");
+  const archive = data[language].filter((r) => !r.live);
+  const models = teams
+    ? combinations
+    : legacy
+      ? archive.filter((r) => scope === "all" || cloud(r) === (scope === "api"))
+      : singles;
+  const series = seriesFor(models);
+  const singleTitle = t("Single models", "单模型榜");
+  const teamTitle = t("Model teams", "模型组合榜");
   const labels = locale === "zh" ? zhCategoryLabels : categoryLabels;
+  function href(key: "board" | "run" | "tasks", value: string) {
+    const params = new URLSearchParams(search);
+    if (value) params.set(key, value);
+    else params.delete(key);
+    if (key === "board" && value === "teams") params.delete("run");
+    return "/leaderboard" + (params.size ? "?" + params.toString() : "");
+  }
   const date = models
     .map((row) => row.createdAt.slice(0, 10))
     .sort()
@@ -197,14 +93,29 @@ export function Leaderboard({
       note: t("Correct abstention when no item qualifies · 19 turns", "无解时正确拒荐，共 19 轮"),
     },
     {
+      id: "calls",
+      title: t("Calls/turn", "每轮调用"),
+      note: t("Mean API calls per main turn", "每个主测回合平均调用 API 的次数"),
+    },
+    {
+      id: "escalation",
+      title: t("Escalated", "升级率"),
+      note: t("Share of main turns sent to the second model", "主测中调用第二个模型的回合占比"),
+    },
+    {
+      id: "cost",
+      title: t("USD/1k", "美元/千轮"),
+      note: t("Estimated USD per 1,000 main turns", "每千个主测回合的预估费用（美元）"),
+    },
+    {
       id: "latency",
-      title: t("Mean", "平均耗时"),
-      note: t("Mean request time across 300 turns", "300 个主测回合的平均请求耗时"),
+      title: t("Mean time", "平均耗时"),
+      note: t("Mean elapsed time across 300 main turns", "300 个主测回合的平均耗时"),
     },
     {
       id: "p95",
       title: t("P95", "P95 耗时"),
-      note: t("95th percentile of 300 request times", "300 个主测回合耗时的第 95 百分位数"),
+      note: t("95th percentile of 300 main turn times", "300 个主测回合耗时的第 95 百分位数"),
     },
   ];
   const byCategory: Column[] = Object.entries(counts).map(([key, n]) => ({
@@ -212,10 +123,20 @@ export function Leaderboard({
     title: labels[key],
     note: t("Pass rate · " + n + " main turns", "该品类通过率，共 " + n + " 轮主测"),
   }));
-  const columns = categories ? byCategory : summary;
-  const current = columns.find((c) => c.id === metric)!;
-  const timed = isTime(metric);
-  const scale = timed ? Math.max(...models.map((r) => valueFor(r, metric))) : 1;
+  const columns = categories
+    ? byCategory
+    : summary.filter(({ id }) => {
+        if (id === "escalation") return teams;
+        if (id === "calls" || id === "cost") return !legacy;
+        if (id === "early" || id === "solvable" || id === "abstain") return legacy;
+        return true;
+      });
+  const sortable = columns.filter((column) => column.id !== "escalation");
+  const current = sortable.find((c) => c.id === sortBy) ?? sortable[0];
+  const metric = current.id;
+  const ranked = rankRows(models, metric);
+  const lower = lowerIsBetter(metric);
+  const scale = lower ? Math.max(Number.EPSILON, ...models.map((r) => valueFor(r, metric))) : 1;
   return (
     <div className={styles.page}>
       <header className={styles.hero}>
@@ -226,53 +147,102 @@ export function Leaderboard({
           <h1>{t("Model leaderboard", "模型榜单")}</h1>
           <p>
             {t(
-              "One catalog, the same user history, and one final change of mind.",
-              "同一份商品目录，同一段用户历史，最后只改一个条件。",
+              "30 shopping tasks · 300 main turns · 30 contrast pairs",
+              "30 道购物任务 · 300 轮主测 · 30 组对照",
             )}
           </p>
         </div>
         <div className={styles.actions}>
-          <Rules language={language} />
-          <button className={styles.action} onClick={() => csv(ranked, metric, language)}>
+          <Rules language={language} legacy={legacy} />
+          <button
+            className={styles.action}
+            disabled={!ranked.length}
+            onClick={() => csv(ranked, metric, language)}
+          >
             <Download size={16} />
             {t("Export CSV", "导出 CSV")}
           </button>
         </div>
       </header>
 
-      <section className={styles.panel} aria-label={t("Rankings", "排名")}>
+      <nav className={styles.boards} aria-label={t("Leaderboards", "榜单类型")}>
+        <Link href={href("board", "")} scroll={false} aria-current={!teams ? "page" : undefined}>
+          <Box size={18} aria-hidden />
+          {singleTitle}
+          <span aria-hidden>{legacy ? archive.length : singles.length}</span>
+        </Link>
+        <Link
+          href={href("board", "teams")}
+          scroll={false}
+          aria-current={teams ? "page" : undefined}
+        >
+          <Layers size={19} aria-hidden />
+          {teamTitle}
+          <span aria-hidden>{combinations.length}</span>
+        </Link>
+      </nav>
+      <section className={styles.panel} aria-label={teams ? teamTitle : singleTitle}>
+        {teams && (
+          <p className={styles.routing}>
+            {t(
+              "Luna answers first. The second model answers independently from turn 6 onward, or earlier if Luna gives no catalog SKU.",
+              "Luna 先答。第 6 轮起，或前五轮未返回目录内商品编号时（含 NONE），第二个模型独立重答。",
+            )}
+          </p>
+        )}
         <div className={styles.controls}>
           <div className={styles.switch} role="group" aria-label={t("Breakdown", "榜单维度")}>
             <button aria-pressed={!categories} onClick={() => sort("overall")}>
-              {t("Overall", "综合榜")}
+              {t("Overall", "综合表现")}
             </button>
             <button aria-pressed={categories} onClick={() => sort(byCategory[0].id)}>
-              {t("By category", "品类榜")}
+              {t("By category", "分品类")}
             </button>
           </div>
           <div className={styles.filters}>
             <label>
               {t("Tasks", "题目语言")}
-              <select value={language} onChange={(e) => setLanguage(e.target.value as Locale)}>
+              <select
+                value={language}
+                onChange={(e) =>
+                  window.history.replaceState(null, "", href("tasks", e.target.value))
+                }
+              >
                 <option value="zh">{t("Chinese", "中文")}</option>
                 <option value="en">{t("English", "英文")}</option>
               </select>
             </label>
-            <label>
-              {t("Runtime", "运行环境")}
-              <select value={scope} onChange={(e) => setScope(e.target.value as Scope)}>
-                <option value="all">{t("All", "全部")}</option>
-                <option value="local">{t("Local", "本地")}</option>
-                <option value="api">{t("Cloud API", "云端 API")}</option>
-              </select>
-            </label>
+            {!teams && (
+              <label>
+                {t("Runs", "评测批次")}
+                <select
+                  value={legacy ? "legacy" : ""}
+                  onChange={(e) =>
+                    window.history.replaceState(null, "", href("run", e.target.value))
+                  }
+                >
+                  <option value="">{t("GPT-6 series", "GPT-6 系列")}</option>
+                  <option value="legacy">{t("Legacy runs", "历史实测")}</option>
+                </select>
+              </label>
+            )}
+            {legacy && (
+              <label>
+                {t("Runtime", "运行环境")}
+                <select value={scope} onChange={(e) => setScope(e.target.value as Scope)}>
+                  <option value="all">{t("All", "全部")}</option>
+                  <option value="local">{t("Local", "本地")}</option>
+                  <option value="api">{t("Cloud API", "云端 API")}</option>
+                </select>
+              </label>
+            )}
           </div>
         </div>
         <div className={styles.caption}>
           <label>
             {t("Rank by", "排名依据")}
             <select value={metric} onChange={(e) => sort(e.target.value as RankMetric)}>
-              {columns.map((c) => (
+              {sortable.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.title}
                 </option>
@@ -281,27 +251,42 @@ export function Leaderboard({
           </label>
           <p aria-live="polite">
             {current.note} ·{" "}
-            {timed ? t("Lower is better", "越低越好") : t("Higher is better", "越高越好")}
+            {lower ? t("Lower is better", "越低越好") : t("Higher is better", "越高越好")}
           </p>
           <span>
-            {models.length} {t("models", "款模型")} · {t("Updated", "更新于")} {date}
+            {legacy && (
+              <>
+                {models.length} {t("models", "款模型")} ·{" "}
+              </>
+            )}
+            {date && (
+              <>
+                {t("Recorded", "采集于")} {date} UTC
+              </>
+            )}
           </span>
         </div>
-        <table className={styles.table} data-category={categories}>
+        <table className={styles.table} data-teams={teams}>
           <thead>
             <tr>
               <th scope="col">{t("Rank", "排名")}</th>
-              <th scope="col">{t("Model", "模型")}</th>
+              <th scope="col">
+                {teams ? t("First → second model", "首答模型 → 升级模型") : t("Model", "模型")}
+              </th>
               {columns.map((c) => (
                 <th
                   key={c.id}
                   scope="col"
-                  aria-sort={metric === c.id ? (timed ? "ascending" : "descending") : undefined}
+                  aria-sort={metric === c.id ? (lower ? "ascending" : "descending") : undefined}
                 >
-                  <button onClick={() => sort(c.id)} title={c.note}>
-                    {c.title}
-                    {metric === c.id && (timed ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
-                  </button>
+                  {c.id === "escalation" ? (
+                    <span title={c.note}>{c.title}</span>
+                  ) : (
+                    <button onClick={() => sort(c.id)} title={c.note}>
+                      {c.title}
+                      {metric === c.id && (lower ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
+                    </button>
+                  )}
                 </th>
               ))}
             </tr>
@@ -316,7 +301,14 @@ export function Leaderboard({
                   </span>
                 </td>
                 <th scope="row">
-                  <Model row={row} labels={labels} />
+                  <Model
+                    row={row}
+                    entry={series[row.model]}
+                    labels={labels}
+                    reference={
+                      teams ? singles.find((r) => r.model === row.live?.models[1]) : undefined
+                    }
+                  />
                 </th>
                 {columns.map((c) => {
                   const score = valueFor(row, c.id);
@@ -345,17 +337,38 @@ export function Leaderboard({
             ))}
           </tbody>
         </table>
+        {!models.length && (
+          <p className={styles.empty}>
+            {t("No complete runs for this selection.", "当前筛选条件下暂无完整实测。")}
+          </p>
+        )}
         <div className={styles.foot}>
           <Info size={15} />
           <span>
-            {t(
-              "Select a model for its records. API timing includes network latency. Filter by runtime when comparing speed.",
-              "点击模型名可查看分项与原始记录。云端耗时含网络延迟，比较速度时建议选择同一运行环境。",
-            )}
+            {legacy
+              ? t(
+                  "Open a model for the original run. Compare times within the same runtime.",
+                  "点击模型名查看原始记录。比较耗时请筛选相同的运行环境。",
+                )
+              : t(
+                  "Costs use standard API rates per 1,000 main turns without cache discounts. Times include network latency and all calls.",
+                  "费用按 API 标准单价估算每千轮主测的美元成本，不计缓存折扣。耗时包含网络延迟和全部调用。",
+                )}
+            {teams &&
+              t(
+                " Open a team to compare it with the second model alone.",
+                "点击组合名可与第二个模型单独运行时对比。",
+              )}
           </span>
         </div>
       </section>
-      <Trajectory key={scope + language} rows={models} />
+      {models.length > 0 && (
+        <Trajectory
+          key={language + (teams ? "teams" : legacy ? scope : "single")}
+          rows={models}
+          series={series}
+        />
+      )}
     </div>
   );
 }

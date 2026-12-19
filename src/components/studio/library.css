@@ -19,12 +19,12 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.ev-news a { font-size: 14px; }
-.ev-news a svg { display: inline; margin-left: 6px; color: var(--link); }
-.ev-news a:hover { color: var(--link); text-decoration: underline; text-underline-offset: 4px; }
+.ev-news > span { font-size: 14px; }
+.ev-news a { color: var(--link); font-weight: 550; text-underline-offset: 4px; text-decoration: underline; text-decoration-color: #dcae99; }
+.ev-news a:hover { text-decoration-color: currentColor; }
 @media (max-width: 700px) {
   .ev-library .ev-news { flex-wrap: wrap; gap: 7px 12px; }
-  .ev-library .ev-news a { flex-basis: 100%; }
+  .ev-library .ev-news > span { flex-basis: 100%; }
 }
 .ev-library .ev-intro h1 {
   margin: 0 0 10px;

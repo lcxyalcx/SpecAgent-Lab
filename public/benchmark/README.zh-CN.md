@@ -2,7 +2,9 @@
 
 [English](README.md) · [项目首页](../../README.zh-CN.md) · [实验报告](../../docs/zh/core-30.md)
 
-版本为 `core-30-v1` 和 `sku-replay-v1`。这套公开回归题测量一个具体问题。用户连续调整选购要求时，模型能否利用完整历史，从给定目录选出任一满足条件的商品，或在无解时明确拒绝推荐？
+这套公开回归题的版本为 `core-30-v1`。用户连续调整选购要求时，模型能否利用完整历史，从给定目录选出任一满足条件的商品，或在无解时明确拒绝推荐？
+
+[单模型榜与模型组合榜](../../docs/zh/leaderboard.md)采用 `sku-low-v2` 推理配置。[中文](current-zh.json)与[英文](current-en.json)记录保留完整决策中的每次调用，包括被替换的首答。运行 `corepack pnpm suite:rankings` 可离线校验并复算两份记录。下文介绍的原始协议 `sku-replay-v1` 与新配置共用题面与金标，两个批次分别排名。
 
 ## 数据边界
 
@@ -52,7 +54,7 @@ corepack pnpm suite --score .specagent-lab/new.json --baseline public/benchmark/
 
 ## 人工审查与准入
 
-[五模型榜单](https://spec-agent-lab.vercel.app/leaderboard)另附[实测记录、推理配置和排名方法](../../docs/zh/leaderboard.md)。
+[历史单模型榜](https://spec-agent-lab.vercel.app/leaderboard?run=legacy&tasks=zh)另附[实测记录、推理配置和排名方法](../../docs/zh/leaderboard.md)。
 
 [Judge Lab](http://localhost:3000/suite?view=judge) 默认无标注。两位评审使用独立浏览器配置和不同代号，选择相同评测。逐条核对匿名 A/B，提交后才能揭示该题模型与金标。相同回答沿用同一判定，严重错误需写证据。记录锁定在本地浏览器，导出 JSON 后在一处汇总。文件含代号、回答和备注，分享前检查隐私。界面盲化无法提供身份认证或防篡改保证。
 

@@ -16,6 +16,8 @@
     "eval:live": "tsx scripts/run-live-workflow.ts",
     "suite": "tsx scripts/run-suite.ts",
     "suite:openai": "node --use-env-proxy --import tsx scripts/run-openai-suite.ts",
+    "suite:current": "node --use-env-proxy --import tsx scripts/run-current-suite.ts",
+    "suite:rankings": "tsx scripts/report-current.ts",
     "prisma:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",

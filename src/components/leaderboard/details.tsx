@@ -1,0 +1,263 @@
+import Link from "next/link";
+import { ArrowUpRight, BookOpenText, ChevronRight, Download } from "lucide-react";
+import { useLocale } from "@/components/locale";
+import {
+  Dialog,
+  DialogTrigger,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import type { Locale } from "@/lib/locale";
+import { cap, labelFor, models, policyVersion, prices, protocol } from "@/lib/suite/current";
+import type { LeaderRow } from "@/lib/suite/leaderboard";
+import { CallEvidence } from "./call-evidence";
+import { cloud, display, type Series } from "./labels";
+import styles from "./leaderboard.module.css";
+
+export function Rules({ language, legacy }: { language: Locale; legacy: boolean }) {
+  const { locale, t } = useLocale();
+  return (
+    <Dialog>
+      <DialogTrigger className={styles.action}>
+        <BookOpenText size={16} />
+        {t("How we rank", "排名规则")}
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-xl max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]">
+        <DialogTitle>{t("How we rank", "排名规则")}</DialogTitle>
+        <DialogDescription>Core 30 · {legacy ? "sku-replay-v1" : protocol}</DialogDescription>
+        <div className={styles.notes}>
+          <p>
+            {t(
+              "Every model sees the same user history and full category catalog. An answer passes if it gives one eligible SKU or, when nothing matches, NONE. We rank languages, single models, teams and legacy runs separately.",
+              "模型看到相同的用户历史和完整品类目录。答出任一满足全部要求的商品编号即可通过，无解时只能答 NONE。中英文题、单模型、模型组合与历史批次分别排名。",
+            )}
+          </p>
+          <p>
+            {t(
+              "Overall covers 300 main turns. We also change one requirement after turn ten in each task. Joint pass counts how often both turn ten and the edited task pass, across 30 pairs.",
+              "主测通过率基于 300 个回合。每题第十轮后只改一个条件，单独统计 30 对题中第十轮和改题都答对的比例。",
+            )}
+          </p>
+          {legacy ? (
+            <p>
+              {t(
+                "The local models ran on an RTX 5060. We count only the original 4B run. API times include network and service latency, with up to four requests in flight. Compare speed within one runtime.",
+                "本地模型运行于 RTX 5060，4B 只计原始批次一次。云端计时含网络和服务端耗时，最多四个请求并发。建议在同一运行环境中比较速度。",
+              )}
+            </p>
+          ) : (
+            <>
+              <p>
+                {t(
+                  `All four models use low reasoning effort and a ${cap}-token completion limit including reasoning. Up to 16 independent decisions run concurrently.`,
+                  `四款模型的推理强度均为 low，输出上限为 ${cap} token，含推理用量。最多并发 16 个独立决策。`,
+                )}
+              </p>
+              <p>
+                <b>
+                  {t("Routing", "组合策略")} · {policyVersion}
+                </b>
+                {t(
+                  "Single models answer once. In a team, Luna answers first. The second model answers independently from turn six onward, including the edit, or earlier if Luna returns anything other than a catalog SKU, including NONE. It sees the original input only. Routing never uses the answer key. We grade the last response and count truncated answers as failures.",
+                  "单模型每轮独立回答一次。组合中 Luna 先答。第 6 轮起（含改题），以及前五轮未输出目录内商品编号时（含 NONE），第二个模型只看原始输入，独立重答一次。切换不使用金标，以最后一次回答评分，最终回答被截断计为失败。",
+                )}
+              </p>
+              <p>
+                <b>{t("Time and cost", "耗时与费用")}</b>
+                {t(
+                  "Timing includes network latency, routing and all sequential calls. Escalation is the share of turns requiring a second call. We use measured tokens across all calls on the 300 main turns to estimate USD per 1,000 turns at standard rates, excluding cache discounts. Actual charges may differ.",
+                  "计时包含网络、路由判断和全部串行调用。升级率表示触发第二次调用的回合占比。根据 300 个主测回合所有调用的实测 token 数，按标准单价估算每千轮美元费用，不计缓存折扣，实际账单可能不同。",
+                )}
+              </p>
+              <table className={styles.prices}>
+                <caption>{t("USD per million tokens", "每百万 token 单价（美元）")}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{t("Model", "模型")}</th>
+                    <th scope="col">{t("Input", "输入")}</th>
+                    <th scope="col">{t("Output", "输出")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {models.map((model) => (
+                    <tr key={model}>
+                      <th scope="row">{labelFor(model)}</th>
+                      <td>{prices[model].input.toFixed(2)}</td>
+                      <td>{prices[model].output.toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+          <p>
+            {t(
+              "We rank complete runs by unrounded scores. Exact ties share a place and skip the next rank. Small gaps may be sampling noise.",
+              "仅收录完整实测，按未舍入值排序。同分并列，后续名次顺延。小差异可能源于抽样波动。",
+            )}
+          </p>
+          <div className={styles.links}>
+            {!legacy && (
+              <a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noreferrer">
+                {t("OpenAI pricing", "OpenAI 定价")} <ArrowUpRight size={14} />
+              </a>
+            )}
+            <a download href={"/benchmark/README" + (locale === "zh" ? ".zh-CN" : "") + ".md"}>
+              {t("Dataset guide", "题集说明")} <Download size={14} />
+            </a>
+            <a download href={"/benchmark/inputs-" + language + ".jsonl"}>
+              {t("Inputs", "模型输入")} <Download size={14} />
+            </a>
+            <a download href={"/benchmark/gold-" + language + ".jsonl"}>
+              {t("Answer keys", "验收金标")} <Download size={14} />
+            </a>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Comparison({ row, reference }: { row: LeaderRow; reference: LeaderRow }) {
+  const { t } = useLocale();
+  if (!row.live || !reference.live) return null;
+  const deltas = [
+    {
+      name: t("Overall", "主测通过率"),
+      value: Number(((row.overall - reference.overall) * 100).toFixed(1)),
+      format: (v: number) => v.toFixed(1) + t(" pp", " 个百分点"),
+      lower: false,
+    },
+    {
+      name: t("Mean time", "平均耗时"),
+      value: Math.round(row.latency - reference.latency),
+      format: (v: number) => display(v, "latency"),
+      lower: true,
+    },
+    {
+      name: t("Cost / 1k turns", "每千轮费用"),
+      value: Number((row.live.cost - reference.live.cost).toFixed(2)),
+      format: (v: number) => display(v, "cost"),
+      lower: true,
+    },
+  ];
+  return (
+    <section className={styles.comparison}>
+      <h3>
+        {t("Team vs. ", "对比 ")}
+        {reference.live.label}
+        {t(" alone", " 单独运行")}
+      </h3>
+      <dl className={styles.stats}>
+        {deltas.map(({ name, value, format, lower }) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd data-improved={value === 0 ? undefined : lower ? value < 0 : value > 0}>
+              {value === 0 ? "" : value > 0 ? "+" : "−"}
+              {format(Math.abs(value))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+export function Model({
+  row,
+  entry,
+  labels,
+  reference,
+}: {
+  row: LeaderRow;
+  entry: Series;
+  labels: Record<string, string>;
+  reference?: LeaderRow;
+}) {
+  const { t } = useLocale();
+  const stats = [
+    [t("Overall", "主测通过率"), display(row.overall, "overall")],
+    [t("T1–5", "前五轮"), display(row.early, "early")],
+    [t("T6–10", "后五轮"), display(row.late, "late")],
+    [t("Joint pass", "对照双过"), display(row.joint, "joint")],
+    [t("Match", "有解选对"), display(row.solvable, "solvable")],
+    [t("No match", "无解拒荐"), display(row.abstain, "abstain")],
+  ];
+  return (
+    <Dialog>
+      <DialogTrigger className={styles.model} aria-label={t("Inspect ", "查看 ") + entry.name}>
+        <span>
+          <b>{entry.name}</b>
+          <ChevronRight size={14} />
+        </span>
+        <small>
+          {cloud(row) ? "OpenAI API" : t("Local", "本地")}
+          {entry.detail && " · " + entry.detail}
+        </small>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-lg max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]">
+        <DialogTitle className="pr-5 leading-snug">{entry.name}</DialogTitle>
+        <DialogDescription className="break-all">
+          {row.model} · {row.createdAt.slice(0, 10)}
+        </DialogDescription>
+        {reference && <Comparison row={row} reference={reference} />}
+        <dl className={styles.stats}>
+          {stats.map(([name, value]) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {row.live && <CallEvidence row={row} />}
+        <section className={styles.modelDetail}>
+          <h3>{t("Pass rate by category", "各品类通过率")}</h3>
+          {Object.entries(row.categories)
+            .sort((a, b) => b[1] - a[1])
+            .map(([code, rate]) => (
+              <div key={code}>
+                <span>{labels[code]}</span>
+                <span aria-hidden className={styles.track}>
+                  <i style={{ width: rate * 100 + "%", backgroundColor: entry.color }} />
+                </span>
+                <strong>{display(rate, "overall")}</strong>
+              </div>
+            ))}
+        </section>
+        <p>
+          {t("Correct main turns", "主测答对")} {Math.round(row.overall * 300)}/300 ·{" "}
+          {t("Jointly correct pairs", "对照双过")} {Math.round(row.joint * 30)}/30
+        </p>
+        <p className="text-xs text-stone-600">
+          {row.live ? (
+            <>
+              {t("Truncated final answers", "最终回答被截断")} {row.live.truncated}/300 ·{" "}
+              {t(
+                "The download includes all single and team traces for this language.",
+                "下载文件含该语言的全部单模型与组合调用记录。",
+              )}
+            </>
+          ) : (
+            <>
+              {t("This model is the ", "该模型在原始配对文件中对应 ")}
+              <code>{row.size === "4B" || row.size === "mini" ? "large" : "small"}</code>
+              {t(" entry in the paired file.", " 字段。")}
+            </>
+          )}
+        </p>
+        <div className={styles.links}>
+          <a href={"/benchmark/" + row.file} download>
+            <Download size={15} />
+            {row.live
+              ? t("Download all traces", "下载全部调用记录")
+              : t("Download raw run", "下载实测记录")}
+          </a>
+          <Link href="/suite">
+            {t("Explore tasks", "查看题目")} <ArrowUpRight size={15} />
+          </Link>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -3,10 +3,16 @@
 import { useState } from "react";
 import { useLocale } from "@/components/locale";
 import type { LeaderRow } from "@/lib/suite/leaderboard";
-import { series, display } from "./labels";
+import { display, type Series } from "./labels";
 import styles from "./leaderboard.module.css";
 
-export function Trajectory({ rows }: { rows: LeaderRow[] }) {
+export function Trajectory({
+  rows,
+  series,
+}: {
+  rows: LeaderRow[];
+  series: Record<string, Series>;
+}) {
   const { t } = useLocale();
   const [turn, inspect] = useState(9);
   const [hidden, setHidden] = useState<string[]>([]);
@@ -19,13 +25,13 @@ export function Trajectory({ rows }: { rows: LeaderRow[] }) {
           <h2>{t("Accuracy over ten turns", "逐轮通过率")}</h2>
           <p>
             {t(
-              "30 tasks per turn. Select a turn to inspect it or a model to hide its line.",
-              "每轮 30 题。选择轮次查看数值，点击模型名称可隐藏曲线。",
+              "30 tasks per turn. Select a turn to inspect the scores. Toggle lines in the legend.",
+              "每轮 30 题。选择轮次查看数值，点击图例可显示或隐藏曲线。",
             )}
           </p>
         </div>
       </header>
-      <div className={styles.plotWrapper}>
+      <div className={styles.plotWrapper} data-teams={rows[0].live?.kind === "team"}>
         <div className={styles.plot}>
           {[0, 25, 50, 75, 100].map((n) => (
             <div key={n} className={styles.grid} style={{ bottom: n + "%" }}>
@@ -37,7 +43,7 @@ export function Trajectory({ rows }: { rows: LeaderRow[] }) {
               <polyline
                 key={r.model}
                 vectorEffect="non-scaling-stroke"
-                stroke={series[r.size].color}
+                stroke={series[r.model].color}
                 fill="none"
                 strokeWidth="2.25"
                 strokeLinejoin="round"
@@ -60,7 +66,7 @@ export function Trajectory({ rows }: { rows: LeaderRow[] }) {
                   key={r.model}
                   style={{
                     bottom: 100 * r.trajectory[i] + "%",
-                    backgroundColor: series[r.size].color,
+                    backgroundColor: series[r.model].color,
                   }}
                 />
               ))}
@@ -84,8 +90,8 @@ export function Trajectory({ rows }: { rows: LeaderRow[] }) {
                   setHidden(on ? [...hidden, r.model] : hidden.filter((m) => m !== r.model))
                 }
               >
-                <i style={{ background: series[r.size].color }} />
-                <span>{series[r.size].name}</span>
+                <i style={{ background: series[r.model].color }} />
+                <span>{series[r.model].name}</span>
                 <b>{display(r.trajectory[turn], "overall")}</b>
               </button>
             );
