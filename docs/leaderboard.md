@@ -2,6 +2,151 @@
 
 [简体中文](zh/leaderboard.md) · [Single models](https://spec-agent-lab.vercel.app/leaderboard) · [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) · [Dataset card](../public/benchmark/README.md)
 
+## Frontier 100 · Same-vendor and cross-vendor teams
+
+December 20, 2026 · [12 individual models](https://spec-agent-lab.vercel.app/leaderboard) · [9 teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) · [Pairing comparison](https://spec-agent-lab.vercel.app/leaderboard?board=teams#vendor-comparison)
+
+**GPT-6.2 Sol ranked first in every run, averaging 90.67%.** GPT-6 Luna → GPT-6.2 Sol led the team board at 76.00%. Including fallback, this team cut estimated cost per 1,000 decisions from USD 3.93 with Sol alone to USD 3.19. Mean time increased from 5.84 to 14.39 seconds and accuracy fell 14.67 percentage points.
+
+### Swap the fallback while holding the first model fixed
+
+GLM-4.5-AirX and Qwen3.8-Flash each made fresh calls with GLM-5.2 and Qwen3.8-Max as fallbacks. Each pairing ran three times on the same 100 tasks. Each first model and each fallback appears once on each side. The two roles describe routing. We do not assume comparable parameter counts across vendors.
+
+| Metric | Same vendor | Cross vendor | Cross minus same | 95% interval for difference |
+| --- | ---: | ---: | ---: | ---: |
+| Accuracy (%) | 6.50 | 6.33 | -0.17 | [-1.17, +0.83] |
+| Fallback (%) | 100.00 | 100.00 | 0.00 | [0.00, 0.00] |
+| Mean time (s) | 4.53 | 4.32 | -0.21 | [-0.74, +0.31] |
+| Mean tokens | 1238.84 | 1228.74 | -10.10 | [-48.29, +27.63] |
+
+There are 600 decisions on each side. Accuracy and fallback differences are in percentage points. Time and token totals include discarded drafts. Each of 20,000 stratified paired bootstrap draws keeps all 12 outcomes for a task together. These exploratory intervals are unadjusted. DeepSeek and GPT have no matching full grid and appear only in the rankings.
+
+All 1,200 drafts triggered fallback. AirX returned `NONE` on all 600 calls. Flash returned `NONE` 477 times. A further 98 answers were incomplete, 11 malformed, 13 infeasible and one improvable. The second model answered independently, so these tasks cannot establish whether matching vendors helps.
+
+### Core 30 · Choosing a single item
+
+The four teams made independent calls on the last turn of 30 public tasks, three times each in English and Chinese. The check accepted a completed draft if it picked a catalog item within budget. The final answer had to meet all requirements.
+
+| First model | GLM-5.2 fallback | Qwen3.8-Max fallback |
+| --- | ---: | ---: |
+| GLM-4.5-AirX | 137/180 · 76.11% | 142/180 · 78.89% |
+| Qwen3.8-Flash | 148/180 · 82.22% | 170/180 · 94.44% |
+
+Same-vendor teams kept 221/360 drafts and got 307 right (85.28%). Cross-vendor teams kept 217/360 drafts and got 290 right (80.56%). The cross-vendor difference was −4.72 percentage points, with a 95% interval of [−8.33, −1.39]. Mean times were 917 and 966 ms respectively, with 414.52 and 410.18 tokens per decision. The 1,002 calls included 282 fallbacks and used 296,890 tokens.
+
+**The direction depended on the first model.** With Flash first, the same-vendor team answered 22 more decisions correctly. With AirX first, the cross-vendor team answered five more correctly. Flash needed fallback 247 times and AirX just 35 times. Different exposure to the second model limits what we can infer about vendor matching in general.
+
+Each of 20,000 paired bootstrap draws kept both translations, four teams and three repeats together for each of 30 tasks. These exploratory intervals are unadjusted. Core results do not affect Frontier ranks. [Summary](../public/benchmark/core-vendor.json) · [Decision records](../public/benchmark/core-vendor-observations.json)
+
+### Results over three runs
+
+Models and teams rank separately. Ten infeasible tasks give a baseline of 10% for always answering `NONE`. The feasible column counts correct selections on orders that do have a solution. Token means include input and output across all calls in a decision.
+
+| Rank | Entry | Accuracy | Feasible correct | Infeasible correct | Truncated finals | Draft kept | Mean (s) | Tokens |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | GPT-6.2 Sol | 90.67% | 242/270 | 30/30 | 0 | — | 5.84 | 782.8 |
+| 2 | GPT-6.3 Astra | 83.67% | 221/270 | 30/30 | 0 | — | 6.47 | 646.7 |
+| 3 | GPT-6.1 Terra | 74.67% | 195/270 | 29/30 | 4 | — | 8.26 | 1122.4 |
+| 4 | GPT-6 Luna | 31.00% | 81/270 | 12/30 | 70 | — | 10.40 | 1742.2 |
+| 5 | GLM-4.5-AirX | 10.00% | 0/270 | 30/30 | 0 | — | 0.37 | 472.3 |
+| 6 | Qwen3.8-Max | 9.67% | 0/270 | 29/30 | 31 | — | 3.74 | 693.8 |
+| 7 | Qwen3.8-27B | 9.33% | 0/270 | 28/30 | 0 | — | 0.63 | 534.3 |
+| 8 | Qwen3.8-Flash | 8.67% | 0/270 | 26/30 | 37 | — | 2.14 | 722.4 |
+| 9 | Qwen3.7-Max | 5.00% | 0/270 | 15/30 | 189 | — | 17.91 | 1507.9 |
+| 10 | GLM-5.2 | 3.33% | 0/270 | 10/30 | 4 | — | 1.82 | 504.8 |
+| 11 | DeepSeek-V4.1-Flash-1017 | 1.67% | 0/270 | 5/30 | 218 | — | 5.92 | 1586.1 |
+| 12 | GLM-4.7 | 0.67% | 0/270 | 2/30 | 11 | — | 1.82 | 540.5 |
+| 1 | GPT-6 Luna → GPT-6.2 Sol | 76.00% | 198/270 | 30/30 | 0 | 134/300 | 14.39 | 2228.3 |
+| 2 | GPT-6 Luna → GPT-6.1 Terra | 73.67% | 191/270 | 30/30 | 3 | 129/300 | 15.81 | 2438.1 |
+| 3 | GPT-6 Luna → GPT-6.3 Astra | 73.33% | 190/270 | 30/30 | 0 | 123/300 | 14.65 | 2140.6 |
+| 4 | DeepSeek-V4.1-Flash-1017 → Qwen3.8-Max | 10.00% | 0/270 | 30/30 | 32 | 0/300 | 9.61 | 2244.3 |
+| 5 | Qwen3.8-Flash → Qwen3.8-Max | 9.67% | 0/270 | 29/30 | 35 | 0/300 | 6.78 | 1497.7 |
+| 6 | GLM-4.5-AirX → Qwen3.8-Max | 9.33% | 0/270 | 28/30 | 32 | 0/300 | 4.31 | 1175.7 |
+| 7 | DeepSeek-V4.1-Flash-1017 → GLM-5.2 | 4.00% | 0/270 | 12/30 | 5 | 0/300 | 7.68 | 2063.5 |
+| 8 | GLM-4.5-AirX → GLM-5.2 | 3.33% | 1/270 | 9/30 | 4 | 0/300 | 2.29 | 980.0 |
+| 8 | Qwen3.8-Flash → GLM-5.2 | 3.33% | 0/270 | 10/30 | 2 | 0/300 | 4.33 | 1281.8 |
+
+### Interpreting the scores
+
+- Both panels used the same hidden orders, exact-match rule, three complete runs and a requested 1,536-token output limit. OpenAI requests used low reasoning effort. Paratera requests asked for thinking to be disabled. Concurrency limits were 24 and 40 respectively. Provider differences in reasoning, tokenization and response time mean the results describe the tested configurations.
+- The expanded board applies Bonferroni correction to 66 single-model pairs and 36 team pairs. Sol led Astra by 7.00 percentage points (adjusted interval [−1.67, 15.67]). The top two teams were 2.33 points apart (adjusted interval [−7.33, 11.00]). Both intervals include zero. Each of the eight Paratera single models had zero exact matches in 270 feasible decisions. Consider truncation and formatting errors when interpreting these scores. The next section preserves the original nine comparisons. See the [OpenAI-only results](../public/benchmark/hidden-openai.json).
+- In total, 6,300 decisions used 8,614 recorded calls. Of 1,422 truncated calls, 677 produced final answers and counted as failures. The OpenAI panel cost an estimated USD 9.58. The 6,000 Paratera calls used 4,741,497 tokens. We omit dollar estimates for unverified prices. Pilot calls, connection tests, errors and interrupted requests outside the recordings are excluded from the ranking totals. Actual bills may differ.
+- A Paratera pilot produced 88 truncated calls out of 96 recorded responses. The other eight reported usage above the cap. We kept this pilot separate and tested direct-answer support with public questions. Availability and the ability to complete responses within the cap informed endpoint selection. GLM-4.5-Flash was rate-limited before its first successful answer. AirX took its place. We retained the 176 completed calls for unchanged configurations and kept every scored task, including failures.
+
+[Anonymous records](../public/benchmark/hidden-observations.json) include pass flags and measured usage. We release correct abstentions only as group totals to keep individual references private. Run `corepack pnpm suite:hidden-report` to reproduce ranks and intervals.
+
+## Frontier 100 · Original OpenAI panel before expansion
+
+December 20, 2026 · [Single models](https://spec-agent-lab.vercel.app/leaderboard) · [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) · [Protocol committed before collection](https://github.com/lcxyalcx/SpecAgent-Lab/blob/8f3e06a15d28879ae06c27c0b1a04e060ade88cf/docs/frontier-100-protocol.md)
+
+**Sol led all three runs.** Sol got 272 of 300 decisions right and Astra got 251. Luna → Sol led the team board at 76.00%. A different team won each run, in order Luna → Sol, Luna → Terra and Luna → Astra.
+
+### 100 tasks, 3 runs
+
+Each entry made 300 decisions. The 50 Chinese and 50 English tasks use different orders. We rank by accuracy over all decisions. Language subsets describe performance on those specific orders. “Always right” counts tasks that passed every run. “Mixed” counts tasks with both a pass and a failure.
+
+| Entry | Rank | Accuracy | Correct per run | Always right | Mixed | Chinese | English | Truncated finals |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sol | 1 | 90.67% | 90 / 89 / 93 | 81% | 18% | 91.33% | 90.00% | 0 |
+| Astra | 2 | 83.67% | 83 / 81 / 87 | 69% | 26% | 86.00% | 81.33% | 0 |
+| Terra | 3 | 74.67% | 71 / 77 / 76 | 56% | 35% | 78.00% | 71.33% | 4 |
+| Luna | 4 | 31.00% | 28 / 34 / 31 | 8% | 47% | 34.67% | 27.33% | 70 |
+| Luna → Sol | 1 | 76.00% | 77 / 75 / 76 | 55% | 38% | 79.33% | 72.67% | 0 |
+| Luna → Terra | 2 | 73.67% | 72 / 79 / 70 | 54% | 36% | 76.00% | 71.33% | 3 |
+| Luna → Astra | 3 | 73.33% | 70 / 72 / 78 | 54% | 38% | 76.67% | 70.00% | 0 |
+
+### How large is the lead?
+
+A win means the first entry answered a task correctly more often than the second. Equal counts are ties. Gaps and intervals are in percentage points.
+
+| Comparison | Gap | Wins / ties / losses | Paired 95% CI | Adjusted for nine pairs | Adjusted permutation p |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Sol − Astra | +7.00 | 24 / 67 / 9 | [+2.33, +11.67] | [+0.67, +14.00] | 0.143 |
+| Luna → Sol − Luna → Terra | +2.33 | 17 / 68 / 15 | [-3.00, +7.67] | [-5.00, +9.67] | 1.000 |
+
+Sol led Astra by 7, 8 and 6 percentage points across runs. The adjusted bootstrap interval stays above zero, while the supplementary permutation test gives an adjusted p of 0.143. The strength of the evidence depends on the assumptions of the test. All three adjusted team intervals include zero.
+
+**How often do the previous leaders split a decision?** On the final edit in Frontier 32, exactly one of Sol and Astra passed 8 of 64 times (12.50%). Here the counts were 19, 26 and 10, or 55/300 (18.33%). With Luna answering first, they split 6/64 (9.38%) and 76/300 (25.33%), respectively. The earlier languages shared catalogs. This panel uses distinct tasks and a different team gate. These rates describe the two panels.
+
+We removed one type of change at a time and recomputed the same gap on the remaining 80 tasks. Positive values favor the first entry.
+
+| Comparison | Omit budget | Omit priorities | Omit load | Omit store | Omit rollback |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Sol − Astra | +5.83 | +8.33 | +8.33 | +7.92 | +4.58 |
+| Luna → Sol − Luna → Terra | +1.67 | +5.83 | +0.42 | +2.08 | +1.67 |
+
+### Cost and latency
+
+Luna → Sol saved 18.76% compared with Sol alone. Mean response time rose from 5.84 to 14.39 seconds and accuracy fell 14.67 percentage points. Most of that gap came from the 134 accepted drafts. Luna got 85 of those right. Sol alone got 127 right on the corresponding tasks and runs. The one-item check missed errors requiring a wider search.
+
+| Entry | Fallbacks | Mean (s) | P95 (s) | USD per 1,000 decisions |
+| --- | ---: | ---: | ---: | ---: |
+| Sol | — | 5.84 | 10.73 | 3.930 |
+| Astra | — | 6.47 | 11.56 | 10.275 |
+| Terra | — | 8.26 | 13.93 | 3.663 |
+| Luna | — | 10.40 | 13.40 | 0.676 |
+| Luna → Sol | 166/300 | 14.39 | 22.93 | 3.193 |
+| Luna → Terra | 171/300 | 15.81 | 26.44 | 3.083 |
+| Luna → Astra | 177/300 | 14.65 | 24.22 | 7.106 |
+
+| Team vs second model alone | Accuracy gap (pp) | Mean time change | Cost change |
+| --- | ---: | ---: | ---: |
+| Luna → Sol vs Sol | -14.67 | +146.51% | -18.76% |
+| Luna → Terra vs Terra | -1.00 | +91.51% | -15.85% |
+| Luna → Astra vs Astra | -10.33 | +126.31% | -30.84% |
+
+The 2,100 decisions involved 2,614 calls with recorded usage. At [standard token prices](https://developers.openai.com/api/docs/pricing), these cost about USD 9.58 including discarded drafts. Five further requests returned HTTP 400 without usage data. Each was retried. Of 309 calls that reached the completion cap, 77 produced final answers and were scored as failures. Mean and P95 use the sum of sequential call times per decision, including network latency. The estimate can differ from the actual bill.
+
+### Task design and analysis
+
+- Each synthetic order has 625 or 1,024 possible kits. Stores apply fees and discounts separately. Ten requests change compatibility, total budget, delivery, load and store constraints. The last change always alters the correct answer. Each of 20 strata has five tasks, crossing two languages, two sizes and five changes. All ten infeasible orders come from a budget cut, limiting what they tell us about abstention in general.
+- Every single model and team made fresh calls. Each request replays all ten user turns and scores only the final code or `NONE`. We used low reasoning effort, a 1,536-token completion limit and up to 24 concurrent jobs. Frontier 32 includes intermediate turns and has a different scoring rule.
+- Teams call Luna first. A truncated answer, `NONE`, a malformed or infeasible kit, or an improvement from any one-item swap triggers an independent answer by the second model. This check has structured access to the order and final constraints, with no access to the reference. It can miss improvements requiring several swaps.
+- We took 20,000 stratified paired bootstrap samples, drawing whole tasks with replacement within each stratum and keeping every entry and repeat together. Percentile intervals for the six single-model pairs and three team pairs use Bonferroni adjustment. They capture variation across tasks conditional on these runs. The combined board is primary. Each stratum has only five tasks, so subgroup results are descriptive.
+- Two supplementary checks leave rankings unchanged. Besides omitting one group at a time, we computed a two-sided permutation test on task-level hit-count differences under within-task label exchangeability, adjusting for nine pairs.
+
+Download the [anonymous records](../public/benchmark/hidden-observations.json) and [results](../public/benchmark/hidden.json). Run `corepack pnpm suite:hidden-report` to reproduce the statistics offline. The orders, reference answers and raw responses remain private.
+
 ## Frontier 32 · Cross-store orders
 
 [English singles](https://spec-agent-lab.vercel.app/leaderboard?run=frontier&tasks=en) · [English teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams&run=frontier&tasks=en) · [Chinese singles](https://spec-agent-lab.vercel.app/leaderboard?run=frontier&tasks=zh) · [Chinese teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams&run=frontier&tasks=zh)

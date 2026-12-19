@@ -59,15 +59,15 @@ function DemoRunFallback({ displayId, locale }: { displayId: string; locale: Loc
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={t("Scenario tools", "工作流工具")}
-        title={t("Run details preview", "运行详情预览")}
+        eyebrow={t("Workflow evaluation", "工作流评测")}
+        title={t("Run preview", "运行预览")}
         description={t("Open a saved run to inspect its conversation, tool calls and scores.", "打开已保存的运行记录，查看对话、工具调用和得分。")}
       />
       <Card>
         <CardContent className="grid gap-3 pt-6 text-sm leading-6 text-muted-foreground">
           <p>
-            {t("Start a run in ", "前往")}<Link className="underline" href="/playground">{t("Playground", "试用台")}</Link>
-            {t(" or try several tasks in ", "运行一个任务，或前往")}<Link className="underline" href="/benchmark">{t("Batch tests", "批量测试")}</Link>{t(".", "对比多个任务。")}
+            {t("Try one task in the ", "在「")}<Link className="underline" href="/playground">{t("Playground", "试用台")}</Link>
+            {t(" or run several in ", "」测试单道题，或在「")}<Link className="underline" href="/benchmark">{t("Batch testing", "批量测试")}</Link>{t(".", "」同时运行多道题。")}
           </p>
           <p className="text-xs">
             {t("Request ID", "请求 ID")} <span className="font-mono">{displayId}</span>
@@ -78,11 +78,11 @@ function DemoRunFallback({ displayId, locale }: { displayId: string; locale: Loc
         <Button asChild variant="outline">
           <Link href="/dashboard">
             <ArrowLeft className="size-4" aria-hidden="true" />
-            {t("Dashboard", "评测结果")}
+            {t("Results", "评测结果")}
           </Link>
         </Button>
         <Button asChild variant="outline">
-          <Link href="/benchmark">{t("Batch tests", "批量测试")}</Link>
+          <Link href="/benchmark">{t("Batch testing", "批量测试")}</Link>
         </Button>
       </div>
     </div>
@@ -181,7 +181,7 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader
-          eyebrow={t("Scenario tools", "工作流工具")}
+          eyebrow={t("Workflow evaluation", "工作流评测")}
           title={t("No saved run found", "未找到运行记录")}
           description={t("The database is not configured, and there is no local file for this run.", "尚未配置数据库，本地也没有这次运行的文件。")}
         />
@@ -199,11 +199,11 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
           <Button asChild variant="outline">
             <Link href="/dashboard">
               <ArrowLeft className="size-4" aria-hidden="true" />
-              {t("Dashboard", "评测结果")}
+              {t("Results", "评测结果")}
             </Link>
           </Button>
           <Button asChild variant="outline">
-            <Link href="/benchmark">{t("Batch tests", "批量测试")}</Link>
+            <Link href="/benchmark">{t("Batch testing", "批量测试")}</Link>
           </Button>
         </div>
       </div>
@@ -214,7 +214,7 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader
-          eyebrow={t("Scenario tools", "工作流工具")}
+          eyebrow={t("Workflow evaluation", "工作流评测")}
           title={t("Database unavailable", "数据库不可用")}
           description={t("Could not read this run from the configured database or find a local copy.", "无法从数据库读取此次记录，也未找到本地副本。")}
         />
@@ -251,7 +251,7 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
   return (
     <div className="flex min-w-0 flex-col gap-6 [overflow-wrap:anywhere]">
       <PageHeader
-        eyebrow={t("Scenario tools", "工作流工具")}
+        eyebrow={t("Workflow evaluation", "工作流评测")}
         title={vm.benchmarkMeta.taskTitle || vm.name}
         description={simulation
           ? t("Lab Sim replay. Latency, token usage and costs are estimates.", "Lab Sim 本地模拟回放。耗时、Token 用量与费用均为估算值。")
@@ -261,13 +261,13 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
             <Button asChild variant="outline" size="sm">
               <Link href={vm.dashboardHref}>
                 <ArrowLeft className="size-4" aria-hidden="true" />
-                {vm.benchmarkMeta.benchmarkId && vm.benchmarkMeta.provider ? t("Back to batch", "返回本批次结果") : t("Dashboard", "评测结果")}
+                {vm.benchmarkMeta.benchmarkId && vm.benchmarkMeta.provider ? t("Back to batch", "返回本批次结果") : t("Results", "评测结果")}
               </Link>
             </Button>
             <Button asChild variant="outline" size="sm">
               <Link href={vm.rerunHref ?? "/benchmark"}>
                 {vm.rerunHref && <RotateCcw className="size-4" aria-hidden="true" />}
-                {vm.rerunHref ? t("Retest this task", "复测此题") : t("Batch tests", "批量测试")}
+                {vm.rerunHref ? t("Retest this task", "复测此题") : t("Batch testing", "批量测试")}
               </Link>
             </Button>
             <Badge variant={statusVariant} className="rounded-md">
@@ -289,7 +289,7 @@ export default async function RunDetailPage({ params }: RunDetailPageProps) {
             )}
             {vm.rerunHref && vm.benchmarkMeta.locale && vm.benchmarkMeta.locale !== locale && (
               <p className="w-full text-sm text-muted-foreground">
-                {t("Retesting uses the current language. Switch to Chinese to repeat the original task.", "复测使用当前界面语言。切换至英文可复测原语言的任务。")}
+                {t("Switch to Chinese to rerun the original prompts.", "要复测英文原题，请先切换到英文。")}
               </p>
             )}
             {vm.rerunHref && vm.routingPolicy === "difficulty" && (

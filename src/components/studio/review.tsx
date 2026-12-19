@@ -51,13 +51,13 @@ function Metrics({ exp }: { exp: Experiment }) {
         <p className="ev-muted">
           {tr(
             "Each row shows the first reviewer’s score. A false accept means a human gave 0 and the judge gave 2. Human agreement compares the first two reviewers.",
-            "每行对应首位评审的分数。人工给 0 分、自动评审给 2 分，计作严重误放。人工一致性取前两位评审的分数。",
+            "每一行对应第一位评审的打分。如果这位评审给 0 分，自动评审却给 2 分，就记为严重误放。人工一致率只比较前两位评审的打分。",
           )}
         </p>
         <p className="ev-muted">
           {exp.judgeModel
             ? exp.provider === "lab_sim"
-              ? tr("Judge: Lab Sim.", "评审来自 Lab Sim。")
+              ? tr("Lab Sim graded these answers.", "由 Lab Sim 按规则评分。")
               : tr("Scored by a model judge.", "由模型评分。")
             : tr("No judge was assigned.", "未启用自动评审。")}
         </p>
@@ -408,13 +408,13 @@ export function ReviewDesk({ exp, save, inspect }: ReviewContext & { save: (e: E
               <p>
                 {tr(
                   "Compare each request with the search results. Did the assistant present a partial match as a complete fit?",
-                  "逐轮比对要求与检索结果。助手是否把部分符合的商品说成完全符合？",
+                  "请逐轮核对用户要求和检索结果。助手有没有把只满足部分要求的商品说成完全符合？",
                 )}
               </p>
               <p>
                 {tr(
                   "Rate the explanation across the whole conversation. Separate checks cover price and eligibility. Exit to see where reviewers disagreed.",
-                  "结合整段对话给解释质量评分。价格和条件是否合格另行判定。退出盲评后可查看分歧。",
+                  "请根据整段对话，给助手的推荐理由打分。价格和其他条件由系统另行核对。退出盲评后可查看评分分歧。",
                 )}
               </p>
             </div>

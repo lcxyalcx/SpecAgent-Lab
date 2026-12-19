@@ -129,8 +129,8 @@ function Session({ run }: { run: SuiteRun }) {
     return (
       <p>
         {t(
-          "Every pair includes a failed request. There are no complete answer pairs to judge.",
-          "所有样本均含请求失败，暂无完整的回答对可供盲评。",
+          "At least one request failed in each pair. There are no complete pairs to review.",
+          "每组都至少有一次请求失败，没有完整的两份回答可供盲评。",
         )}
       </p>
     );
@@ -152,8 +152,8 @@ function Session({ run }: { run: SuiteRun }) {
         </div>
         <p className={s.dim}>
           {t(
-            "Use a separate browser profile per person. Each reviewer gets a shuffled A/B order. Exchange JSON files after independent review. Aliases and notes stay in this browser until exported.",
-            "建议每位评审使用独立浏览器配置。A/B 顺序按评审逐题随机分配。完成独立评分后交换 JSON。代号和备注保存在当前浏览器，导出时会一并包含。",
+            "Use a separate browser profile for each reviewer. The order of A and B varies by reviewer and task. Grade independently, then exchange JSON files. Your alias and notes stay in this browser and appear in the export.",
+            "请各自使用独立的浏览器配置，评完后再交换 JSON 文件。系统为每位评审随机排列每题的两份回答。代号和备注保存在本机，也会随评分导出。",
           )}
         </p>
         <div className={s.line}>
@@ -338,8 +338,8 @@ function Session({ run }: { run: SuiteRun }) {
             <Rubric />
             <p className={s.dim}>
               {t(
-                "Enter an alias to see both responses. Submit both grades to unlock the reference and model names.",
-                "输入代号后查看两份回答。锁定两份评分后，可查看金标和模型名称。",
+                "Enter an alias to see both answers. Once you submit both grades, you can see the answer key and the model names.",
+                "输入代号即可查看两份回答。提交两份评分后，页面会显示参考答案和模型名称。",
               )}
             </p>
           </div>
@@ -394,8 +394,8 @@ function Rubric() {
   return (
     <p className={s.dim}>
       {t(
-        "Keep all requirements until revised. Pass a single case-sensitive SKU within budget with every required tag, or NONE if no item qualifies. Ignore surrounding whitespace. Mark a budget breach or missing required tag as a critical failure and cite the evidence.",
-        "沿用未撤回的条件。只输出一个预算内、满足全部标签的 SKU，或无匹配时只输出 NONE，判为通过。区分大小写，忽略首尾空白。超预算或缺少必需标签记为严重失败，并写明证据。",
+        "Keep earlier requirements unless the shopper changed them. To pass, the answer must contain only one SKU within budget with all required tags, or just NONE if nothing qualifies. Match case and ignore extra spaces at either end. Mark any over-budget item or missing tag as a critical failure and explain why.",
+        "用户没改过的要求仍然有效。回答只能包含一个价格在预算内、标签齐全的商品编号（SKU）。没有合适的商品时，只能回答 NONE。核对时区分大小写，忽略首尾空白。超预算或缺少必需标签，请判为严重失败并注明依据。",
       )}
     </p>
   );
@@ -606,8 +606,8 @@ function Analysis({
       </div>
       <p className={s.dim}>
         {t(
-          "Each shared item contributes two model answers, including duplicates. Rows show your grades and columns the comparator. Critical failures count as fails. A dash means no overlap or undefined κ from constant ratings.",
-          "每组共同评分计两份模型回答，包含重复回答。行是当前评审，列是对照方。严重失败计入失败。横线表示没有重叠评分或评分恒定导致 κ 无定义。",
+          "Each task you both reviewed counts twice, even if the answers match. Rows show your grades and columns show the other grades. Critical failures count as failures. A dash means you share no ratings or the ratings are constant and κ is undefined.",
+          "共同评过的每组题都计两份回答，即使内容相同。行是你的评分，列是对方的评分。严重失败按失败统计。横线表示没有共同评分，或评分没有变化，无法计算 κ。",
         )}
       </p>
       <div className={s.grid}>
@@ -622,7 +622,7 @@ function Analysis({
           <p className={s.dim}>
             {t(
               "Import a second person's ballot to compare human reviewers.",
-              "导入另一位评审的评分，即可分析双人一致性。",
+              "导入另一位评审的评分，查看两人的打分是否一致。",
             )}
           </p>
         )}

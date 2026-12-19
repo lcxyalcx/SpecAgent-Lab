@@ -378,7 +378,7 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
               ) : diff.total <= 1 || diff.interval[0] === diff.interval[1] ? (
                 tr(
                   "Too few tasks or too little variation to estimate an interval.",
-                  "样本或结果差异不足，无法估计区间。",
+                  "题目太少或两组结果变化太小，无法估计置信区间。",
                 )
               ) : (
                 <>
@@ -414,7 +414,7 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
               <p>
                 {tr(
                   "Both the model and the tool changed, so this comparison cannot separate their effects.",
-                  "模型和检索策略同时改变，无法单独归因。",
+                  "模型和检索策略都换了，无法判断各自的影响。",
                 )}
               </p>
             )}
@@ -541,7 +541,7 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
         <p className="ev-foot">
           {tr(
             "pp = percentage points. The interval uses 2,000 paired bootstrap samples. Counts show correct turns out of eligible turns.",
-            "置信区间采用 2,000 次配对自助抽样估计。分项计数为正确轮数 / 适用轮数。",
+            "按题配对抽样 2,000 次，估计置信区间。分项显示答对轮数 / 适用轮数。",
           )}
         </p>
       </Panel>

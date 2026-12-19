@@ -1,9 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Box, Download, Info, Layers, Medal, Trophy } from "lucide-react";
+import { Info } from "lucide-react";
+import { BoardFilters, BoardHeader, useBoardLinks } from "./board-controls";
+import { RankingTable } from "./ranking-table";
+import { HiddenLeaderboard } from "./hidden";
 import { useLocale } from "@/components/locale";
 import { categoryLabels, zhCategoryLabels } from "@/lib/assessment/catalog";
 import type { Locale } from "@/lib/locale";
@@ -22,7 +24,7 @@ import { Trajectory } from "./trajectory";
 import { scoringFor, Weighting } from "./weighting";
 import styles from "./leaderboard.module.css";
 
-type Column = { id: RankMetric; title: string; note: string };
+type Column = { id: RankMetric; title: string; note: string; fixed?: boolean };
 type Scope = "all" | "local" | "api";
 
 function scoreRange(points: number[]) {
@@ -46,13 +48,20 @@ export function Leaderboard({
       ? "legacy"
       : requested === "challenge" || (!requested && search.has("weights"))
         ? "challenge"
-        : "frontier";
+        : requested === "frontier" || requested === "legacy"
+          ? "frontier"
+          : "hidden";
+  const href = useBoardLinks(run);
   const legacy = run === "legacy";
   const frontier = run === "frontier";
   const chosen = search.get("tasks");
   const language = chosen === "en" || chosen === "zh" ? chosen : locale;
   const [scope, setScope] = useState<Scope>("all");
   const [sortBy, sort] = useState<RankMetric>("score");
+  if (run === "hidden") {
+    const tasks = chosen === "en" || chosen === "zh" ? chosen : "all";
+    return <HiddenLeaderboard key={String(teams) + tasks} teams={teams} language={tasks} />;
+  }
   const categories = sortBy.startsWith("category:");
   const scoring = scoringFor(legacy ? "core" : search.get("weights"), frontier);
   const coreOnly = !frontier && scoring.values.overall === 1;
@@ -73,18 +82,6 @@ export function Leaderboard({
   const singleTitle = t("Single models", "单模型榜");
   const teamTitle = t("Model teams", "模型组合榜");
   const labels = locale === "zh" ? zhCategoryLabels : categoryLabels;
-  function href(key: "board" | "run" | "tasks" | "weights", value: string) {
-    const params = new URLSearchParams(search);
-    if (value) params.set(key, value);
-    else params.delete(key);
-    if (key === "run") params.delete("weights");
-    if (key === "weights") params.set("run", run);
-    if (key === "board" && value === "teams" && legacy) {
-      params.delete("weights");
-      params.delete("run");
-    }
-    return "/leaderboard" + (params.size ? "?" + params.toString() : "");
-  }
   const date = models
     .map((row) =>
       (coreOnly ? row.createdAt : (row.weighted?.createdAt ?? row.createdAt)).slice(0, 10),
@@ -152,6 +149,7 @@ export function Leaderboard({
     },
     {
       id: "escalation",
+      fixed: true,
       title: t("Escalated", "升级率"),
       note: t(
         `Share of ${decisions} turns sent to the second model`,
@@ -234,7 +232,7 @@ export function Leaderboard({
   const columns = options.filter(
     ({ id }) => coreOnly || id === sortBy || !["late", "joint", "t10", "contrast"].includes(id),
   );
-  const sortable = options.filter((column) => column.id !== "escalation");
+  const sortable = options.filter((column) => !column.fixed);
   const current = sortable.find((c) => c.id === sortBy) ?? sortable[0];
   const metric = current.id;
   const ranked = rankRows(models, metric);
@@ -244,8 +242,8 @@ export function Leaderboard({
     const gap = scoreRange(ranked.map((r) => valueFor(r, "score")));
     const coreGap = scoreRange(ranked.map((r) => r.overall * 100));
     rankNote = t(
-      `Top to bottom · ${gap} pts (Core alone ${coreGap})`,
-      `首尾差 ${gap} 分（原主测 ${coreGap} 分）`,
+      `First to last · ${gap} pts (Core only ${coreGap})`,
+      `第一名与末名相差 ${gap} 分（仅主测相差 ${coreGap} 分）`,
     );
   }
   const lower = lowerIsBetter(metric);
@@ -256,71 +254,40 @@ export function Leaderboard({
       : 1;
   return (
     <div className={styles.page}>
-      <header className={styles.hero}>
-        <div>
-          <div className={styles.kicker}>
-            <Trophy size={15} />{" "}
-            {frontier ? "Frontier 32" : legacy ? "Core 30" : "Core 30 + Challenge 30"}{" "}
-            <span>/</span> SpecAgent Lab
-          </div>
-          <h1>{t("Model leaderboard", "模型榜单")}</h1>
-          <p>
-            {frontier
+      <BoardHeader
+        run={run}
+        singles={legacy ? archive.length : singles.length}
+        combinations={combinations.length}
+        summary={
+          frontier
+            ? t(
+                "32 cross-store orders · 128 decisions · 32 paired edits",
+                "32 道跨店采购题 · 128 次作答 · 32 组对照",
+              )
+            : legacy
               ? t(
-                  "32 cross-store orders · 128 decisions · 32 paired edits",
-                  "32 道跨店组合采购题 · 128 轮决策 · 32 组对照",
+                  "30 shopping tasks · 300 main turns · 30 contrast pairs",
+                  "30 道购物题 · 300 轮主测 · 30 组对照",
                 )
-              : legacy
-                ? t(
-                    "30 shopping tasks · 300 main turns · 30 contrast pairs",
-                    "30 道购物任务 · 300 轮主测 · 30 组对照",
-                  )
-                : t(
-                    "300 core turns · 90 advanced turns · 30 advanced pairs",
-                    "300 轮原主测 · 90 轮进阶题 · 30 组进阶对照",
-                  )}
-          </p>
-        </div>
-        <div className={styles.actions}>
-          <Rules language={language} legacy={legacy} scoring={scoring} />
-          <button
-            className={styles.action}
-            disabled={!ranked.length}
-            onClick={() => csv(ranked, metric, language, scoring)}
-          >
-            <Download size={16} />
-            {t("Export CSV", "导出 CSV")}
-          </button>
-        </div>
-      </header>
-
-      <nav className={styles.boards} aria-label={t("Leaderboards", "榜单类型")}>
-        <Link href={href("board", "")} scroll={false} aria-current={!teams ? "page" : undefined}>
-          <Box size={18} aria-hidden />
-          {singleTitle}
-          <span aria-hidden>{legacy ? archive.length : singles.length}</span>
-        </Link>
-        <Link
-          href={href("board", "teams")}
-          scroll={false}
-          aria-current={teams ? "page" : undefined}
-        >
-          <Layers size={19} aria-hidden />
-          {teamTitle}
-          <span aria-hidden>{combinations.length}</span>
-        </Link>
-      </nav>
+              : t(
+                  "300 core turns · 90 advanced turns · 30 advanced pairs",
+                  "300 轮主测 · 90 轮进阶题 · 30 组进阶对照",
+                )
+        }
+        rules={<Rules language={language} legacy={legacy} scoring={scoring} />}
+        download={ranked.length ? () => csv(ranked, metric, language, scoring) : undefined}
+      />
       <section className={styles.panel} aria-label={teams ? teamTitle : singleTitle}>
         {teams && (
           <p className={styles.routing}>
             {frontier
               ? t(
-                  "Luna goes first. The second model answers independently from turn 6 onward, or earlier if Luna returns NONE or an invalid bundle code.",
-                  "Luna 先答。第 6 轮起，或此前 Luna 返回 NONE 或无效组合码时，第二个模型独立重答。",
+                  "Luna answers first. At turn 4, the second model takes over for NONE or invalid codes. At turns 7 and 10 and after the edit, it always answers independently.",
+                  "Luna 先答。第 4 轮只有在 Luna 返回 NONE 或组合码无效时才调用第二个模型。第 7 轮、第 10 轮和改题都由第二个模型独立重答。",
                 )
               : t(
-                  "Luna answers first. The second model answers independently from turn 6 onward, or earlier if Luna gives no catalog SKU.",
-                  "Luna 先答。第 6 轮起，或前五轮未返回目录内商品编号时（含 NONE），第二个模型独立重答。",
+                  "Luna answers first. In the first five turns, the second model takes over if Luna gives no valid product ID. From turn 6 it always answers independently.",
+                  "Luna 先答。前五轮若未给出目录中的商品编号（含返回 NONE），由第二个模型重答。第 6 轮起，每轮都由第二个模型独立重答。",
                 )}
           </p>
         )}
@@ -333,33 +300,13 @@ export function Leaderboard({
               {t("By category", "分品类")}
             </button>
           </div>
-          <div className={styles.filters}>
-            <label>
-              {t("Tasks", "题目语言")}
-              <select
-                value={language}
-                onChange={(e) =>
-                  window.history.replaceState(null, "", href("tasks", e.target.value))
-                }
-              >
-                <option value="zh">{t("Chinese", "中文")}</option>
-                <option value="en">{t("English", "英文")}</option>
-              </select>
-            </label>
-            <label>
-              {t("Runs", "评测批次")}
-              <select
-                value={run}
-                onChange={(e) => {
-                  window.history.replaceState(null, "", href("run", e.target.value));
-                  if (!categories) sort("score");
-                }}
-              >
-                <option value="frontier">Frontier 32</option>
-                <option value="challenge">Core + Challenge 30</option>
-                {!teams && <option value="legacy">{t("Legacy runs", "历史实测")}</option>}
-              </select>
-            </label>
+          <BoardFilters
+            run={run}
+            language={language}
+            onRunChange={() => {
+              if (!categories) sort("score");
+            }}
+          >
             {legacy && (
               <label>
                 {t("Runtime", "运行环境")}
@@ -370,7 +317,7 @@ export function Leaderboard({
                 </select>
               </label>
             )}
-          </div>
+          </BoardFilters>
         </div>
         {!legacy && (
           <Weighting
@@ -417,84 +364,34 @@ export function Leaderboard({
             )}
           </span>
         </div>
-        <table className={styles.table} data-teams={teams} data-columns={columns.length}>
-          <thead>
-            <tr>
-              <th scope="col">{t("Rank", "排名")}</th>
-              <th scope="col">
-                {teams ? t("First → second model", "首答模型 → 升级模型") : t("Model", "模型")}
-              </th>
-              {columns.map((c) => (
-                <th
-                  key={c.id}
-                  scope="col"
-                  aria-sort={metric === c.id ? (lower ? "ascending" : "descending") : undefined}
-                >
-                  {c.id === "escalation" ? (
-                    <span title={c.note}>{c.title}</span>
-                  ) : (
-                    <button onClick={() => sort(c.id)} title={c.note}>
-                      {c.title}
-                      {metric === c.id && (lower ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
-                    </button>
-                  )}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {ranked.map((row) => (
-              <tr key={row.model}>
-                <td className={styles.rank}>
-                  <span data-place={row.rank}>
-                    {row.rank <= 3 && <Medal size={18} aria-hidden />}
-                    {row.rank}
-                  </span>
-                </td>
-                <th scope="row">
-                  <Model
-                    row={row}
-                    entry={series[row.model]}
-                    labels={labels}
-                    scoring={scoring}
-                    language={language}
-                    reference={
-                      teams ? singles.find((r) => r.model === row.live?.models[1]) : undefined
-                    }
-                  />
-                </th>
-                {columns.map((c) => {
-                  const score = valueFor(row, c.id);
-                  const active = metric === c.id;
-                  return (
-                    <td key={c.id} data-active={active}>
-                      <span className={styles.cellLabel}>{c.title}</span>
-                      <strong
-                        style={
-                          categories && !active
-                            ? { backgroundColor: "rgba(93, 132, 109, " + score * 0.2 + ")" }
-                            : undefined
-                        }
-                      >
-                        {frontier && (c.id === "latency" || c.id === "p95")
-                          ? Math.round(score)
-                          : display(score, c.id)}
-                      </strong>
-                      {active && (
-                        <span aria-hidden className={styles.track}>
-                          <i style={{ width: (score / scale) * 100 + "%" }} />
-                        </span>
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <RankingTable
+          rows={ranked}
+          teams={teams}
+          columns={columns}
+          metric={metric}
+          lower={lower}
+          sort={sort}
+          scale={scale}
+          heatmap={categories}
+          keyFor={(row) => row.model}
+          value={valueFor}
+          format={(score, id) =>
+            frontier && (id === "latency" || id === "p95") ? Math.round(score) : display(score, id)
+          }
+          model={(row) => (
+            <Model
+              row={row}
+              entry={series[row.model]}
+              labels={labels}
+              scoring={scoring}
+              language={language}
+              reference={teams ? singles.find((r) => r.model === row.live?.models[1]) : undefined}
+            />
+          )}
+        />
         {!models.length && (
           <p className={styles.empty}>
-            {t("No complete runs for this selection.", "当前筛选条件下暂无完整实测。")}
+            {t("No complete runs for this selection.", "没有符合筛选条件的完整记录。")}
           </p>
         )}
         <div className={styles.foot}>
@@ -502,17 +399,17 @@ export function Leaderboard({
           <span>
             {legacy
               ? t(
-                  "Open a model for the original run. Compare times within the same runtime.",
-                  "点击模型名查看原始记录。比较耗时请筛选相同的运行环境。",
+                  "Select a model to view its original results. Compare times within the same runtime.",
+                  "点击模型名可查看原始记录。比较耗时前，请先选择同一运行环境。",
                 )
               : t(
-                  `Timing, calls and cost cover ${decisions} turns. Prices use standard API rates per 1,000 turns without cache discounts. Time includes network latency.`,
-                  `耗时、调用和费用统计 ${decisions} 轮。按 API 标准单价估算每千轮费用，不计缓存折扣。耗时含网络延迟。`,
+                  `Measured over ${decisions} turns. Times include network delays. Costs use standard API rates per 1,000 turns without cache discounts.`,
+                  `共统计 ${decisions} 轮，耗时含网络延迟。每千轮费用按 API 标准价格估算，不计缓存折扣。`,
                 )}
             {teams &&
               t(
                 " Open a team to compare it with the second model alone.",
-                "点击组合名可与第二个模型单独运行时对比。",
+                "点击组合名，可查看与第二个模型单独作答时的差距。",
               )}
           </span>
         </div>

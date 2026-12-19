@@ -134,21 +134,21 @@ export function TaskReview({ pairs, demo, single, labels, routingPolicy, quality
         </div>
       )}
       <div className="ev-foot">
-        {demo ? t("Run and save the sample tasks to open individual turns. ", "运行并保存示例题后即可逐轮回看。") :
-          t("Open a score for the full run or a turn for the decision. ", "点击得分查看完整运行，点击轮次查看当轮决策。")}
+        {demo ? t("Run and save the sample tasks to open individual turns. ", "运行并保存示例题后，可逐轮查看详情。") :
+          t("Open a score for the full run or a turn for the decision. ", "点击得分查看完整对话，点击轮次查看当轮处理过程。")}
         {external && t("Tasks outside the library can be rerun from their original task file. ",
-          "独立题集请使用原始题目文件复跑。")}
+          "题库外的任务请用原始题目文件复测。")}
         {!!ids.length && (capabilityRouting
           ? t("Retesting selects task IDs only. Choose a live provider and Capability routing.",
-            "复测只带入题号。请配置真实模型服务并选择「胜任判断与双模型质检」。")
+            "复测只保留题号。请配置真实模型服务并选择「胜任判断与双模型质检」。")
           : qualityGate
           ? t("Retesting selects task IDs only. Choose a live provider and Quality-gated routing.",
-            "复测只带入题号。请配置真实模型服务并选择「质检动态路由」。")
+            "复测只保留题号。请配置真实模型服务并选择「质检动态路由」。")
           : routingPolicy === "difficulty"
           ? t("Retesting selects these task IDs only. Configure a live provider and enable difficulty routing in the batch settings.",
-            "复测只带入题号。请在批量测试中配置真实模型服务并勾选按难度路由。")
+            "复测只保留题号。请在批量测试中配置真实模型服务并勾选按难度路由。")
           : t("Retesting selects the visible task IDs in the current library. Review the language and model settings before starting.",
-            "复测会在当前题库中选中筛选出的题号。开始前请核对语言和模型配置。"))}
+            "复测会选中筛选后仍在题库中的题目。开始前请核对语言和模型设置。"))}
       </div>
     </Panel>
   );

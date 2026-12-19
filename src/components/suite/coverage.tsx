@@ -60,20 +60,20 @@ export function Coverage() {
     <div className={css.root}>
       <section className={css.sheet}>
         <div className={css.heading}>
-          <h2>{t("Skill tree & coverage", "能力树与覆盖矩阵")}</h2>
+          <h2>{t("Skill coverage by collection", "各题集考查的能力")}</h2>
           <span className={css.legend}>
             <span>
-              <i /> {t("Core tasks with gold answers", "核心集 · 逐轮金标")}
+              <i /> {t("Core 30 · Answer keys", "核心集 · 每轮附参考答案")}
             </span>
             <span>
-              <i /> {t("Design coverage", "其他题集 · 设计覆盖")}
+              <i /> {t("Other tasks · Skill tags", "其他题集 · 能力标签")}
             </span>
           </span>
         </div>
         <p className={css.note}>
           {t(
-            "Select a skill, collection or count to inspect tasks. Each task counts once per skill, including its contrast.",
-            "点击能力、题集或数字查看题目。同一道题在每项能力中只计一次，含最小对照。",
+            "Select a skill, collection or number to see the tasks. A task and its follow-up count once for each skill they test.",
+            "点击能力名称、题集或数字查看题目。原题和对照题合并统计，每项能力只计一次。",
           )}
         </p>
         <label className={css.compact}>
@@ -164,8 +164,8 @@ export function Coverage() {
             </>
           ) : (
             t(
-              "Darker cells cover a higher share of the collection. The core SKU test excludes planning and tool use.",
-              "颜色越深，覆盖该能力的题目在本列占比越高。核心集的 SKU 选择测试暂不评估规划和工具调用。",
+              "Darker shading means a larger share of that collection tests the skill. Core 30 checks product choices and excludes planning and tool use.",
+              "颜色越深，考查这项能力的题目在该题集中占比越高。核心集只看选品结果，不评估规划和工具调用。",
             )
           )}
         </p>
@@ -284,7 +284,7 @@ function TaskDetail({ task, skill }: { task: IndexedTask; skill?: Skill }) {
       {index > 0 && (
         <details key={index} className={css.prior}>
           <summary>
-            {t("Earlier turns", "此前用户输入")} · {index}
+            {t("Earlier turns", "前几轮提问")} · {index}
           </summary>
           <ol>
             {prompts.slice(0, index).map((prompt, i) => (
@@ -301,8 +301,8 @@ function TaskDetail({ task, skill }: { task: IndexedTask; skill?: Skill }) {
           <p>{task.rubric}</p>
           <p className={css.note}>
             {t(
-              "Design coverage only. This task is outside Core 30.",
-              "仅计入能力设计覆盖，未纳入核心 30 题的模型对照。",
+              "This task counts toward skill coverage only. Core 30 scores exclude it.",
+              "这道题仅用于统计能力覆盖范围，不计入核心集得分。",
             )}
           </p>
         </div>
@@ -326,7 +326,7 @@ function GoldDetail({ gold, previous }: { gold: Probe; previous?: Probe }) {
     : [];
   return (
     <div className={css.gold}>
-      <h4>{t("Gold answer & checks", "逐轮金标与验收点")}</h4>
+      <h4>{t("Answer key & checks", "本轮参考答案与评分标准")}</h4>
       <p className={css.meta}>{gold.skills.map((key) => skills[key].name).join(" · ")}</p>
       {!!delta.length && (
         <p className={css.delta}>
@@ -340,7 +340,7 @@ function GoldDetail({ gold, previous }: { gold: Probe; previous?: Probe }) {
       </ul>
       <details className={css.prior}>
         <summary>
-          {t("Catalog evidence", "目录证据")} · {gold.catalog.length}
+          {t("Check against the catalog", "核对商品目录")} · {gold.catalog.length}
         </summary>
         {gold.catalog.map((item) => {
           const missing = tags.filter((tag) => !item.tags.includes(tag));

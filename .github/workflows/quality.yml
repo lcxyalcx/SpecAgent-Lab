@@ -32,6 +32,7 @@ jobs:
           pnpm suite:weighted
           pnpm suite:frontier-export
           pnpm suite:frontier-report
+          pnpm suite:hidden-report
           git diff --exit-code -- public/benchmark
       - run: pnpm run eval --split dev
       - run: pnpm run eval --split holdout

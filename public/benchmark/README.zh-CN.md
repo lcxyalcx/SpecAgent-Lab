@@ -2,9 +2,30 @@
 
 [English](README.md) · [项目首页](../../README.zh-CN.md) · [实验报告](../../docs/zh/core-30.md)
 
+## Frontier 100 · 隐藏测试集
+
+[单模型榜](https://spec-agent-lab.vercel.app/leaderboard)和[模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?board=teams)默认显示中英合计成绩。两种语言各有 50 道独立的跨店采购题。每题的最后一次变更都会改变最优选择。模型一次读完十轮用户要求，只提交最后的组合码，无解时回答 `NONE`。
+
+| 设计 | 说明 |
+| --- | --- |
+| 任务规模 | 每题 4 组各 5 个选项，或 5 组各 4 个选项。满足约束前分别有 625、1,024 种组合。 |
+| 最后一次变更 | 调整预算、交换价格与送达时间的优先级、收紧载荷、禁用一家店、恢复原条件，各 20 题。 |
+| 校验 | [生成器](../../scripts/hidden/tasks.ts)随机生成新目录。[第二套程序](../../scripts/hidden/verify.ts)从可见题面重新求解第 9、10 轮，合计枚举 164,900 个组合。10 题最终无解。 |
+| 计分 | 每题每次等权，正常结束且答案精确匹配得 1 分。截断计错。模型组合只评最终答案，计入首答与重答的时间和费用。 |
+
+本批题面、金标与原始回答保存在本地。首次请求前已提交[协议与题集指纹](../../docs/frontier-100-protocol.md)。[匿名逐次记录](hidden-observations.json)保留分层标签、答题对错、每次调用的模型、耗时、token 数和结束状态。运行 `corepack pnpm suite:hidden-report` 可离线重算[双榜与统计区间](hidden.json)。公开数据支持复核排名，逐题复判须使用私有题集。详见[实测报告](../../docs/zh/leaderboard.md)。
+
+### 同厂商与跨厂商对照
+
+总榜有 12 个单模型和 9 个组合，每个配置完整作答三次。OpenAI 采用低推理强度。并行科技接口请求关闭思考，实际行为取决于模型实现。两批均请求最多 1,536 个输出 token。用量包含被替换的首答，未核实的价格记为缺失。首答触发重答的原因和回答无解的次数只发布汇总。
+
+GLM-4.5-AirX 和 Qwen3.8-Flash 分别搭配 GLM-5.2 与 Qwen3.8-Max。比较对角线的同厂组合与另外两组跨厂组合，每侧 600 次决策。按整题保留四个配置和三次复测，得到正确率、兜底率、耗时和 token 用量差值的探索性区间。[组合对照](https://spec-agent-lab.vercel.app/leaderboard?board=teams#vendor-comparison) · [原 OpenAI 批次](hidden-openai.json)
+
+同样四组搭配另测 30 道公开单件选购题的最后一轮，每题中英文各答三次。首答须正常结束并选中预算内的在售商品，否则触发兜底。最终按全部要求判分。用 [720 次决策记录](core-vendor-observations.json)重算 [Core 30 对照结果](core-vendor.json)时，每题的两种语言一起抽样。这部分成绩不计入 Frontier 100。
+
 ## Frontier 32 · 跨店组合采购
 
-[单模型榜](https://spec-agent-lab.vercel.app/leaderboard?tasks=zh)和[模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?board=teams&tasks=zh)默认显示 `frontier-32-v1` 独立实测。协议为 `bundle-low-v1`，推理强度 low，输出上限 1,536 token（含推理）。可通过评测批次切换回早期榜单。
+[单模型榜](https://spec-agent-lab.vercel.app/leaderboard?run=frontier&tasks=zh)和[模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?board=teams&run=frontier&tasks=zh)保留 `frontier-32-v1` 独立实测。协议为 `bundle-low-v1`，推理强度 low，输出上限 1,536 token（含推理）。
 
 32 道模拟订单各有十轮用户需求和一次单条件追加修改。三家店提供多组商品，每组恰选一项。每家店商品小计达门槛减免一次，再加该店费用一次。整套需同时满足总载荷、最慢到货时间、店铺与不兼容条件。按指定顺序比较价格与速度，仍并列时取组合码字典序最小者。按组号顺序只输出选项字母，无解返回 `NONE`。
 

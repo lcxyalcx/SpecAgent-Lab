@@ -13,6 +13,7 @@ import { cap, labelFor, models, policyVersion, prices, protocol } from "@/lib/su
 import { challengeHeader, frontierHeader } from "@/lib/suite/current-record";
 import type { LeaderRow } from "@/lib/suite/leaderboard";
 import { CallEvidence } from "./call-evidence";
+import { ModelMarks } from "./model-marks";
 import { cloud, display, type Series } from "./labels";
 import { Breakdown, type Scoring } from "./weighting";
 import styles from "./leaderboard.module.css";
@@ -25,15 +26,15 @@ function FrontierRules({ scoring }: { scoring: Scoring }) {
       <p>
         <b>{t("Ability score · 100 points", "能力分 · 满分 100 分")}</b>
         {t(
-          `Turn 4 counts for ${Math.round(overall * 100)}%, turn 7 for ${Math.round(advanced * 100)}% and joint pass for ${Math.round(paired * 100)}%. We change one requirement after turn 10. Joint pass requires both answers to be correct. Each component covers 32 tasks. Each category uses four tasks with the same weights.`,
-          `第 4 轮通过率占 ${Math.round(overall * 100)}%，第 7 轮占 ${Math.round(advanced * 100)}%，末轮双过占 ${Math.round(paired * 100)}%。第 10 轮之后只改一个条件，两次都答对才算双过。三项各评 32 题。每个品类 4 题，沿用相同权重。`,
+          `Turn 4 counts for ${Math.round(overall * 100)}%, turn 7 for ${Math.round(advanced * 100)}% and joint pass for ${Math.round(paired * 100)}%. Joint pass requires correct answers both before and after a single change at turn 10. We use the same weights for all 32 tasks and for each category’s four tasks.`,
+          `第 4 轮通过率占 ${Math.round(overall * 100)}%，第 7 轮占 ${Math.round(advanced * 100)}%，末轮双过占 ${Math.round(paired * 100)}%。第 10 轮之后只改一个条件，两次都答对才算双过。共 32 题，每个品类 4 题，权重相同。`,
         )}
       </p>
       <p>
         <b>{t("Cross-store orders", "跨店组合采购")}</b>
         {t(
           "Select one item per group. Apply each store’s discount and fee once. Check the total price, combined load, latest arrival, store limits and compatibility. Return the best feasible bundle under the current priority, using its letters in group order, or NONE if no bundle qualifies.",
-          "每组商品各选一项。各店分别计算满减和费用，再核对总价、总载荷、最晚到货时间、店铺限制和兼容条件。按最新优先级选最优可行组合，按组号顺序连接字母作为组合码。无解答 NONE。",
+          "每组商品选一件，按店铺分别计算满减和费用。先核对总价、载荷、送达时间、店铺和兼容性，再按用户最新的偏好选出最佳组合。按组号依次写出所选商品的字母，无解时答 NONE。",
         )}
       </p>
       <p>
@@ -42,14 +43,14 @@ function FrontierRules({ scoring }: { scoring: Scoring }) {
         </b>
         {t(
           "Luna answers first. At turn 4 we keep any correctly formed bundle code, even if the bundle fails a constraint. NONE or a malformed code triggers the second model. At turn 7, turn 10 and the edit, the second model always answers independently. Only the original input is passed on. We grade the last answer and count truncation as a failure.",
-          "Luna 先答。第 4 轮若返回目录中的组合码，即使违反条件也保留。若返回 NONE 或无效组合码，交给第二个模型。第 7 轮、第 10 轮和改题均由第二个模型独立重答。它只看原始输入。按最终回答评分，截断计为失败。",
+          "Luna 先答。第 4 轮只核对组合码，若在目录中就保留，即使不符合采购条件。返回 NONE 或无效组合码时才交给第二个模型。第 7 轮、第 10 轮和改题都由第二个模型根据原题独立重答。只评最终答案，截断算错。",
         )}
       </p>
       <p>
         <b>{t("Raw pass rate and efficiency", "原始通过率与效率")}</b>
         {t(
           `The raw pass rate counts all 128 decisions equally. Timing and cost always cover those 128 decisions. We use low reasoning effort, a ${frontierHeader.shape.maxTokens.value}-token completion limit including reasoning and up to 24 concurrent decisions. Times include all sequential calls and the network. Costs use standard API rates for all tokens without cache discounts. Neither affects the score.`,
-          `原始通过率按全部 128 轮等权计算。耗时和费用也始终统计这 128 轮。推理强度为 low，含推理在内输出上限为 ${frontierHeader.shape.maxTokens.value} token，最多并发 24 个决策。耗时含网络及全部串行调用，费用按全部 token 和标准单价估算，不计缓存折扣。二者不计入能力分。`,
+          `原始通过率、耗时和费用均统计全部 128 轮，每轮权重相同。推理强度为 low，输出上限为 ${frontierHeader.shape.maxTokens.value} token（含推理），最多同时处理 24 轮。耗时含网络延迟和全部串行调用。费用按标准单价估算，不计缓存折扣。耗时和费用不影响得分。`,
         )}
       </p>
     </>
@@ -99,8 +100,8 @@ export function Rules({
                   <p>
                     <b>{t("Challenge 30 · Volume orders", "进阶题 · 30 道批量采购任务")}</b>
                     {t(
-                      "Each order requires one SKU. Check tags, stock and delivery. Apply any qualifying discount once to the subtotal, then add shipping once. Select the cheapest or fastest eligible offer as requested, or NONE. Advanced covers turns 3, 5 and 8 across 90 decisions. Joint pass requires a correct answer both at turn ten and after one edit, across 30 pairs.",
-                      "整单只选一款商品。核对标签、库存和送达时限，单价乘数量达到门槛时减免一次，再加一次运费。按当前要求选预算内最便宜或最快的合格款，无解答 NONE。进阶通过率统计第 3、5、8 轮，共 90 轮。进阶双过统计第十轮及其改题均正确的比例，共 30 对。",
+                      "Each bulk order uses a single product. Models check tags, stock, discounts, shipping and delivery before choosing the cheapest or fastest eligible offer, or NONE. The advanced score covers 90 answers at turns 3, 5 and 8. Joint pass counts how often both answers are correct before and after an edit to turn 10, across 30 pairs.",
+                      "整单只选一款商品。核对标签、库存和送达时限，按总货款计算一次满减，再加运费。根据用户要求，从符合条件的商品中选价格最低或到货最快的款式，无解时答 NONE。进阶通过率统计第 3、5、8 轮，共 90 轮。进阶双过统计第十轮及其改题均正确的比例，共 30 对。",
                     )}
                   </p>
                 </>
@@ -154,7 +155,7 @@ export function Rules({
                     <b>{t("Time and cost", "耗时与费用")}</b>
                     {t(
                       `The current selection covers ${scoring.decisions} turns. We count all 300 Core main turns when Core has weight and all 150 Challenge turns when either advanced measure has weight. Times include the network, routing and sequential calls. Escalation counts turns with a second call. Estimated USD per 1,000 turns uses all measured tokens at standard rates without cache discounts. Actual charges may differ.`,
-                      `当前统计 ${scoring.decisions} 轮。原主测有权重时计入原主测 300 轮，任一进阶项有权重时计入全部进阶 150 轮。耗时包含网络、路由和串行调用。升级率表示调用第二个模型的回合占比。以全部调用的实测 token 数按标准单价估算每千轮费用，不计缓存折扣，实际账单可能不同。`,
+                      `当前统计 ${scoring.decisions} 轮。主测权重高于 0 时，计入全部 300 轮主测。任一进阶项权重高于 0 时，计入全部 150 轮进阶题。耗时包含网络、路由和串行调用。升级率表示调用第二个模型的回合占比。以全部调用的实测 token 数按标准单价估算每千轮费用，不计缓存折扣，实际账单可能不同。`,
                     )}
                   </p>
                 </>
@@ -184,8 +185,8 @@ export function Rules({
           )}
           <p>
             {t(
-              "We rank complete runs by unrounded scores. Exact ties share a place and skip the next rank. Small gaps may be sampling noise.",
-              "仅收录完整实测，按未舍入值排序。同分并列，后续名次顺延。小差异可能源于抽样波动。",
+              "We rank complete runs before rounding scores. If two models tie for first, the next ranks third. Small gaps may reflect sampling variation.",
+              "榜单只收录完整记录，按四舍五入前的得分排序。两款模型并列第一时，下一名排第三。小幅分差可能来自抽样波动。",
             )}
           </p>
           <div className={styles.links}>
@@ -345,6 +346,7 @@ export function Model({
   return (
     <Dialog>
       <DialogTrigger className={styles.model} aria-label={t("Inspect ", "查看 ") + entry.name}>
+        <ModelMarks name={entry.name} />
         <span>
           <b>{entry.name}</b>
           <ChevronRight size={14} />
@@ -355,7 +357,10 @@ export function Model({
         </small>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]">
-        <DialogTitle className="pr-5 leading-snug">{entry.name}</DialogTitle>
+        <DialogTitle className={styles.modelHeading}>
+          <ModelMarks name={entry.name} />
+          {entry.name}
+        </DialogTitle>
         <DialogDescription className="break-all">
           {row.model} · {row.createdAt.slice(0, 10)}
         </DialogDescription>

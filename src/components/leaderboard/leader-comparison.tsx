@@ -46,7 +46,7 @@ export function LeaderComparison({
       <DialogContent className="sm:max-w-lg max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]">
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>
-          {t("Frontier 32 · Where the score gap comes from", "Frontier 32 · 分项对总分差的贡献")}
+          {t("Frontier 32 · Where the score gap comes from", "Frontier 32 · 各项分差")}
         </DialogDescription>
         <div className={styles.contenders}>
           {[first, second].map((row, index) => (
@@ -85,8 +85,8 @@ export function LeaderComparison({
         </table>
         <p className="text-xs leading-relaxed text-stone-600">
           {t(
-            "Each contribution is A’s pass rate minus B’s, multiplied by the allotted points. A pair counts once, only when both answers pass. Small gaps over 32 tasks may vary between runs.",
-            "分差取 A 和 B 的通过率之差乘以该项满分。末轮和改题同时答对才计一组。样本仅 32 题，较小的差距可能随复测改变。",
+            "Each row shows A’s pass rate minus B’s, multiplied by the points available. A pair earns credit only if both answers pass. Small gaps may shift between runs.",
+            "每项分差等于 A 与 B 的通过率之差乘以该项满分。末轮和改题都答对才算通过。只有 32 道题，复测时小幅差距可能发生变化。",
           )}
         </p>
         <FrontierEvidence first={first} second={second} scoring={scoring} />

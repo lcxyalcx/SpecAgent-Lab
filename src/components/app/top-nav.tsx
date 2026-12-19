@@ -12,7 +12,7 @@ export const legacyLinks = [
   { href: "/playground", label: "Playground", zhLabel: "试用台" },
   { href: "/benchmark", label: "Batch testing", zhLabel: "批量测试" },
   { href: "/dashboard", label: "Results", zhLabel: "评测结果" },
-  { href: "/runs/demo-run", label: "Sample run", zhLabel: "运行示例" },
+  { href: "/runs/demo-run", label: "Run preview", zhLabel: "运行预览" },
 ];
 
 export function getLegacyLinks(locale: Locale = "en") {
@@ -33,7 +33,7 @@ export function TopNav() {
           SpecAgent <em>Lab</em>
         </Link>
         <nav
-          aria-label={t("Workflow tools", "工作流工具")}
+          aria-label={t("Main navigation", "主导航")}
           className="order-3 flex w-full flex-wrap gap-1 text-sm lg:order-2 lg:w-auto"
         >
           {getLegacyLinks(locale).map(({ href, label }) => (

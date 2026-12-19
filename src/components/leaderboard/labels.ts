@@ -137,14 +137,25 @@ export function csv(
     row.createdAt,
     row.file,
   ]);
+  downloadCsv(`${frontier ? "frontier-32" : "core-30"}-${language}-${board}-leaderboard.csv`, [
+    header,
+    ...lines,
+  ]);
+}
+
+export function downloadCsv(filename: string, rows: (string | number | undefined | null)[][]) {
+  const cell = (value: string | number | undefined | null) => {
+    const s = String(value ?? "");
+    return /[",\r\n]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s;
+  };
   const url = URL.createObjectURL(
-    new Blob([[header, ...lines].map((arr) => arr.join(",")).join("\r\n") + "\r\n"], {
+    new Blob([rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n"], {
       type: "text/csv;charset=utf-8",
     }),
   );
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${frontier ? "frontier-32" : "core-30"}-${language}-${board}-leaderboard.csv`;
+  link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

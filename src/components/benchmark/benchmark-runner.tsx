@@ -90,23 +90,23 @@ function getModeCards(locale: Locale, routed: boolean, qualityGate: boolean, cap
       title: names.baseline,
       description: routed
         ? t("The large model answers every turn.", "每轮都由大模型直接回答。")
-        : t("One model handles every turn.", "由同一个模型完成所有轮次。"),
+        : t("One model handles every turn.", "每轮都由同一个模型回答。"),
     },
     {
       value: "draft_verifier" as const,
       title: names.draft_verifier,
       description: capabilityRouting ? t(
-        "Choose the initial model before each answer. Check either model’s answer and recheck any large-model retry.",
-        "生成前判断小模型能否胜任。大小模型首答都要质检，大模型重答后再复检。",
+        "The router selects a model for each turn. Both the first answer and any large-model retry get checked.",
+        "每轮先判断小模型能否胜任。无论由谁回答，都先检查一遍。没通过时由大模型重答，再检查一次。",
       ) : qualityGate ? t(
         "Route by difficulty, then check small-model answers. The large model retries flagged turns.",
-        "先按难度分配，再检查小模型回答。发现问题时，由大模型重答。",
+        "按难度选模型。小模型的回答没通过检查时，由大模型重答。",
       ) : routed ? t(
-        "The small model handles simple turns, the large one handles complex turns and uncertain drafts get a review.",
-        "简单轮次由小模型直答，复杂轮次由大模型直答，不确定时再校验草稿。",
+        "The small model handles easy turns and the large model handles hard ones. For borderline cases, the large model reviews the draft.",
+        "简单问题交给小模型，复杂问题交给大模型。难度不明时，先起草再校验。",
       ) : t(
         "A second model reviews drafts when needed.",
-        "先起草回答，必要时交给校验模型复核。",
+        "先起草，必要时交给校验模型复核。",
       ),
     },
   ];
@@ -154,7 +154,7 @@ function getExperimentPacks(locale: Locale): ExperimentPack[] {
     {
       id: "stress",
       label: t("Challenge", "挑战"),
-      description: t("Four tasks with complex constraints.", "四道包含复杂限制条件的高难度任务。"),
+      description: t("Four tasks with complex constraints.", "四道需要同时满足多项条件的难题。"),
       taskIds: getBenchmarkTasks()
         .filter((task) => task.difficulty === "hard")
         .slice(0, 4)
@@ -405,7 +405,7 @@ export function BenchmarkRunner({
             <CardDescription>
               {t(
                 `Select up to ${MAX_BENCHMARK_TASKS} tasks. Changing filters clears any tasks hidden by the new filter.`,
-                `最多选择 ${MAX_BENCHMARK_TASKS} 道题。更改筛选条件后，会取消选择不再显示的题目。`,
+                `最多选 ${MAX_BENCHMARK_TASKS} 道题。更改筛选条件后，隐藏的题目会自动取消勾选。`,
               )}
             </CardDescription>
           </CardHeader>
@@ -527,7 +527,7 @@ export function BenchmarkRunner({
             <CardDescription>
               {t(
                 "Run one workflow or compare both on the same tasks.",
-                "可单独运行，也可用相同任务比较两种工作流。",
+                "选一种流程单独测试，或选两种流程逐题对比。",
               )}
             </CardDescription>
           </CardHeader>
@@ -570,7 +570,7 @@ export function BenchmarkRunner({
                   setErrorMessage(null);
                 }}
               />
-              {t("Compare difficulty routing with a single model", "对照单模型与按难度路由")}
+              {t("Compare a single model with difficulty routing", "比较单模型和按难度路由的效果")}
             </label>
             {routed && (
               <div className={styles.packs}>
@@ -587,7 +587,7 @@ export function BenchmarkRunner({
             )}
             {activeProvider === "lab_sim" && (
               <p className="text-xs text-muted-foreground">
-                {t("Difficulty routing needs live models.", "按难度路由需使用真实模型。")}{" "}
+                {t("Difficulty routing needs live models.", "要按难度路由，请先接入真实模型。")}{" "}
                 <Link className="text-primary underline underline-offset-2" href="/#settings">
                   {t("API settings", "API 设置")}
                 </Link>
@@ -722,13 +722,13 @@ export function BenchmarkRunner({
                   {plan.routes && (
                     <p>{t(
                       `Initial routes · ${plan.routes.small} small · ${plan.routes.large} large · ${plan.routes.review} reviewed`,
-                      `实验组初始分配给小模型 ${plan.routes.small} 轮，大模型 ${plan.routes.large} 轮，二次校验 ${plan.routes.review} 轮。`,
+                      `实验组计划由小模型回答 ${plan.routes.small} 轮，大模型回答 ${plan.routes.large} 轮，另有 ${plan.routes.review} 轮先起草再校验。`,
                     )}</p>
                   )}
                   {plan.routes && qualityGate && (
                     <p>{t(
                       `Up to ${plan.routes.small + plan.routes.review} turns may need another large-model answer. Timing and usage include all attempts.`,
-                      `最多有 ${plan.routes.small + plan.routes.review} 轮可能需要大模型重答。耗时和用量包含被替换的回答和重答。`,
+                      `大模型最多重答 ${plan.routes.small + plan.routes.review} 轮。首次回答和重答都计入耗时和用量。`,
                     )}</p>
                   )}
                   {plan.maxRetries != null && (
@@ -746,7 +746,7 @@ export function BenchmarkRunner({
                             : t(`${getProviderLabel(activeProvider)} bills by usage. `, `${getProviderLabel(activeProvider)} 按用量收费。`)}
                           {t(
                             `A successful batch requires at least ${plan.baseCalls} model calls. Extra checks, rewrites, tools and retries can add calls.`,
-                            `完整执行至少调用模型 ${plan.baseCalls} 次。额外校验、改写、工具和重试可能增加调用。`,
+                            `完成这批测试至少要调用模型 ${plan.baseCalls} 次。校验、改写、使用工具和重试可能增加调用次数。`,
                           )}
                         </>}
                   </span>
@@ -759,7 +759,7 @@ export function BenchmarkRunner({
                   {hasBaseline && hasDraft && conflicts.baselineMismatch && (
                     <p className={styles.caution}>{t(
                       "Use the same model for the single agent and verifier to isolate the workflow change.",
-                      "单代理和校验模型不同。使用同一款模型可单独考察工作流变化。",
+                      "要单独比较流程差异，请给单代理和校验步骤选择同一款模型。",
                     )}</p>
                   )}
                   {hasDraft && conflicts.sameDraft && (
@@ -768,13 +768,13 @@ export function BenchmarkRunner({
                       "请为大模型和小模型选择不同的型号，再开始对照。",
                     ) : t(
                       "The same model drafts and verifies. Choose different models to test collaboration.",
-                      "起草和校验当前由同一款模型完成。测试大小模型协同时请分开选择。",
+                      "当前由同一款模型起草和校验。要测试大小模型协作，请为这两步选择不同的模型。",
                     )}</p>
                   )}
                   {judgeOverlap && (
                     <p className={styles.caution}>{t(
-                      "The judge also participates in answering. Choose a separate judge to avoid self-scoring.",
-                      "裁判也参与了作答，请选择独立的裁判以避免自评。",
+                      "The judge would be grading its own answers. Choose a different model to score this batch.",
+                      "当前裁判会给自己的回答打分，请换用另一款模型评分。",
                     )}</p>
                   )}
                   {!persistRuns && (
@@ -848,7 +848,7 @@ export function BenchmarkRunner({
             <p>{result.storage.label} · {result.storage.message}</p>
             <p>{t(
               "Traces include prompts, answers and tool outputs. Check the file before sharing.",
-              "轨迹包含提问、回答与工具输出，分享前请检查内容。",
+              "导出文件包含提问、回答和工具输出，分享前请检查内容。",
             )}</p>
             <p>
               {result.provider === "lab_sim"
@@ -871,7 +871,7 @@ export function BenchmarkRunner({
               <AlertDescription>
                 {t(
                   "Check the task results for errors. Retest these tasks in a new batch with the original workflows and current settings.",
-                  "请在任务结果中查看原因。可以选中这些题目，按原工作流和当前设置另开一批复测。",
+                  "可在任务结果中查看原因。选中失败的题目后，按原流程和当前设置复测。",
                 )}
                 <div className="mt-2">
                   <Button variant="outline" onClick={() => {
@@ -895,10 +895,10 @@ export function BenchmarkRunner({
               <CardDescription>
                 {paired ? t(
                   "Each column includes all runs of that workflow. Failed runs score zero.",
-                  "各列分别汇总对应工作流的全部运行，运行失败的任务按零分计。",
+                  "每列汇总一种流程的所有结果，运行失败按零分计。",
                 ) : t(
                   "This batch ran one workflow. Run both on the same tasks for a paired comparison.",
-                  "本批次仅运行一种工作流。需要逐题对比时，请同时选中两种工作流。",
+                  "这批题只测了一种流程。要逐题对比，请同时勾选两种流程。",
                 )}
               </CardDescription>
             </CardHeader>
@@ -1196,10 +1196,10 @@ function WorkflowMetrics({ result }: { result: BenchmarkRunResponse }) {
           <p className="text-xs leading-5 text-muted-foreground">
             {result.capabilityRouting ? t(
               "The first row counts initial assignments. Each turn counts once for large-model use. Total latency includes generation, both checks and any retries.",
-              "首行按初始分配统计。每轮最多计一次大模型介入。总耗时包含首答、质检、重答和复检。",
+              "首行统计每轮最先使用的模型。总耗时包括首次回答、检查、重答和复检。每轮最多计一次大模型介入。",
             ) : result.qualityGate ? t(
               "Initial routes are shown above. Turn totals include rejected candidates, checks and retries. Large-model use counts each turn once.",
-              "首行展示初始路由。每轮总耗时包含候选回答、质检与重答。大模型介入率每轮最多计一次。",
+              "首行统计每轮最初的分配结果。每轮耗时包括首次回答、检查和重答。每轮最多计一次大模型介入。",
             ) : t("Counts cover routed turns. Large model use includes direct answers, reviews and rewrites, counted once per turn.",
               "以上按实验组轮次统计。大模型直答、校验和改写均计入介入率，每轮最多计一次。")}
             {result.routerVersion && ` · ${result.routerVersion}`}
@@ -1224,7 +1224,7 @@ function WorkflowMetrics({ result }: { result: BenchmarkRunResponse }) {
           <p className="text-xs leading-5 text-muted-foreground">
             {t(
               "Draft acceptance includes drafts approved after review. Context is measured against the full history and can exceed 100%.",
-              "草稿采纳率含校验后采纳的轮次。草稿上下文占比以完整对话历史为分母，可能超过 100%。",
+              "校验后原样通过的草稿也算采纳。草稿上下文与完整对话历史相比，占比可能超过 100%。",
             )}
           </p>
         </>
