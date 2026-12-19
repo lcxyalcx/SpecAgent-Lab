@@ -1,7 +1,7 @@
 import { arms, labelFor } from "../../src/lib/suite/current";
 
 export const parateraModels = [
-  "GLM-4.5-Flash",
+  "GLM-4.5-AirX",
   "GLM-5.2",
   "Qwen3.8-Flash",
   "Qwen3.8-Max",

@@ -7,7 +7,7 @@ import { acceptDraft, messages, type Task } from "./tasks";
 import { plan, root, protocol, hash, keyFor, type Result } from "./plan";
 import { extraArms, type ExtraModel } from "./roster";
 
-export const log = join(root, "paratera-direct.jsonl");
+export const log = join(root, "paratera-panel.jsonl");
 export type ExtraResult = Omit<Result, "model"> & { model: ExtraModel };
 const schema = z.object({
   id: z.string().min(1),
