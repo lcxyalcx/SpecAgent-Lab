@@ -23,7 +23,7 @@ import {
 
 import type { Change, EvalCase } from "@/lib/assessment/types";
 import { getBenchmarkTasks, type BenchmarkTaskDefinition } from "@/lib/benchmark/tasks";
-import { getBenchmarkCategories, formatCategory } from "@/lib/benchmark/task-categories";
+import { getBenchmarkCategories, formatCategory, MAX_BENCHMARK_TASKS } from "@/lib/benchmark/task-categories";
 
 import { Action, Panel, Popup } from "./ui";
 import type { RunScope } from "./run";
@@ -359,22 +359,43 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
             <p>
               {countLabel(cases.length + benchmarkTaskLibrary.length, "task")}
               {tr(
-                `, at least ${minTurns} turns each. Start with one or run a whole category.`,
-                `，每题至少 ${minTurns} 轮。选一道试试，也可以整类运行。`,
+                `, ${minTurns}+ turns each. Compare agent workflows or check shopping decisions against the catalog.`,
+                `，每题至少 ${minTurns} 轮。可以对比两种智能体工作流，也可以按商品目录核验选品。`,
               )}
             </p>
+              <Link className="ev-link mt-3 inline-flex items-center gap-1" href="/suite" prefetch={false}>
+                {tr("Explore coverage and compare models", "进入评测中心，查看能力覆盖与模型对照")}
+                <ArrowUpRight size={15} aria-hidden />
+              </Link>
           </div>
           <button
             className="ev-scout"
             onClick={demo}
-            aria-label={tr("Scout · Open sample report", "小谱 · 查看示例报告")}
+            aria-label={tr("Scout · Open sample shopping report", "小谱 · 查看购物示例报告")}
           >
             <span>
-              {tr("Sample report", "示例报告")}
+              {tr("Shopping sample", "购物示例")}
               <ArrowUpRight size={15} />
             </span>
             <i aria-hidden="true" />
           </button>
+        </section>
+        <section className="ev-scenarios" aria-label={tr("Workflow evaluation", "工作流评测")}>
+          <div className="ev-shelf">
+            <h2>{tr("Workflow evaluation", "工作流评测")}</h2>
+            <span>{tr("Single agent vs. draft and verify", "单代理与草稿加校验")}</span>
+            <a href={scenarioUrl("all")}>
+              {tr("View all", "查看全部")} {countLabel(benchmarkTaskLibrary.length, "task")}{" "}
+              <ArrowRight size={15} />
+            </a>
+          </div>
+          <div className="ev-category-grid">
+            {benchmarkCategories.map(({ id, label, tasks }) => (
+              <TaskCard key={id} title={label}
+                card={scenarios[id] ?? { icon: ClipboardList, note: tasks[0].title }}
+                count={tasks.length} href={scenarioUrl(id)} />
+            ))}
+          </div>
         </section>
         <section aria-label={tr("Shopping assistant", "购物助手")}>
           <div className="ev-shelf">
@@ -393,27 +414,6 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
                 card={abilities[key]}
                 count={cases.filter((t) => t.change === key).length}
                 href={shopUrl(key)}
-              />
-            ))}
-          </div>
-        </section>
-        <section className="ev-scenarios" aria-label={tr("Real-world scenarios", "应用场景")}>
-          <div className="ev-shelf">
-            <h2>{tr("Real-world scenarios", "应用场景")}</h2>
-            <span>{tr("By domain", "按领域")}</span>
-            <a href={scenarioUrl("all")}>
-              {tr("View all", "查看全部")} {countLabel(benchmarkTaskLibrary.length, "task")}{" "}
-              <ArrowRight size={15} />
-            </a>
-          </div>
-          <div className="ev-category-grid">
-            {benchmarkCategories.map(({ id, label, tasks }) => (
-              <TaskCard
-                key={id}
-                title={label}
-                card={scenarios[id] ?? { icon: ClipboardList, note: tasks[0].title }}
-                count={tasks.length}
-                href={scenarioUrl(id)}
               />
             ))}
           </div>
@@ -514,18 +514,18 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
         <div className="ev-library-range">
           <p className="ev-muted">
             {tr(
-              "Compare direct answers with drafts checked by a verifier. Open Scenario tools → Results to view saved runs.",
-              "对比直接回答与草稿校验两种流程。已保存的结果可在「场景工具 → 结果」查看。",
+              "Compare direct answers with drafts checked by a verifier. Open Results to review saved batches.",
+              "对比直接回答与草稿校验两种流程。已保存的批次可在「评测结果」查看。",
             )}
           </p>
-          {group && !query && (
+          {others.length > 0 && others.length <= MAX_BENCHMARK_TASKS && (
             <Link
-              href={"/benchmark?category=" + group.id}
+              href={group && !query ? "/benchmark?category=" + group.id : "/benchmark?tasks=" + others.map(t => t.id).join(",")}
               prefetch={false}
               className="ev-btn ev-primary"
             >
               {tr("Run ", "运行 ")}
-              {countLabel(group.tasks.length, "task")}
+              {countLabel(others.length, "task")}
               <ArrowUpRight size={15} />
             </Link>
           )}

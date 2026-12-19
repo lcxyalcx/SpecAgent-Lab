@@ -33,7 +33,7 @@ const providerPresets = {
 
 function buildDefaultConfig(provider: AiProvider): ApiProviderConfig {
   return {
-    provider,
+    provider: provider === "local" ? "lab_sim" : provider,
     apiKey: "",
     baseURL: provider === "siliconflow" ? providerPresets.siliconflow.baseURL : "",
   };

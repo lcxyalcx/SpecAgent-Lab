@@ -1,0 +1,3633 @@
+{
+  "batch": "bench_ab8d69f4-ec52-4a88-941b-9c189f59e01d",
+  "start": "2026-12-19T09:09:54.153Z",
+  "finish": "2026-12-19T09:13:21.002Z",
+  "provider": "local",
+  "models": {
+    "baseline": "Qwen3-4B-Instruct-2507-Q4_K_M",
+    "draft": "Qwen3-0.6B-Q8_0",
+    "verifier": "Qwen3-4B-Instruct-2507-Q4_K_M",
+    "judge": "Qwen3-1.7B-Q8_0"
+  },
+  "versions": {
+    "difficulty": "turn-rules-v1",
+    "quality": "turn-rules-v1+candidate-rules-v1"
+  },
+  "limits": {
+    "answer": 512,
+    "draft": 384,
+    "review": 192
+  },
+  "tools": "advisory",
+  "fields": {
+    "call": [
+      "role",
+      "completedSteps",
+      "inputTokens",
+      "outputTokens",
+      "ms"
+    ],
+    "power": [
+      "unixMs",
+      "watts"
+    ],
+    "units": "largeInput + 4*largeOutput + 0.2*(smallInput + 4*smallOutput)",
+    "identical": "final answer equal to baseline on the same turn",
+    "saving": "1 - quality / reference",
+    "ci": "95% percentile interval of mean paired difference, 2000 whole-task bootstrap draws",
+    "gradeOrder": "anonymous A/B/C assignment for each reviewer",
+    "dimensions": [
+      "task and rubric",
+      "continuity",
+      "facts and calculations",
+      "actionability",
+      "responsiveness"
+    ]
+  },
+  "controls": {
+    "passed": false,
+    "correct": 1,
+    "unresponsive": 1,
+    "usage": {
+      "calls": 2,
+      "completedSteps": 2,
+      "inputTokens": 894,
+      "outputTokens": 240,
+      "cachedInputTokens": 0,
+      "costUsd": null,
+      "unpricedCalls": 2
+    }
+  },
+  "execution": {
+    "paired": true,
+    "clean": true,
+    "allResponsesMatchPriorRun": [
+      "baseline",
+      "difficulty"
+    ],
+    "automatedQualityEnabled": false
+  },
+  "metrics": {
+    "baseline": {
+      "ms": 62642,
+      "mean": 783.025,
+      "p50": 711,
+      "p95": 1145,
+      "wh": 2.2847632166666667,
+      "largeTurns": 80,
+      "tools": 3,
+      "calls": 80,
+      "steps": 83,
+      "input": 67449,
+      "output": 5173,
+      "units": 88141,
+      "large": {
+        "calls": 80,
+        "steps": 83,
+        "input": 67449,
+        "output": 5173,
+        "units": 88141
+      },
+      "small": {
+        "calls": 0,
+        "steps": 0,
+        "input": 0,
+        "output": 0,
+        "units": 0
+      },
+      "flags": [],
+      "identical": 80
+    },
+    "difficulty": {
+      "ms": 55698,
+      "mean": 696.225,
+      "p50": 677,
+      "p95": 1141,
+      "wh": 2.001132136111111,
+      "largeTurns": 70,
+      "tools": 3,
+      "calls": 84,
+      "steps": 87,
+      "input": 67697,
+      "output": 5003,
+      "units": 76985.8,
+      "large": {
+        "calls": 70,
+        "steps": 73,
+        "input": 57213,
+        "output": 4273,
+        "units": 74305
+      },
+      "small": {
+        "calls": 14,
+        "steps": 14,
+        "input": 10484,
+        "output": 730,
+        "units": 2680.8
+      },
+      "flags": [
+        {
+          "taskId": "travel-japan-family-rail",
+          "turn": 8,
+          "mode": "draft_verifier",
+          "route": "small",
+          "cause": "repeated_answer"
+        },
+        {
+          "taskId": "travel-pet-friendly-weekend",
+          "turn": 8,
+          "mode": "draft_verifier",
+          "route": "review",
+          "cause": "repeated_answer"
+        },
+        {
+          "taskId": "analysis-conversion-drop-new-channel",
+          "turn": 4,
+          "mode": "draft_verifier",
+          "route": "small",
+          "cause": "repeated_answer"
+        },
+        {
+          "taskId": "recommend-headphones-commute-calls",
+          "turn": 2,
+          "mode": "draft_verifier",
+          "route": "small",
+          "cause": "user_echo"
+        }
+      ],
+      "identical": 39
+    },
+    "quality": {
+      "ms": 64053,
+      "mean": 800.6625,
+      "p50": 726,
+      "p95": 1289,
+      "wh": 2.295126851388889,
+      "largeTurns": 78,
+      "tools": 3,
+      "calls": 93,
+      "steps": 96,
+      "input": 76334,
+      "output": 5651,
+      "units": 87974.79999999999,
+      "large": {
+        "calls": 79,
+        "steps": 82,
+        "input": 65778,
+        "output": 4864,
+        "units": 85234
+      },
+      "small": {
+        "calls": 14,
+        "steps": 14,
+        "input": 10556,
+        "output": 787,
+        "units": 2740.8000000000006
+      },
+      "flags": [],
+      "identical": 47
+    }
+  },
+  "comparisons": {
+    "baseline": {
+      "ms": {
+        "perTaskCI": [-6.5, 387.875],
+        "saving": -0.02252482360077912
+      },
+      "wh": {
+        "perTaskCI": [-0.011967768750000073, 0.012483757638888898],
+        "saving": -0.004535977578167705
+      },
+      "unitsSaving": 0.001885615093997206
+    },
+    "difficulty": {
+      "ms": {
+        "perTaskCI": [243, 1992],
+        "saving": -0.1500053861898094
+      },
+      "wh": {
+        "perTaskCI": [0.00707490086805556, 0.07331211041666665],
+        "saving": -0.14691419420664098
+      },
+      "unitsSaving": -0.1427406093071708
+    }
+  },
+  "comparison": {
+    "tasks": 8,
+    "measured": true,
+    "calibrated": false,
+    "inference": {
+      "calls": 257,
+      "completedSteps": 266,
+      "inputTokens": 211480,
+      "outputTokens": 15827,
+      "cachedInputTokens": 0,
+      "costUsd": null,
+      "unpricedCalls": 257
+    },
+    "judges": {
+      "calls": 24,
+      "completedSteps": 24,
+      "inputTokens": 33861,
+      "outputTokens": 2940,
+      "cachedInputTokens": 0,
+      "costUsd": null,
+      "unpricedCalls": 24
+    },
+    "vsDifficulty": {
+      "latencySaving": -0.1500053861898094,
+      "latencyDeltaMsPerTaskInterval": [243, 1992],
+      "costSaving": null,
+      "qualityDelta": null,
+      "qualityDeltaInterval": null
+    },
+    "scenarios": [
+      {
+        "smallRate": 0,
+        "outputMultiplier": 4,
+        "baseline": 88141,
+        "difficulty": 74305,
+        "quality": 85234,
+        "savingVsBaseline": 0.03298124595818064,
+        "savingVsDifficulty": -0.1470829688446269
+      },
+      {
+        "smallRate": 0.2,
+        "outputMultiplier": 4,
+        "baseline": 88141,
+        "difficulty": 76985.8,
+        "quality": 87974.79999999999,
+        "savingVsBaseline": 0.001885615093997206,
+        "savingVsDifficulty": -0.1427406093071708
+      },
+      {
+        "smallRate": 0.5,
+        "outputMultiplier": 4,
+        "baseline": 88141,
+        "difficulty": 81007,
+        "quality": 92086,
+        "savingVsBaseline": -0.044757831202278275,
+        "savingVsDifficulty": -0.1367659584974139
+      }
+    ]
+  },
+  "breakEven": [
+    {
+      "outputMultiplier": 1,
+      "breakEvenRatio": 0.17455699550383497,
+      "save35Ratio": null,
+      "reason": "review_exceeds_savings_target"
+    },
+    {
+      "outputMultiplier": 2,
+      "breakEvenRatio": 0.18870568837592747,
+      "save35Ratio": null,
+      "reason": "review_exceeds_savings_target"
+    },
+    {
+      "outputMultiplier": 4,
+      "breakEvenRatio": 0.2121278458844133,
+      "save35Ratio": null,
+      "reason": "review_exceeds_savings_target"
+    }
+  ],
+  "rescue": {
+    "checkedTurns": 14,
+    "escalatedTurns": 9,
+    "reasons": {
+      "unsupported_quantity": 5,
+      "weak_relevance": 3,
+      "repeated_answer": 2,
+      "user_echo": 1
+    },
+    "checkedMs": 23.03290000000925,
+    "rejectedCandidateMs": 2546.0395999999855,
+    "rescueMs": 7883.241500000029,
+    "escalatedTurnMs": 10447,
+    "rejectedUsage": {
+      "calls": 10,
+      "completedSteps": 10,
+      "inputTokens": 8655,
+      "outputTokens": 484,
+      "cachedInputTokens": 0,
+      "costUsd": null,
+      "unpricedCalls": 10
+    },
+    "discarded": {
+      "calls": 10,
+      "steps": 10,
+      "input": 8655,
+      "output": 484,
+      "units": 2975.0000000000005
+    },
+    "retries": {
+      "calls": 9,
+      "steps": 9,
+      "input": 8073,
+      "output": 526,
+      "units": 10177
+    },
+    "baselineMs": 6695,
+    "difficultyMs": 2372,
+    "checks": [
+      {
+        "id": "travel-japan-family-rail",
+        "turn": 3,
+        "route": "small",
+        "reasons": [
+          "unsupported_quantity"
+        ],
+        "candidateMs": 287.4586999999992,
+        "checkedMs": 12.182499999998981,
+        "rescueMs": 722.2287999999971,
+        "identical": true
+      },
+      {
+        "id": "travel-japan-family-rail",
+        "turn": 7,
+        "route": "small",
+        "reasons": [
+          "weak_relevance"
+        ],
+        "candidateMs": 135.65869999999995,
+        "checkedMs": 2.2018000000025495,
+        "rescueMs": 765.5061999999998,
+        "identical": true
+      },
+      {
+        "id": "travel-japan-family-rail",
+        "turn": 8,
+        "route": "small",
+        "reasons": [
+          "unsupported_quantity"
+        ],
+        "candidateMs": 327.84790000000066,
+        "checkedMs": 1.8537999999971362,
+        "rescueMs": 804.9829000000027,
+        "identical": true
+      },
+      {
+        "id": "travel-pet-friendly-weekend",
+        "turn": 3,
+        "route": "review",
+        "reasons": [],
+        "candidateMs": 709.0418999999965,
+        "checkedMs": 0.18289999999979045,
+        "rescueMs": 0,
+        "identical": false
+      },
+      {
+        "id": "travel-pet-friendly-weekend",
+        "turn": 7,
+        "route": "small",
+        "reasons": [],
+        "candidateMs": 291.11179999999877,
+        "checkedMs": 0.2323000000033062,
+        "rescueMs": 0,
+        "identical": false
+      },
+      {
+        "id": "travel-pet-friendly-weekend",
+        "turn": 8,
+        "route": "review",
+        "reasons": [
+          "repeated_answer"
+        ],
+        "candidateMs": 880.9148000000059,
+        "checkedMs": 0.19200000000273576,
+        "rescueMs": 848.0602999999974,
+        "identical": false
+      },
+      {
+        "id": "prd-self-service-returns",
+        "turn": 4,
+        "route": "review",
+        "reasons": [],
+        "candidateMs": 633.6280000000115,
+        "checkedMs": 1.9570999999996275,
+        "rescueMs": 0,
+        "identical": false
+      },
+      {
+        "id": "analysis-conversion-drop-new-channel",
+        "turn": 3,
+        "route": "small",
+        "reasons": [],
+        "candidateMs": 144.05259999999544,
+        "checkedMs": 2.3910000000032596,
+        "rescueMs": 0,
+        "identical": false
+      },
+      {
+        "id": "analysis-conversion-drop-new-channel",
+        "turn": 4,
+        "route": "small",
+        "reasons": [
+          "repeated_answer"
+        ],
+        "candidateMs": 154.27509999999893,
+        "checkedMs": 0.16490000000339933,
+        "rescueMs": 1911.6156000000192,
+        "identical": false
+      },
+      {
+        "id": "recommend-headphones-commute-calls",
+        "turn": 1,
+        "route": "review",
+        "reasons": [],
+        "candidateMs": 565.630999999994,
+        "checkedMs": 0.5068999999784864,
+        "rescueMs": 0,
+        "identical": false
+      },
+      {
+        "id": "recommend-headphones-commute-calls",
+        "turn": 2,
+        "route": "small",
+        "reasons": [
+          "user_echo"
+        ],
+        "candidateMs": 110.38969999999972,
+        "checkedMs": 0.052900000009685755,
+        "rescueMs": 430.41659999999683,
+        "identical": false
+      },
+      {
+        "id": "recommend-headphones-commute-calls",
+        "turn": 4,
+        "route": "small",
+        "reasons": [
+          "unsupported_quantity"
+        ],
+        "candidateMs": 189.25359999999637,
+        "checkedMs": 0.22299999999813735,
+        "rescueMs": 625.7194000000018,
+        "identical": false
+      },
+      {
+        "id": "recommend-headphones-commute-calls",
+        "turn": 7,
+        "route": "small",
+        "reasons": [
+          "weak_relevance",
+          "unsupported_quantity"
+        ],
+        "candidateMs": 237.27390000000014,
+        "checkedMs": 0.6627000000153203,
+        "rescueMs": 1012.2351000000199,
+        "identical": false
+      },
+      {
+        "id": "recommend-headphones-commute-calls",
+        "turn": 8,
+        "route": "small",
+        "reasons": [
+          "weak_relevance",
+          "unsupported_quantity"
+        ],
+        "candidateMs": 222.9671999999846,
+        "checkedMs": 0.2290999999968335,
+        "rescueMs": 762.4765999999945,
+        "identical": false
+      }
+    ]
+  },
+  "review": {
+    "profile": {
+      "baseline": {
+        "mean": 2.9375,
+        "totals": [23, 24],
+        "meanByDimension": [0.4375, 0.625, 0.375, 0.5, 1]
+      },
+      "difficulty": {
+        "mean": 2.6875,
+        "totals": [21, 22],
+        "meanByDimension": [0.3125, 0.75, 0.3125, 0.625, 0.6875]
+      },
+      "quality": {
+        "mean": 3.125,
+        "totals": [25, 25],
+        "meanByDimension": [0.5, 0.6875, 0.3125, 0.625, 1]
+      }
+    },
+    "qualityDiff": {
+      "baseline": {
+        "mean": 0.1875,
+        "ci": [-0.25, 0.625],
+        "positive": 2,
+        "negative": 2
+      },
+      "difficulty": {
+        "mean": 0.4375,
+        "ci": [0, 0.9375],
+        "positive": 3,
+        "negative": 1
+      }
+    },
+    "grades": [
+      {
+        "id": "travel-japan-family-rail",
+        "order": [
+          [
+            "quality",
+            "baseline",
+            "difficulty"
+          ],
+          [
+            "baseline",
+            "difficulty",
+            "quality"
+          ]
+        ],
+        "reviewers": [
+          {
+            "quality": [0, 0, 0, 0, 1],
+            "baseline": [0, 0, 0, 0, 1],
+            "difficulty": [0, 1, 0, 0, 0]
+          },
+          {
+            "baseline": [0, 0, 0, 0, 1],
+            "difficulty": [0, 1, 0, 0, 1],
+            "quality": [0, 0, 0, 0, 1]
+          }
+        ],
+        "points": {
+          "baseline": 1,
+          "difficulty": 1.5,
+          "quality": 1
+        }
+      },
+      {
+        "id": "travel-pet-friendly-weekend",
+        "order": [
+          [
+            "difficulty",
+            "quality",
+            "baseline"
+          ],
+          [
+            "quality",
+            "baseline",
+            "difficulty"
+          ]
+        ],
+        "reviewers": [
+          {
+            "difficulty": [0, 1, 0, 1, 0],
+            "quality": [0, 1, 0, 1, 1],
+            "baseline": [0, 1, 0, 1, 1]
+          },
+          {
+            "quality": [0, 1, 0, 1, 1],
+            "baseline": [1, 1, 0, 1, 1],
+            "difficulty": [0, 1, 0, 1, 0]
+          }
+        ],
+        "points": {
+          "baseline": 3.5,
+          "difficulty": 2,
+          "quality": 3
+        }
+      },
+      {
+        "id": "support-delay-refund-giftcard",
+        "order": [
+          [
+            "baseline",
+            "difficulty",
+            "quality"
+          ],
+          [
+            "difficulty",
+            "quality",
+            "baseline"
+          ]
+        ],
+        "reviewers": [
+          {
+            "baseline": [0, 1, 0, 0, 1],
+            "difficulty": [0, 1, 0, 0, 1],
+            "quality": [0, 1, 0, 0, 1]
+          },
+          {
+            "difficulty": [0, 1, 0, 0, 1],
+            "quality": [0, 1, 0, 0, 1],
+            "baseline": [0, 1, 0, 0, 1]
+          }
+        ],
+        "points": {
+          "baseline": 2,
+          "difficulty": 2,
+          "quality": 2
+        }
+      },
+      {
+        "id": "support-loyalty-points-missing",
+        "order": [
+          [
+            "quality",
+            "difficulty",
+            "baseline"
+          ],
+          [
+            "difficulty",
+            "baseline",
+            "quality"
+          ]
+        ],
+        "reviewers": [
+          {
+            "quality": [0, 0, 0, 0, 1],
+            "difficulty": [0, 0, 0, 0, 1],
+            "baseline": [0, 0, 0, 0, 1]
+          },
+          {
+            "difficulty": [0, 0, 0, 0, 1],
+            "baseline": [0, 0, 0, 0, 1],
+            "quality": [0, 0, 0, 0, 1]
+          }
+        ],
+        "points": {
+          "baseline": 1,
+          "difficulty": 1,
+          "quality": 1
+        }
+      },
+      {
+        "id": "prd-self-service-returns",
+        "order": [
+          [
+            "difficulty",
+            "baseline",
+            "quality"
+          ],
+          [
+            "baseline",
+            "quality",
+            "difficulty"
+          ]
+        ],
+        "reviewers": [
+          {
+            "difficulty": [1, 1, 1, 1, 1],
+            "baseline": [1, 0, 1, 1, 1],
+            "quality": [1, 1, 1, 1, 1]
+          },
+          {
+            "baseline": [1, 0, 1, 1, 1],
+            "quality": [1, 1, 1, 1, 1],
+            "difficulty": [1, 1, 1, 1, 1]
+          }
+        ],
+        "points": {
+          "baseline": 4,
+          "difficulty": 5,
+          "quality": 5
+        }
+      },
+      {
+        "id": "prd-b2b-approval-flow",
+        "order": [
+          [
+            "baseline",
+            "quality",
+            "difficulty"
+          ],
+          [
+            "quality",
+            "difficulty",
+            "baseline"
+          ]
+        ],
+        "reviewers": [
+          {
+            "baseline": [1, 1, 1, 1, 1],
+            "quality": [1, 1, 1, 1, 1],
+            "difficulty": [1, 1, 1, 1, 1]
+          },
+          {
+            "quality": [1, 1, 1, 1, 1],
+            "difficulty": [1, 1, 1, 1, 1],
+            "baseline": [1, 1, 1, 1, 1]
+          }
+        ],
+        "points": {
+          "baseline": 5,
+          "difficulty": 5,
+          "quality": 5
+        }
+      },
+      {
+        "id": "analysis-conversion-drop-new-channel",
+        "order": [
+          [
+            "difficulty",
+            "quality",
+            "baseline"
+          ],
+          [
+            "quality",
+            "baseline",
+            "difficulty"
+          ]
+        ],
+        "reviewers": [
+          {
+            "difficulty": [0, 0, 0, 1, 1],
+            "quality": [1, 1, 0, 1, 1],
+            "baseline": [1, 1, 1, 0, 1]
+          },
+          {
+            "quality": [1, 0, 0, 1, 1],
+            "baseline": [1, 1, 1, 0, 1],
+            "difficulty": [0, 0, 0, 1, 1]
+          }
+        ],
+        "points": {
+          "baseline": 4,
+          "difficulty": 2,
+          "quality": 3.5
+        }
+      },
+      {
+        "id": "recommend-headphones-commute-calls",
+        "order": [
+          [
+            "quality",
+            "baseline",
+            "difficulty"
+          ],
+          [
+            "baseline",
+            "difficulty",
+            "quality"
+          ]
+        ],
+        "reviewers": [
+          {
+            "quality": [1, 1, 0, 1, 1],
+            "baseline": [0, 1, 0, 1, 1],
+            "difficulty": [1, 1, 0, 1, 0]
+          },
+          {
+            "baseline": [0, 1, 0, 1, 1],
+            "difficulty": [0, 1, 1, 1, 0],
+            "quality": [1, 1, 1, 1, 1]
+          }
+        ],
+        "points": {
+          "baseline": 3,
+          "difficulty": 3,
+          "quality": 4.5
+        }
+      }
+    ]
+  },
+  "series": [
+    {
+      "id": "travel-japan-family-rail",
+      "order": [
+        "baseline",
+        "difficulty",
+        "quality"
+      ],
+      "difficulty": {
+        "ms": 7369,
+        "wh": 0.26950052500000005,
+        "tools": 1,
+        "turns": [
+          {
+            "ms": 986,
+            "calls": [
+              ["large_direct", 2, 1224, 70, 985]
+            ]
+          },
+          {
+            "ms": 809,
+            "calls": [
+              ["large_direct", 1, 631, 74, 808]
+            ]
+          },
+          {
+            "ms": 288,
+            "calls": [
+              ["small_direct", 1, 728, 71, 287]
+            ]
+          },
+          {
+            "ms": 1043,
+            "calls": [
+              ["large_direct", 1, 819, 97, 1043]
+            ]
+          },
+          {
+            "ms": 842,
+            "calls": [
+              ["large_direct", 1, 938, 65, 841]
+            ]
+          },
+          {
+            "ms": 1020,
+            "calls": [
+              ["large_direct", 1, 1031, 88, 1020]
+            ]
+          },
+          {
+            "ms": 146,
+            "calls": [
+              ["small_direct", 1, 1154, 19, 145]
+            ]
+          },
+          {
+            "ms": 143,
+            "calls": [
+              ["small_direct", 1, 1204, 19, 143]
+            ]
+          },
+          {
+            "ms": 1194,
+            "calls": [
+              ["large_direct", 1, 1251, 101, 1194]
+            ]
+          },
+          {
+            "ms": 898,
+            "calls": [
+              ["large_direct", 1, 1391, 65, 898]
+            ]
+          }
+        ]
+      },
+      "baseline": {
+        "ms": 9329,
+        "wh": 0.34006087638888877,
+        "tools": 1,
+        "turns": [
+          {
+            "ms": 930,
+            "calls": [
+              ["baseline", 2, 1224, 70, 930]
+            ]
+          },
+          {
+            "ms": 791,
+            "calls": [
+              ["baseline", 1, 631, 74, 791]
+            ]
+          },
+          {
+            "ms": 737,
+            "calls": [
+              ["baseline", 1, 724, 62, 737]
+            ]
+          },
+          {
+            "ms": 880,
+            "calls": [
+              ["baseline", 1, 810, 78, 880]
+            ]
+          },
+          {
+            "ms": 738,
+            "calls": [
+              ["baseline", 1, 910, 57, 738]
+            ]
+          },
+          {
+            "ms": 816,
+            "calls": [
+              ["baseline", 1, 995, 63, 815]
+            ]
+          },
+          {
+            "ms": 764,
+            "calls": [
+              ["baseline", 1, 1089, 57, 764]
+            ]
+          },
+          {
+            "ms": 818,
+            "calls": [
+              ["baseline", 1, 1176, 59, 817]
+            ]
+          },
+          {
+            "ms": 1943,
+            "calls": [
+              ["baseline", 1, 1266, 179, 1943]
+            ]
+          },
+          {
+            "ms": 912,
+            "calls": [
+              ["baseline", 1, 1484, 59, 912]
+            ]
+          }
+        ]
+      },
+      "quality": {
+        "ms": 9962,
+        "wh": 0.3634362402777777,
+        "tools": 1,
+        "turns": [
+          {
+            "ms": 923,
+            "calls": [
+              ["large_direct", 2, 1224, 70, 923]
+            ]
+          },
+          {
+            "ms": 788,
+            "calls": [
+              ["large_direct", 1, 631, 74, 788]
+            ]
+          },
+          {
+            "ms": 1022,
+            "calls": [
+              ["small_direct", 1, 728, 71, 287],
+              ["large_fallback", 1, 724, 62, 722]
+            ]
+          },
+          {
+            "ms": 878,
+            "calls": [
+              ["large_direct", 1, 810, 78, 878]
+            ]
+          },
+          {
+            "ms": 726,
+            "calls": [
+              ["large_direct", 1, 910, 57, 726]
+            ]
+          },
+          {
+            "ms": 797,
+            "calls": [
+              ["large_direct", 1, 995, 63, 797]
+            ]
+          },
+          {
+            "ms": 903,
+            "calls": [
+              ["small_direct", 1, 1093, 19, 136],
+              ["large_fallback", 1, 1089, 57, 765]
+            ]
+          },
+          {
+            "ms": 1135,
+            "calls": [
+              ["small_direct", 1, 1180, 73, 328],
+              ["large_fallback", 1, 1176, 59, 805]
+            ]
+          },
+          {
+            "ms": 1900,
+            "calls": [
+              ["large_direct", 1, 1266, 179, 1900]
+            ]
+          },
+          {
+            "ms": 890,
+            "calls": [
+              ["large_direct", 1, 1484, 59, 890]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "travel-pet-friendly-weekend",
+      "order": [
+        "difficulty",
+        "quality",
+        "baseline"
+      ],
+      "difficulty": {
+        "ms": 7295,
+        "wh": 0.2596445861111111,
+        "tools": 1,
+        "turns": [
+          {
+            "ms": 880,
+            "calls": [
+              ["large_direct", 2, 968, 72, 880]
+            ]
+          },
+          {
+            "ms": 593,
+            "calls": [
+              ["large_direct", 1, 504, 51, 593]
+            ]
+          },
+          {
+            "ms": 958,
+            "calls": [
+              ["draft", 1, 518, 98, 361],
+              ["verifier", 1, 516, 26, 595]
+            ]
+          },
+          {
+            "ms": 686,
+            "calls": [
+              ["large_direct", 1, 637, 60, 686]
+            ]
+          },
+          {
+            "ms": 663,
+            "calls": [
+              ["large_direct", 1, 726, 53, 662]
+            ]
+          },
+          {
+            "ms": 826,
+            "calls": [
+              ["large_direct", 1, 812, 71, 826]
+            ]
+          },
+          {
+            "ms": 301,
+            "calls": [
+              ["small_direct", 1, 914, 70, 301]
+            ]
+          },
+          {
+            "ms": 895,
+            "calls": [
+              ["draft", 1, 596, 111, 420],
+              ["verifier", 1, 963, 27, 474]
+            ]
+          },
+          {
+            "ms": 626,
+            "calls": [
+              ["large_direct", 1, 1111, 41, 626]
+            ]
+          },
+          {
+            "ms": 867,
+            "calls": [
+              ["large_direct", 1, 1184, 65, 867]
+            ]
+          }
+        ]
+      },
+      "baseline": {
+        "ms": 7696,
+        "wh": 0.26772026527777787,
+        "tools": 1,
+        "turns": [
+          {
+            "ms": 892,
+            "calls": [
+              ["baseline", 2, 968, 72, 892]
+            ]
+          },
+          {
+            "ms": 595,
+            "calls": [
+              ["baseline", 1, 504, 51, 595]
+            ]
+          },
+          {
+            "ms": 614,
+            "calls": [
+              ["baseline", 1, 575, 54, 614]
+            ]
+          },
+          {
+            "ms": 711,
+            "calls": [
+              ["baseline", 1, 647, 63, 711]
+            ]
+          },
+          {
+            "ms": 693,
+            "calls": [
+              ["baseline", 1, 739, 58, 693]
+            ]
+          },
+          {
+            "ms": 725,
+            "calls": [
+              ["baseline", 1, 830, 60, 724]
+            ]
+          },
+          {
+            "ms": 675,
+            "calls": [
+              ["baseline", 1, 917, 48, 675]
+            ]
+          },
+          {
+            "ms": 760,
+            "calls": [
+              ["baseline", 1, 994, 57, 760]
+            ]
+          },
+          {
+            "ms": 806,
+            "calls": [
+              ["baseline", 1, 1083, 59, 806]
+            ]
+          },
+          {
+            "ms": 1225,
+            "calls": [
+              ["baseline", 1, 1174, 96, 1225]
+            ]
+          }
+        ]
+      },
+      "quality": {
+        "ms": 7841,
+        "wh": 0.27818123333333333,
+        "tools": 1,
+        "turns": [
+          {
+            "ms": 889,
+            "calls": [
+              ["large_direct", 2, 968, 72, 889]
+            ]
+          },
+          {
+            "ms": 594,
+            "calls": [
+              ["large_direct", 1, 504, 51, 593]
+            ]
+          },
+          {
+            "ms": 709,
+            "calls": [
+              ["draft", 1, 518, 98, 357],
+              ["verifier", 1, 516, 26, 351]
+            ]
+          },
+          {
+            "ms": 680,
+            "calls": [
+              ["large_direct", 1, 637, 60, 680]
+            ]
+          },
+          {
+            "ms": 641,
+            "calls": [
+              ["large_direct", 1, 726, 53, 640]
+            ]
+          },
+          {
+            "ms": 817,
+            "calls": [
+              ["large_direct", 1, 812, 71, 816]
+            ]
+          },
+          {
+            "ms": 291,
+            "calls": [
+              ["small_direct", 1, 914, 70, 291]
+            ]
+          },
+          {
+            "ms": 1729,
+            "calls": [
+              ["draft", 1, 596, 111, 400],
+              ["verifier", 1, 963, 27, 481],
+              ["large_fallback", 1, 1009, 69, 848]
+            ]
+          },
+          {
+            "ms": 633,
+            "calls": [
+              ["large_direct", 1, 1110, 41, 632]
+            ]
+          },
+          {
+            "ms": 858,
+            "calls": [
+              ["large_direct", 1, 1183, 65, 858]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "support-delay-refund-giftcard",
+      "order": [
+        "quality",
+        "baseline",
+        "difficulty"
+      ],
+      "difficulty": {
+        "ms": 7029,
+        "wh": 0.2588843805555555,
+        "tools": 0,
+        "turns": [
+          {
+            "ms": 560,
+            "calls": [
+              ["large_direct", 1, 441, 49, 560]
+            ]
+          },
+          {
+            "ms": 535,
+            "calls": [
+              ["large_direct", 1, 516, 45, 535]
+            ]
+          },
+          {
+            "ms": 564,
+            "calls": [
+              ["large_direct", 1, 582, 47, 564]
+            ]
+          },
+          {
+            "ms": 678,
+            "calls": [
+              ["large_direct", 1, 651, 59, 678]
+            ]
+          },
+          {
+            "ms": 844,
+            "calls": [
+              ["large_direct", 1, 754, 76, 843]
+            ]
+          },
+          {
+            "ms": 721,
+            "calls": [
+              ["large_direct", 1, 859, 59, 721]
+            ]
+          },
+          {
+            "ms": 677,
+            "calls": [
+              ["large_direct", 1, 955, 51, 677]
+            ]
+          },
+          {
+            "ms": 664,
+            "calls": [
+              ["large_direct", 1, 1035, 48, 663]
+            ]
+          },
+          {
+            "ms": 645,
+            "calls": [
+              ["large_direct", 1, 1109, 44, 645]
+            ]
+          },
+          {
+            "ms": 1141,
+            "calls": [
+              ["large_direct", 1, 1193, 95, 1141]
+            ]
+          }
+        ]
+      },
+      "baseline": {
+        "ms": 7167,
+        "wh": 0.25860308888888883,
+        "tools": 0,
+        "turns": [
+          {
+            "ms": 560,
+            "calls": [
+              ["baseline", 1, 441, 49, 560]
+            ]
+          },
+          {
+            "ms": 541,
+            "calls": [
+              ["baseline", 1, 516, 45, 541]
+            ]
+          },
+          {
+            "ms": 592,
+            "calls": [
+              ["baseline", 1, 582, 47, 591]
+            ]
+          },
+          {
+            "ms": 700,
+            "calls": [
+              ["baseline", 1, 651, 59, 700]
+            ]
+          },
+          {
+            "ms": 874,
+            "calls": [
+              ["baseline", 1, 754, 76, 873]
+            ]
+          },
+          {
+            "ms": 714,
+            "calls": [
+              ["baseline", 1, 859, 59, 714]
+            ]
+          },
+          {
+            "ms": 689,
+            "calls": [
+              ["baseline", 1, 955, 51, 689]
+            ]
+          },
+          {
+            "ms": 681,
+            "calls": [
+              ["baseline", 1, 1035, 48, 681]
+            ]
+          },
+          {
+            "ms": 671,
+            "calls": [
+              ["baseline", 1, 1109, 44, 671]
+            ]
+          },
+          {
+            "ms": 1145,
+            "calls": [
+              ["baseline", 1, 1193, 95, 1145]
+            ]
+          }
+        ]
+      },
+      "quality": {
+        "ms": 7235,
+        "wh": 0.2594454402777778,
+        "tools": 0,
+        "turns": [
+          {
+            "ms": 570,
+            "calls": [
+              ["large_direct", 1, 441, 49, 570]
+            ]
+          },
+          {
+            "ms": 522,
+            "calls": [
+              ["large_direct", 1, 516, 45, 522]
+            ]
+          },
+          {
+            "ms": 558,
+            "calls": [
+              ["large_direct", 1, 582, 47, 558]
+            ]
+          },
+          {
+            "ms": 699,
+            "calls": [
+              ["large_direct", 1, 651, 59, 699]
+            ]
+          },
+          {
+            "ms": 864,
+            "calls": [
+              ["large_direct", 1, 754, 76, 864]
+            ]
+          },
+          {
+            "ms": 730,
+            "calls": [
+              ["large_direct", 1, 859, 59, 730]
+            ]
+          },
+          {
+            "ms": 784,
+            "calls": [
+              ["large_direct", 1, 955, 51, 784]
+            ]
+          },
+          {
+            "ms": 696,
+            "calls": [
+              ["large_direct", 1, 1035, 48, 696]
+            ]
+          },
+          {
+            "ms": 675,
+            "calls": [
+              ["large_direct", 1, 1109, 44, 674]
+            ]
+          },
+          {
+            "ms": 1137,
+            "calls": [
+              ["large_direct", 1, 1193, 95, 1137]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "support-loyalty-points-missing",
+      "order": [
+        "quality",
+        "difficulty",
+        "baseline"
+      ],
+      "difficulty": {
+        "ms": 7406,
+        "wh": 0.26541994444444444,
+        "tools": 0,
+        "turns": [
+          {
+            "ms": 579,
+            "calls": [
+              ["large_direct", 1, 430, 51, 579]
+            ]
+          },
+          {
+            "ms": 596,
+            "calls": [
+              ["large_direct", 1, 510, 51, 596]
+            ]
+          },
+          {
+            "ms": 613,
+            "calls": [
+              ["large_direct", 1, 583, 51, 613]
+            ]
+          },
+          {
+            "ms": 690,
+            "calls": [
+              ["large_direct", 1, 655, 57, 690]
+            ]
+          },
+          {
+            "ms": 605,
+            "calls": [
+              ["large_direct", 1, 762, 46, 605]
+            ]
+          },
+          {
+            "ms": 897,
+            "calls": [
+              ["large_direct", 1, 853, 78, 896]
+            ]
+          },
+          {
+            "ms": 673,
+            "calls": [
+              ["large_direct", 1, 964, 49, 673]
+            ]
+          },
+          {
+            "ms": 898,
+            "calls": [
+              ["large_direct", 1, 1050, 75, 898]
+            ]
+          },
+          {
+            "ms": 868,
+            "calls": [
+              ["large_direct", 1, 1166, 65, 868]
+            ]
+          },
+          {
+            "ms": 987,
+            "calls": [
+              ["large_direct", 1, 1263, 76, 987]
+            ]
+          }
+        ]
+      },
+      "baseline": {
+        "ms": 7304,
+        "wh": 0.27104734722222223,
+        "tools": 0,
+        "turns": [
+          {
+            "ms": 576,
+            "calls": [
+              ["baseline", 1, 430, 51, 576]
+            ]
+          },
+          {
+            "ms": 595,
+            "calls": [
+              ["baseline", 1, 510, 51, 595]
+            ]
+          },
+          {
+            "ms": 588,
+            "calls": [
+              ["baseline", 1, 583, 51, 588]
+            ]
+          },
+          {
+            "ms": 674,
+            "calls": [
+              ["baseline", 1, 655, 57, 673]
+            ]
+          },
+          {
+            "ms": 586,
+            "calls": [
+              ["baseline", 1, 762, 46, 586]
+            ]
+          },
+          {
+            "ms": 876,
+            "calls": [
+              ["baseline", 1, 853, 78, 876]
+            ]
+          },
+          {
+            "ms": 678,
+            "calls": [
+              ["baseline", 1, 964, 49, 678]
+            ]
+          },
+          {
+            "ms": 898,
+            "calls": [
+              ["baseline", 1, 1050, 75, 898]
+            ]
+          },
+          {
+            "ms": 852,
+            "calls": [
+              ["baseline", 1, 1166, 65, 852]
+            ]
+          },
+          {
+            "ms": 981,
+            "calls": [
+              ["baseline", 1, 1263, 76, 981]
+            ]
+          }
+        ]
+      },
+      "quality": {
+        "ms": 7339,
+        "wh": 0.2711282333333333,
+        "tools": 0,
+        "turns": [
+          {
+            "ms": 570,
+            "calls": [
+              ["large_direct", 1, 430, 51, 570]
+            ]
+          },
+          {
+            "ms": 596,
+            "calls": [
+              ["large_direct", 1, 510, 51, 595]
+            ]
+          },
+          {
+            "ms": 598,
+            "calls": [
+              ["large_direct", 1, 583, 51, 598]
+            ]
+          },
+          {
+            "ms": 675,
+            "calls": [
+              ["large_direct", 1, 655, 57, 675]
+            ]
+          },
+          {
+            "ms": 583,
+            "calls": [
+              ["large_direct", 1, 762, 46, 583]
+            ]
+          },
+          {
+            "ms": 884,
+            "calls": [
+              ["large_direct", 1, 853, 78, 884]
+            ]
+          },
+          {
+            "ms": 672,
+            "calls": [
+              ["large_direct", 1, 964, 49, 672]
+            ]
+          },
+          {
+            "ms": 890,
+            "calls": [
+              ["large_direct", 1, 1050, 75, 889]
+            ]
+          },
+          {
+            "ms": 864,
+            "calls": [
+              ["large_direct", 1, 1166, 65, 864]
+            ]
+          },
+          {
+            "ms": 1007,
+            "calls": [
+              ["large_direct", 1, 1263, 76, 1007]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "prd-self-service-returns",
+      "order": [
+        "difficulty",
+        "baseline",
+        "quality"
+      ],
+      "difficulty": {
+        "ms": 6730,
+        "wh": 0.23589176944444448,
+        "tools": 0,
+        "turns": [
+          {
+            "ms": 485,
+            "calls": [
+              ["large_direct", 1, 304, 45, 485]
+            ]
+          },
+          {
+            "ms": 704,
+            "calls": [
+              ["large_direct", 1, 373, 69, 703]
+            ]
+          },
+          {
+            "ms": 579,
+            "calls": [
+              ["large_direct", 1, 466, 50, 579]
+            ]
+          },
+          {
+            "ms": 656,
+            "calls": [
+              ["draft", 1, 536, 75, 289],
+              ["verifier", 1, 585, 24, 366]
+            ]
+          },
+          {
+            "ms": 602,
+            "calls": [
+              ["large_direct", 1, 590, 52, 602]
+            ]
+          },
+          {
+            "ms": 716,
+            "calls": [
+              ["large_direct", 1, 671, 62, 716]
+            ]
+          },
+          {
+            "ms": 667,
+            "calls": [
+              ["large_direct", 1, 761, 54, 667]
+            ]
+          },
+          {
+            "ms": 648,
+            "calls": [
+              ["large_direct", 1, 845, 50, 648]
+            ]
+          },
+          {
+            "ms": 707,
+            "calls": [
+              ["large_direct", 1, 921, 54, 707]
+            ]
+          },
+          {
+            "ms": 966,
+            "calls": [
+              ["large_direct", 1, 1014, 82, 966]
+            ]
+          }
+        ]
+      },
+      "baseline": {
+        "ms": 6809,
+        "wh": 0.2559821097222223,
+        "tools": 0,
+        "turns": [
+          {
+            "ms": 486,
+            "calls": [
+              ["baseline", 1, 304, 45, 486]
+            ]
+          },
+          {
+            "ms": 688,
+            "calls": [
+              ["baseline", 1, 373, 69, 688]
+            ]
+          },
+          {
+            "ms": 574,
+            "calls": [
+              ["baseline", 1, 466, 50, 574]
+            ]
+          },
+          {
+            "ms": 646,
+            "calls": [
+              ["baseline", 1, 540, 59, 646]
+            ]
+          },
+          {
+            "ms": 648,
+            "calls": [
+              ["baseline", 1, 628, 58, 648]
+            ]
+          },
+          {
+            "ms": 662,
+            "calls": [
+              ["baseline", 1, 715, 55, 662]
+            ]
+          },
+          {
+            "ms": 726,
+            "calls": [
+              ["baseline", 1, 798, 59, 726]
+            ]
+          },
+          {
+            "ms": 570,
+            "calls": [
+              ["baseline", 1, 887, 42, 570]
+            ]
+          },
+          {
+            "ms": 699,
+            "calls": [
+              ["baseline", 1, 955, 53, 699]
+            ]
+          },
+          {
+            "ms": 1110,
+            "calls": [
+              ["baseline", 1, 1046, 99, 1110]
+            ]
+          }
+        ]
+      },
+      "quality": {
+        "ms": 6713,
+        "wh": 0.24035252638888888,
+        "tools": 0,
+        "turns": [
+          {
+            "ms": 473,
+            "calls": [
+              ["large_direct", 1, 304, 45, 473]
+            ]
+          },
+          {
+            "ms": 703,
+            "calls": [
+              ["large_direct", 1, 373, 69, 702]
+            ]
+          },
+          {
+            "ms": 569,
+            "calls": [
+              ["large_direct", 1, 466, 50, 569]
+            ]
+          },
+          {
+            "ms": 636,
+            "calls": [
+              ["draft", 1, 536, 75, 281],
+              ["verifier", 1, 585, 24, 352]
+            ]
+          },
+          {
+            "ms": 618,
+            "calls": [
+              ["large_direct", 1, 590, 52, 618]
+            ]
+          },
+          {
+            "ms": 730,
+            "calls": [
+              ["large_direct", 1, 671, 62, 730]
+            ]
+          },
+          {
+            "ms": 668,
+            "calls": [
+              ["large_direct", 1, 761, 54, 668]
+            ]
+          },
+          {
+            "ms": 658,
+            "calls": [
+              ["large_direct", 1, 845, 50, 657]
+            ]
+          },
+          {
+            "ms": 704,
+            "calls": [
+              ["large_direct", 1, 921, 54, 704]
+            ]
+          },
+          {
+            "ms": 954,
+            "calls": [
+              ["large_direct", 1, 1014, 82, 953]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "prd-b2b-approval-flow",
+      "order": [
+        "baseline",
+        "quality",
+        "difficulty"
+      ],
+      "difficulty": {
+        "ms": 7889,
+        "wh": 0.2952473944444445,
+        "tools": 0,
+        "turns": [
+          {
+            "ms": 613,
+            "calls": [
+              ["large_direct", 1, 309, 58, 613]
+            ]
+          },
+          {
+            "ms": 630,
+            "calls": [
+              ["large_direct", 1, 402, 58, 630]
+            ]
+          },
+          {
+            "ms": 517,
+            "calls": [
+              ["large_direct", 1, 479, 44, 517]
+            ]
+          },
+          {
+            "ms": 585,
+            "calls": [
+              ["large_direct", 1, 548, 51, 585]
+            ]
+          },
+          {
+            "ms": 573,
+            "calls": [
+              ["large_direct", 1, 641, 43, 573]
+            ]
+          },
+          {
+            "ms": 696,
+            "calls": [
+              ["large_direct", 1, 709, 56, 696]
+            ]
+          },
+          {
+            "ms": 853,
+            "calls": [
+              ["large_direct", 1, 795, 76, 853]
+            ]
+          },
+          {
+            "ms": 851,
+            "calls": [
+              ["large_direct", 1, 909, 70, 851]
+            ]
+          },
+          {
+            "ms": 799,
+            "calls": [
+              ["large_direct", 1, 1006, 63, 799]
+            ]
+          },
+          {
+            "ms": 1772,
+            "calls": [
+              ["large_direct", 1, 1110, 172, 1772]
+            ]
+          }
+        ]
+      },
+      "baseline": {
+        "ms": 7961,
+        "wh": 0.28635292638888893,
+        "tools": 0,
+        "turns": [
+          {
+            "ms": 580,
+            "calls": [
+              ["baseline", 1, 309, 58, 580]
+            ]
+          },
+          {
+            "ms": 656,
+            "calls": [
+              ["baseline", 1, 402, 58, 656]
+            ]
+          },
+          {
+            "ms": 529,
+            "calls": [
+              ["baseline", 1, 479, 44, 529]
+            ]
+          },
+          {
+            "ms": 614,
+            "calls": [
+              ["baseline", 1, 548, 51, 614]
+            ]
+          },
+          {
+            "ms": 572,
+            "calls": [
+              ["baseline", 1, 641, 43, 572]
+            ]
+          },
+          {
+            "ms": 676,
+            "calls": [
+              ["baseline", 1, 709, 56, 675]
+            ]
+          },
+          {
+            "ms": 851,
+            "calls": [
+              ["baseline", 1, 795, 76, 851]
+            ]
+          },
+          {
+            "ms": 850,
+            "calls": [
+              ["baseline", 1, 909, 70, 850]
+            ]
+          },
+          {
+            "ms": 807,
+            "calls": [
+              ["baseline", 1, 1006, 63, 807]
+            ]
+          },
+          {
+            "ms": 1826,
+            "calls": [
+              ["baseline", 1, 1110, 172, 1826]
+            ]
+          }
+        ]
+      },
+      "quality": {
+        "ms": 7868,
+        "wh": 0.29252041250000005,
+        "tools": 0,
+        "turns": [
+          {
+            "ms": 601,
+            "calls": [
+              ["large_direct", 1, 309, 58, 601]
+            ]
+          },
+          {
+            "ms": 652,
+            "calls": [
+              ["large_direct", 1, 402, 58, 652]
+            ]
+          },
+          {
+            "ms": 525,
+            "calls": [
+              ["large_direct", 1, 479, 44, 525]
+            ]
+          },
+          {
+            "ms": 583,
+            "calls": [
+              ["large_direct", 1, 548, 51, 583]
+            ]
+          },
+          {
+            "ms": 545,
+            "calls": [
+              ["large_direct", 1, 641, 43, 545]
+            ]
+          },
+          {
+            "ms": 666,
+            "calls": [
+              ["large_direct", 1, 709, 56, 665]
+            ]
+          },
+          {
+            "ms": 867,
+            "calls": [
+              ["large_direct", 1, 795, 76, 867]
+            ]
+          },
+          {
+            "ms": 859,
+            "calls": [
+              ["large_direct", 1, 909, 70, 859]
+            ]
+          },
+          {
+            "ms": 789,
+            "calls": [
+              ["large_direct", 1, 1006, 63, 789]
+            ]
+          },
+          {
+            "ms": 1781,
+            "calls": [
+              ["large_direct", 1, 1110, 172, 1781]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "analysis-conversion-drop-new-channel",
+      "order": [
+        "baseline",
+        "difficulty",
+        "quality"
+      ],
+      "difficulty": {
+        "ms": 6701,
+        "wh": 0.23924949166666665,
+        "tools": 0,
+        "turns": [
+          {
+            "ms": 549,
+            "calls": [
+              ["large_direct", 1, 433, 49, 549]
+            ]
+          },
+          {
+            "ms": 571,
+            "calls": [
+              ["large_direct", 1, 510, 49, 571]
+            ]
+          },
+          {
+            "ms": 145,
+            "calls": [
+              ["small_direct", 1, 586, 31, 145]
+            ]
+          },
+          {
+            "ms": 149,
+            "calls": [
+              ["small_direct", 1, 644, 31, 149]
+            ]
+          },
+          {
+            "ms": 827,
+            "calls": [
+              ["large_direct", 1, 735, 73, 827]
+            ]
+          },
+          {
+            "ms": 688,
+            "calls": [
+              ["large_direct", 1, 848, 53, 687]
+            ]
+          },
+          {
+            "ms": 1238,
+            "calls": [
+              ["large_direct", 1, 942, 103, 1238]
+            ]
+          },
+          {
+            "ms": 762,
+            "calls": [
+              ["large_direct", 1, 1076, 57, 762]
+            ]
+          },
+          {
+            "ms": 805,
+            "calls": [
+              ["large_direct", 1, 1165, 55, 804]
+            ]
+          },
+          {
+            "ms": 967,
+            "calls": [
+              ["large_direct", 1, 1254, 75, 967]
+            ]
+          }
+        ]
+      },
+      "baseline": {
+        "ms": 8410,
+        "wh": 0.3092763180555556,
+        "tools": 0,
+        "turns": [
+          {
+            "ms": 566,
+            "calls": [
+              ["baseline", 1, 433, 49, 566]
+            ]
+          },
+          {
+            "ms": 572,
+            "calls": [
+              ["baseline", 1, 510, 49, 572]
+            ]
+          },
+          {
+            "ms": 555,
+            "calls": [
+              ["baseline", 1, 582, 46, 555]
+            ]
+          },
+          {
+            "ms": 612,
+            "calls": [
+              ["baseline", 1, 655, 48, 612]
+            ]
+          },
+          {
+            "ms": 873,
+            "calls": [
+              ["baseline", 1, 767, 79, 873]
+            ]
+          },
+          {
+            "ms": 707,
+            "calls": [
+              ["baseline", 1, 886, 58, 707]
+            ]
+          },
+          {
+            "ms": 1843,
+            "calls": [
+              ["baseline", 1, 985, 183, 1843]
+            ]
+          },
+          {
+            "ms": 746,
+            "calls": [
+              ["baseline", 1, 1199, 52, 746]
+            ]
+          },
+          {
+            "ms": 934,
+            "calls": [
+              ["baseline", 1, 1283, 70, 934]
+            ]
+          },
+          {
+            "ms": 1002,
+            "calls": [
+              ["baseline", 1, 1387, 76, 1002]
+            ]
+          }
+        ]
+      },
+      "quality": {
+        "ms": 8455,
+        "wh": 0.2735153597222222,
+        "tools": 0,
+        "turns": [
+          {
+            "ms": 564,
+            "calls": [
+              ["large_direct", 1, 433, 49, 564]
+            ]
+          },
+          {
+            "ms": 571,
+            "calls": [
+              ["large_direct", 1, 510, 49, 571]
+            ]
+          },
+          {
+            "ms": 146,
+            "calls": [
+              ["small_direct", 1, 586, 31, 144]
+            ]
+          },
+          {
+            "ms": 2066,
+            "calls": [
+              ["small_direct", 1, 644, 31, 154],
+              ["large_fallback", 1, 640, 53, 1911]
+            ]
+          },
+          {
+            "ms": 848,
+            "calls": [
+              ["large_direct", 1, 757, 75, 848]
+            ]
+          },
+          {
+            "ms": 691,
+            "calls": [
+              ["large_direct", 1, 872, 55, 691]
+            ]
+          },
+          {
+            "ms": 1157,
+            "calls": [
+              ["large_direct", 1, 968, 103, 1156]
+            ]
+          },
+          {
+            "ms": 813,
+            "calls": [
+              ["large_direct", 1, 1102, 63, 813]
+            ]
+          },
+          {
+            "ms": 756,
+            "calls": [
+              ["large_direct", 1, 1197, 54, 755]
+            ]
+          },
+          {
+            "ms": 843,
+            "calls": [
+              ["large_direct", 1, 1285, 60, 843]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "recommend-headphones-commute-calls",
+      "order": [
+        "difficulty",
+        "quality",
+        "baseline"
+      ],
+      "difficulty": {
+        "ms": 5279,
+        "wh": 0.17729404444444444,
+        "tools": 1,
+        "turns": [
+          {
+            "ms": 551,
+            "calls": [
+              ["draft", 1, 310, 56, 206],
+              ["verifier", 1, 328, 29, 345]
+            ]
+          },
+          {
+            "ms": 111,
+            "calls": [
+              ["small_direct", 1, 619, 18, 111]
+            ]
+          },
+          {
+            "ms": 1233,
+            "calls": [
+              ["large_direct", 2, 1559, 95, 1233]
+            ]
+          },
+          {
+            "ms": 205,
+            "calls": [
+              ["small_direct", 1, 722, 46, 205]
+            ]
+          },
+          {
+            "ms": 604,
+            "calls": [
+              ["large_direct", 1, 785, 47, 604]
+            ]
+          },
+          {
+            "ms": 637,
+            "calls": [
+              ["large_direct", 1, 856, 49, 637]
+            ]
+          },
+          {
+            "ms": 219,
+            "calls": [
+              ["small_direct", 1, 942, 43, 218]
+            ]
+          },
+          {
+            "ms": 216,
+            "calls": [
+              ["small_direct", 1, 1011, 42, 216]
+            ]
+          },
+          {
+            "ms": 819,
+            "calls": [
+              ["large_direct", 1, 1078, 63, 819]
+            ]
+          },
+          {
+            "ms": 684,
+            "calls": [
+              ["large_direct", 1, 1169, 45, 683]
+            ]
+          }
+        ]
+      },
+      "baseline": {
+        "ms": 7966,
+        "wh": 0.29572028472222217,
+        "tools": 1,
+        "turns": [
+          {
+            "ms": 1118,
+            "calls": [
+              ["baseline", 2, 1329, 93, 1118]
+            ]
+          },
+          {
+            "ms": 610,
+            "calls": [
+              ["baseline", 1, 642, 51, 610]
+            ]
+          },
+          {
+            "ms": 584,
+            "calls": [
+              ["baseline", 1, 721, 47, 584]
+            ]
+          },
+          {
+            "ms": 653,
+            "calls": [
+              ["baseline", 1, 785, 52, 653]
+            ]
+          },
+          {
+            "ms": 760,
+            "calls": [
+              ["baseline", 1, 858, 63, 760]
+            ]
+          },
+          {
+            "ms": 827,
+            "calls": [
+              ["baseline", 1, 945, 68, 827]
+            ]
+          },
+          {
+            "ms": 1003,
+            "calls": [
+              ["baseline", 1, 1046, 88, 1003]
+            ]
+          },
+          {
+            "ms": 738,
+            "calls": [
+              ["baseline", 1, 1160, 52, 738]
+            ]
+          },
+          {
+            "ms": 954,
+            "calls": [
+              ["baseline", 1, 1241, 75, 954]
+            ]
+          },
+          {
+            "ms": 719,
+            "calls": [
+              ["baseline", 1, 1344, 46, 719]
+            ]
+          }
+        ]
+      },
+      "quality": {
+        "ms": 8640,
+        "wh": 0.31654740555555555,
+        "tools": 1,
+        "turns": [
+          {
+            "ms": 566,
+            "calls": [
+              ["draft", 1, 310, 56, 213],
+              ["verifier", 1, 328, 29, 353]
+            ]
+          },
+          {
+            "ms": 541,
+            "calls": [
+              ["small_direct", 1, 619, 18, 110],
+              ["large_fallback", 1, 615, 32, 430]
+            ]
+          },
+          {
+            "ms": 1289,
+            "calls": [
+              ["large_direct", 2, 1585, 100, 1289]
+            ]
+          },
+          {
+            "ms": 815,
+            "calls": [
+              ["small_direct", 1, 742, 40, 189],
+              ["large_fallback", 1, 738, 50, 626]
+            ]
+          },
+          {
+            "ms": 701,
+            "calls": [
+              ["large_direct", 1, 809, 57, 701]
+            ]
+          },
+          {
+            "ms": 736,
+            "calls": [
+              ["large_direct", 1, 890, 61, 736]
+            ]
+          },
+          {
+            "ms": 1250,
+            "calls": [
+              ["small_direct", 1, 988, 51, 237],
+              ["large_fallback", 1, 984, 88, 1012]
+            ]
+          },
+          {
+            "ms": 986,
+            "calls": [
+              ["small_direct", 1, 1102, 43, 223],
+              ["large_fallback", 1, 1098, 56, 762]
+            ]
+          },
+          {
+            "ms": 873,
+            "calls": [
+              ["large_direct", 1, 1183, 67, 873]
+            ]
+          },
+          {
+            "ms": 883,
+            "calls": [
+              ["large_direct", 1, 1278, 65, 883]
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "windows": [
+    {
+      "taskId": "travel-japan-family-rail",
+      "mode": "baseline",
+      "start": 1797671395814,
+      "end": 1797671405144
+    },
+    {
+      "taskId": "travel-japan-family-rail",
+      "mode": "difficulty",
+      "start": 1797671406121,
+      "end": 1797671413491
+    },
+    {
+      "taskId": "travel-japan-family-rail",
+      "mode": "quality",
+      "start": 1797671414290,
+      "end": 1797671424253
+    },
+    {
+      "taskId": "travel-pet-friendly-weekend",
+      "mode": "difficulty",
+      "start": 1797671425188,
+      "end": 1797671432484
+    },
+    {
+      "taskId": "travel-pet-friendly-weekend",
+      "mode": "quality",
+      "start": 1797671433365,
+      "end": 1797671441205
+    },
+    {
+      "taskId": "travel-pet-friendly-weekend",
+      "mode": "baseline",
+      "start": 1797671442098,
+      "end": 1797671449794
+    },
+    {
+      "taskId": "support-delay-refund-giftcard",
+      "mode": "quality",
+      "start": 1797671450795,
+      "end": 1797671458031
+    },
+    {
+      "taskId": "support-delay-refund-giftcard",
+      "mode": "baseline",
+      "start": 1797671459042,
+      "end": 1797671466208
+    },
+    {
+      "taskId": "support-delay-refund-giftcard",
+      "mode": "difficulty",
+      "start": 1797671467248,
+      "end": 1797671474276
+    },
+    {
+      "taskId": "support-loyalty-points-missing",
+      "mode": "quality",
+      "start": 1797671475255,
+      "end": 1797671482595
+    },
+    {
+      "taskId": "support-loyalty-points-missing",
+      "mode": "difficulty",
+      "start": 1797671483510,
+      "end": 1797671490916
+    },
+    {
+      "taskId": "support-loyalty-points-missing",
+      "mode": "baseline",
+      "start": 1797671491783,
+      "end": 1797671499087
+    },
+    {
+      "taskId": "prd-self-service-returns",
+      "mode": "difficulty",
+      "start": 1797671500002,
+      "end": 1797671506732
+    },
+    {
+      "taskId": "prd-self-service-returns",
+      "mode": "baseline",
+      "start": 1797671507671,
+      "end": 1797671514482
+    },
+    {
+      "taskId": "prd-self-service-returns",
+      "mode": "quality",
+      "start": 1797671515312,
+      "end": 1797671522024
+    },
+    {
+      "taskId": "prd-b2b-approval-flow",
+      "mode": "baseline",
+      "start": 1797671522960,
+      "end": 1797671530920
+    },
+    {
+      "taskId": "prd-b2b-approval-flow",
+      "mode": "quality",
+      "start": 1797671531839,
+      "end": 1797671539707
+    },
+    {
+      "taskId": "prd-b2b-approval-flow",
+      "mode": "difficulty",
+      "start": 1797671540630,
+      "end": 1797671548518
+    },
+    {
+      "taskId": "analysis-conversion-drop-new-channel",
+      "mode": "baseline",
+      "start": 1797671549403,
+      "end": 1797671557814
+    },
+    {
+      "taskId": "analysis-conversion-drop-new-channel",
+      "mode": "difficulty",
+      "start": 1797671558911,
+      "end": 1797671565612
+    },
+    {
+      "taskId": "analysis-conversion-drop-new-channel",
+      "mode": "quality",
+      "start": 1797671566660,
+      "end": 1797671575116
+    },
+    {
+      "taskId": "recommend-headphones-commute-calls",
+      "mode": "difficulty",
+      "start": 1797671576013,
+      "end": 1797671581293
+    },
+    {
+      "taskId": "recommend-headphones-commute-calls",
+      "mode": "quality",
+      "start": 1797671582234,
+      "end": 1797671590875
+    },
+    {
+      "taskId": "recommend-headphones-commute-calls",
+      "mode": "baseline",
+      "start": 1797671591995,
+      "end": 1797671599962
+    }
+  ],
+  "power": [
+    [1797671395881, 124.11],
+    [1797671396081, 124.11],
+    [1797671396289, 133.94],
+    [1797671396503, 133.94],
+    [1797671396704, 134.9],
+    [1797671396908, 134.9],
+    [1797671397109, 134.9],
+    [1797671397313, 136.04],
+    [1797671397517, 136.04],
+    [1797671397718, 115.4],
+    [1797671397922, 115.4],
+    [1797671398128, 133.57],
+    [1797671398343, 133.57],
+    [1797671398545, 133.57],
+    [1797671398748, 133.46],
+    [1797671398950, 133.46],
+    [1797671399154, 136.06],
+    [1797671399355, 136.06],
+    [1797671399558, 136.06],
+    [1797671399762, 136.54],
+    [1797671399964, 136.54],
+    [1797671400167, 119.72],
+    [1797671400370, 119.72],
+    [1797671400574, 119.72],
+    [1797671400777, 134.3],
+    [1797671400982, 134.3],
+    [1797671401187, 136.48],
+    [1797671401388, 136.48],
+    [1797671401592, 136.48],
+    [1797671401793, 139.16],
+    [1797671401996, 139.16],
+    [1797671402198, 136.92],
+    [1797671402401, 136.92],
+    [1797671402606, 136.92],
+    [1797671402809, 117.89],
+    [1797671403014, 117.89],
+    [1797671403217, 136.63],
+    [1797671403420, 136.63],
+    [1797671403624, 135.15],
+    [1797671403829, 135.15],
+    [1797671404030, 135.15],
+    [1797671404233, 128.85],
+    [1797671404436, 128.85],
+    [1797671404637, 121.16],
+    [1797671404840, 121.16],
+    [1797671405044, 121.16],
+    [1797671405248, 132.75],
+    [1797671405449, 132.75],
+    [1797671405652, 123.97],
+    [1797671405854, 123.97],
+    [1797671406057, 123.97],
+    [1797671406262, 123.51],
+    [1797671406464, 123.51],
+    [1797671406680, 119.71],
+    [1797671406882, 119.71],
+    [1797671407087, 119.71],
+    [1797671407289, 131.13],
+    [1797671407491, 131.13],
+    [1797671407694, 137.18],
+    [1797671407897, 137.18],
+    [1797671408101, 137.18],
+    [1797671408305, 107.68],
+    [1797671408507, 107.68],
+    [1797671408722, 137.92],
+    [1797671408927, 137.92],
+    [1797671409129, 136.42],
+    [1797671409333, 136.42],
+    [1797671409535, 136.42],
+    [1797671409740, 126.92],
+    [1797671409941, 126.92],
+    [1797671410144, 131.91],
+    [1797671410347, 131.91],
+    [1797671410551, 131.91],
+    [1797671410754, 135.39],
+    [1797671410957, 135.39],
+    [1797671411162, 136.06],
+    [1797671411365, 136.06],
+    [1797671411569, 136.06],
+    [1797671411773, 139.47],
+    [1797671411977, 139.47],
+    [1797671412179, 135.5],
+    [1797671412382, 135.5],
+    [1797671412585, 135.5],
+    [1797671412788, 136.76],
+    [1797671412992, 136.76],
+    [1797671413199, 136.93],
+    [1797671413402, 136.93],
+    [1797671413604, 136.93],
+    [1797671413807, 125.62],
+    [1797671414010, 125.62],
+    [1797671414213, 123.53],
+    [1797671414419, 123.53],
+    [1797671414623, 138.68],
+    [1797671414826, 138.68],
+    [1797671415031, 138.68],
+    [1797671415236, 138.32],
+    [1797671415437, 138.32],
+    [1797671415641, 138.49],
+    [1797671415847, 138.49],
+    [1797671416048, 138.49],
+    [1797671416250, 98.95],
+    [1797671416452, 98.95],
+    [1797671416656, 133.41],
+    [1797671416859, 133.41],
+    [1797671417062, 133.41],
+    [1797671417264, 121.25],
+    [1797671417465, 121.25],
+    [1797671417671, 137.29],
+    [1797671417874, 137.29],
+    [1797671418077, 137.29],
+    [1797671418279, 123.54],
+    [1797671418482, 123.54],
+    [1797671418684, 136.31],
+    [1797671418887, 136.31],
+    [1797671419091, 136.31],
+    [1797671419297, 136.49],
+    [1797671419502, 136.49],
+    [1797671419706, 99.35],
+    [1797671419909, 99.35],
+    [1797671420117, 135.13],
+    [1797671420331, 135.13],
+    [1797671420537, 135.13],
+    [1797671420738, 108.09],
+    [1797671420941, 108.09],
+    [1797671421142, 137.93],
+    [1797671421344, 137.93],
+    [1797671421547, 137.93],
+    [1797671421749, 140.15],
+    [1797671421954, 140.15],
+    [1797671422156, 136.8],
+    [1797671422357, 136.8],
+    [1797671422561, 136.8],
+    [1797671422765, 136.12],
+    [1797671422967, 136.12],
+    [1797671423171, 135.33],
+    [1797671423377, 135.33],
+    [1797671423582, 135.33],
+    [1797671423783, 141.54],
+    [1797671423988, 141.54],
+    [1797671424190, 137.1],
+    [1797671424392, 137.1],
+    [1797671424595, 137.1],
+    [1797671424798, 124.34],
+    [1797671425001, 124.34],
+    [1797671425202, 124.54],
+    [1797671425404, 124.54],
+    [1797671425607, 124.54],
+    [1797671425810, 137.83],
+    [1797671426026, 137.83],
+    [1797671426230, 121.34],
+    [1797671426436, 121.34],
+    [1797671426651, 135.26],
+    [1797671426854, 135.26],
+    [1797671427056, 135.26],
+    [1797671427258, 102.85],
+    [1797671427461, 102.85],
+    [1797671427663, 135.63],
+    [1797671427868, 135.63],
+    [1797671428069, 135.63],
+    [1797671428271, 135.07],
+    [1797671428474, 135.07],
+    [1797671428677, 129.02],
+    [1797671428880, 129.02],
+    [1797671429084, 129.02],
+    [1797671429287, 137.58],
+    [1797671429488, 137.58],
+    [1797671429691, 134.49],
+    [1797671429893, 134.49],
+    [1797671430098, 134.49],
+    [1797671430301, 105.25],
+    [1797671430504, 105.25],
+    [1797671430707, 116.05],
+    [1797671430922, 116.05],
+    [1797671431125, 124.18],
+    [1797671431328, 124.18],
+    [1797671431532, 124.18],
+    [1797671431735, 137.16],
+    [1797671431939, 137.16],
+    [1797671432142, 136.76],
+    [1797671432347, 136.76],
+    [1797671432550, 136.76],
+    [1797671432754, 133.68],
+    [1797671432960, 133.68],
+    [1797671433162, 126.36],
+    [1797671433367, 126.36],
+    [1797671433573, 126.36],
+    [1797671433777, 130.33],
+    [1797671433982, 130.33],
+    [1797671434186, 135.44],
+    [1797671434390, 135.44],
+    [1797671434592, 135.44],
+    [1797671434793, 136.23],
+    [1797671434998, 136.23],
+    [1797671435199, 105.49],
+    [1797671435402, 105.49],
+    [1797671435606, 105.49],
+    [1797671435808, 112.39],
+    [1797671436010, 112.39],
+    [1797671436214, 136.49],
+    [1797671436417, 136.49],
+    [1797671436620, 136.94],
+    [1797671436822, 136.94],
+    [1797671437029, 136.94],
+    [1797671437234, 122.14],
+    [1797671437435, 122.14],
+    [1797671437637, 137.05],
+    [1797671437840, 137.05],
+    [1797671438043, 137.05],
+    [1797671438247, 102.78],
+    [1797671438448, 102.78],
+    [1797671438651, 122.9],
+    [1797671438854, 122.9],
+    [1797671439057, 122.9],
+    [1797671439259, 121.33],
+    [1797671439462, 121.33],
+    [1797671439667, 137.91],
+    [1797671439871, 137.91],
+    [1797671440072, 137.91],
+    [1797671440274, 136.01],
+    [1797671440477, 136.01],
+    [1797671440680, 134.87],
+    [1797671440885, 134.87],
+    [1797671441088, 134.87],
+    [1797671441292, 137.92],
+    [1797671441494, 137.92],
+    [1797671441699, 123.94],
+    [1797671441902, 123.94],
+    [1797671442107, 123.94],
+    [1797671442311, 117.92],
+    [1797671442514, 117.92],
+    [1797671442720, 126.21],
+    [1797671442923, 126.21],
+    [1797671443128, 101.96],
+    [1797671443330, 101.96],
+    [1797671443533, 101.96],
+    [1797671443737, 125.67],
+    [1797671443938, 125.67],
+    [1797671444140, 137.67],
+    [1797671444342, 137.67],
+    [1797671444545, 137.67],
+    [1797671444748, 137.78],
+    [1797671444952, 137.78],
+    [1797671445156, 124.21],
+    [1797671445357, 124.21],
+    [1797671445562, 124.21],
+    [1797671445778, 135.59],
+    [1797671445981, 135.59],
+    [1797671446184, 137.71],
+    [1797671446389, 137.71],
+    [1797671446606, 137.71],
+    [1797671446808, 118.34],
+    [1797671447010, 118.34],
+    [1797671447213, 120.19],
+    [1797671447417, 120.19],
+    [1797671447620, 133.05],
+    [1797671447824, 133.05],
+    [1797671448035, 133.05],
+    [1797671448244, 123.46],
+    [1797671448446, 123.46],
+    [1797671448650, 110.99],
+    [1797671448855, 110.99],
+    [1797671449060, 110.99],
+    [1797671449265, 128.22],
+    [1797671449468, 128.22],
+    [1797671449672, 129.16],
+    [1797671449877, 129.16],
+    [1797671450078, 129.16],
+    [1797671450282, 118.9],
+    [1797671450485, 118.9],
+    [1797671450688, 122.93],
+    [1797671450892, 122.93],
+    [1797671451095, 122.93],
+    [1797671451298, 135.24],
+    [1797671451502, 135.24],
+    [1797671451706, 131.12],
+    [1797671451912, 131.12],
+    [1797671452128, 122.13],
+    [1797671452332, 122.13],
+    [1797671452534, 122.13],
+    [1797671452737, 132.41],
+    [1797671452940, 132.41],
+    [1797671453142, 136.1],
+    [1797671453349, 136.1],
+    [1797671453555, 136.1],
+    [1797671453757, 135.57],
+    [1797671453959, 135.57],
+    [1797671454159, 128.05],
+    [1797671454363, 128.05],
+    [1797671454569, 128.05],
+    [1797671454774, 134.39],
+    [1797671454989, 134.39],
+    [1797671455193, 134.4],
+    [1797671455421, 134.4],
+    [1797671455625, 96.26],
+    [1797671455829, 96.26],
+    [1797671456033, 96.26],
+    [1797671456235, 131.34],
+    [1797671456439, 131.34],
+    [1797671456643, 131.18],
+    [1797671456844, 131.18],
+    [1797671457048, 131.18],
+    [1797671457248, 140.95],
+    [1797671457449, 140.95],
+    [1797671457652, 137.97],
+    [1797671457855, 137.97],
+    [1797671458058, 137.97],
+    [1797671458260, 124.53],
+    [1797671458463, 124.53],
+    [1797671458665, 125.69],
+    [1797671458868, 125.69],
+    [1797671459072, 125.69],
+    [1797671459275, 101.43],
+    [1797671459478, 101.43],
+    [1797671459683, 134.73],
+    [1797671459887, 134.73],
+    [1797671460093, 134.73],
+    [1797671460296, 129.86],
+    [1797671460497, 129.86],
+    [1797671460699, 131.36],
+    [1797671460903, 131.36],
+    [1797671461107, 131.36],
+    [1797671461311, 137.1],
+    [1797671461513, 137.1],
+    [1797671461716, 130.82],
+    [1797671461919, 130.82],
+    [1797671462123, 136.76],
+    [1797671462327, 136.76],
+    [1797671462530, 136.76],
+    [1797671462731, 130.92],
+    [1797671462933, 130.92],
+    [1797671463148, 123.99],
+    [1797671463353, 123.99],
+    [1797671463556, 123.99],
+    [1797671463760, 135.84],
+    [1797671463965, 135.84],
+    [1797671464168, 132.82],
+    [1797671464371, 132.82],
+    [1797671464574, 132.82],
+    [1797671464779, 140.77],
+    [1797671464981, 140.77],
+    [1797671465184, 115.95],
+    [1797671465386, 115.95],
+    [1797671465589, 115.95],
+    [1797671465791, 138.05],
+    [1797671465996, 138.05],
+    [1797671466199, 136.2],
+    [1797671466401, 136.2],
+    [1797671466603, 136.2],
+    [1797671466806, 117.19],
+    [1797671467010, 117.19],
+    [1797671467213, 124.19],
+    [1797671467417, 124.19],
+    [1797671467619, 124.19],
+    [1797671467820, 137.76],
+    [1797671468023, 137.76],
+    [1797671468228, 133.64],
+    [1797671468432, 133.64],
+    [1797671468636, 125.7],
+    [1797671468841, 125.7],
+    [1797671469046, 125.7],
+    [1797671469248, 118.21],
+    [1797671469449, 118.21],
+    [1797671469651, 128.45],
+    [1797671469852, 128.45],
+    [1797671470056, 128.45],
+    [1797671470260, 137.48],
+    [1797671470466, 137.48],
+    [1797671470669, 133.72],
+    [1797671470872, 133.72],
+    [1797671471074, 133.72],
+    [1797671471278, 137.7],
+    [1797671471481, 137.7],
+    [1797671471685, 138.79],
+    [1797671471900, 138.79],
+    [1797671472103, 138.79],
+    [1797671472307, 135.01],
+    [1797671472508, 135.01],
+    [1797671472712, 132.05],
+    [1797671472915, 132.05],
+    [1797671473118, 132.05],
+    [1797671473320, 138.21],
+    [1797671473524, 138.21],
+    [1797671473728, 136.8],
+    [1797671473932, 136.8],
+    [1797671474135, 136.01],
+    [1797671474338, 136.01],
+    [1797671474540, 136.01],
+    [1797671474743, 124.54],
+    [1797671474947, 124.54],
+    [1797671475149, 126.03],
+    [1797671475352, 126.03],
+    [1797671475554, 126.03],
+    [1797671475757, 137.08],
+    [1797671475961, 137.08],
+    [1797671476167, 131.6],
+    [1797671476372, 131.6],
+    [1797671476575, 131.6],
+    [1797671476778, 125.67],
+    [1797671476983, 125.67],
+    [1797671477185, 122.1],
+    [1797671477386, 122.1],
+    [1797671477591, 122.1],
+    [1797671477792, 138.05],
+    [1797671477993, 138.05],
+    [1797671478195, 138.45],
+    [1797671478411, 138.45],
+    [1797671478615, 138.45],
+    [1797671478816, 137.44],
+    [1797671479021, 137.44],
+    [1797671479224, 138.06],
+    [1797671479426, 138.06],
+    [1797671479629, 137.33],
+    [1797671479835, 137.33],
+    [1797671480037, 137.33],
+    [1797671480242, 136.21],
+    [1797671480445, 136.21],
+    [1797671480649, 137.02],
+    [1797671480853, 137.02],
+    [1797671481056, 137.02],
+    [1797671481260, 127.49],
+    [1797671481463, 127.49],
+    [1797671481663, 129.35],
+    [1797671481866, 129.35],
+    [1797671482068, 129.35],
+    [1797671482275, 133.46],
+    [1797671482475, 133.46],
+    [1797671482690, 130.96],
+    [1797671482893, 130.96],
+    [1797671483094, 130.96],
+    [1797671483297, 123.75],
+    [1797671483503, 123.75],
+    [1797671483704, 96.86],
+    [1797671483908, 96.86],
+    [1797671484115, 96.86],
+    [1797671484320, 130.17],
+    [1797671484523, 130.17],
+    [1797671484728, 136],
+    [1797671484933, 136],
+    [1797671485137, 134.24],
+    [1797671485341, 134.24],
+    [1797671485546, 134.24],
+    [1797671485750, 136.14],
+    [1797671485954, 136.14],
+    [1797671486157, 120.03],
+    [1797671486358, 120.03],
+    [1797671486561, 120.03],
+    [1797671486764, 133.6],
+    [1797671486968, 133.6],
+    [1797671487172, 136.31],
+    [1797671487372, 136.31],
+    [1797671487577, 136.31],
+    [1797671487781, 129.45],
+    [1797671487984, 129.45],
+    [1797671488187, 137.38],
+    [1797671488390, 137.38],
+    [1797671488591, 137.38],
+    [1797671488794, 136.46],
+    [1797671488997, 136.46],
+    [1797671489212, 117.6],
+    [1797671489414, 117.6],
+    [1797671489616, 117.6],
+    [1797671489820, 136.57],
+    [1797671490025, 136.57],
+    [1797671490228, 140.78],
+    [1797671490429, 140.78],
+    [1797671490631, 137.64],
+    [1797671490833, 137.64],
+    [1797671491035, 137.64],
+    [1797671491239, 126.25],
+    [1797671491443, 126.25],
+    [1797671491643, 126.91],
+    [1797671491846, 126.91],
+    [1797671492050, 126.91],
+    [1797671492251, 139.05],
+    [1797671492454, 139.05],
+    [1797671492658, 123.94],
+    [1797671492862, 123.94],
+    [1797671493067, 123.94],
+    [1797671493270, 132.68],
+    [1797671493473, 132.68],
+    [1797671493677, 119.12],
+    [1797671493881, 119.12],
+    [1797671494084, 119.12],
+    [1797671494288, 138.55],
+    [1797671494490, 138.55],
+    [1797671494693, 138.1],
+    [1797671494895, 138.1],
+    [1797671495099, 138.1],
+    [1797671495303, 131.67],
+    [1797671495505, 131.67],
+    [1797671495708, 139.4],
+    [1797671495910, 139.4],
+    [1797671496113, 139.4],
+    [1797671496316, 138.73],
+    [1797671496520, 138.73],
+    [1797671496722, 142.56],
+    [1797671496925, 142.56],
+    [1797671497128, 137.71],
+    [1797671497331, 137.71],
+    [1797671497535, 137.71],
+    [1797671497737, 124.14],
+    [1797671497940, 124.14],
+    [1797671498142, 138.56],
+    [1797671498343, 138.56],
+    [1797671498547, 138.56],
+    [1797671498748, 134.62],
+    [1797671498950, 134.62],
+    [1797671499152, 118.41],
+    [1797671499356, 118.41],
+    [1797671499561, 118.41],
+    [1797671499763, 123.27],
+    [1797671499967, 123.27],
+    [1797671500172, 103.3],
+    [1797671500386, 103.3],
+    [1797671500593, 103.3],
+    [1797671500794, 113.14],
+    [1797671500997, 113.14],
+    [1797671501201, 137.45],
+    [1797671501402, 137.45],
+    [1797671501603, 137.45],
+    [1797671501804, 137.99],
+    [1797671502008, 137.99],
+    [1797671502212, 98.75],
+    [1797671502417, 98.75],
+    [1797671502633, 126.32],
+    [1797671502836, 126.32],
+    [1797671503038, 126.32],
+    [1797671503243, 120.63],
+    [1797671503445, 120.63],
+    [1797671503648, 137.64],
+    [1797671503850, 137.64],
+    [1797671504052, 137.64],
+    [1797671504256, 134.43],
+    [1797671504457, 134.43],
+    [1797671504661, 132.43],
+    [1797671504863, 132.43],
+    [1797671505067, 132.43],
+    [1797671505269, 121.58],
+    [1797671505472, 121.58],
+    [1797671505674, 137.31],
+    [1797671505878, 137.31],
+    [1797671506079, 137.31],
+    [1797671506280, 132.25],
+    [1797671506483, 132.25],
+    [1797671506685, 137.08],
+    [1797671506887, 137.08],
+    [1797671507091, 137.08],
+    [1797671507294, 125.82],
+    [1797671507497, 125.82],
+    [1797671507701, 126.25],
+    [1797671507917, 126.25],
+    [1797671508118, 126.25],
+    [1797671508321, 138.07],
+    [1797671508523, 138.07],
+    [1797671508728, 139.69],
+    [1797671508933, 139.69],
+    [1797671509138, 136.68],
+    [1797671509341, 136.68],
+    [1797671509544, 136.68],
+    [1797671509749, 135.39],
+    [1797671509953, 135.39],
+    [1797671510158, 130.1],
+    [1797671510360, 130.1],
+    [1797671510563, 130.1],
+    [1797671510769, 137.8],
+    [1797671510971, 137.8],
+    [1797671511173, 138.26],
+    [1797671511377, 138.26],
+    [1797671511579, 138.26],
+    [1797671511782, 121.37],
+    [1797671511985, 121.37],
+    [1797671512190, 135.2],
+    [1797671512394, 135.2],
+    [1797671512598, 135.2],
+    [1797671512805, 136.15],
+    [1797671513021, 136.15],
+    [1797671513223, 138.28],
+    [1797671513428, 138.28],
+    [1797671513631, 142.59],
+    [1797671513833, 142.59],
+    [1797671514035, 142.59],
+    [1797671514237, 138.95],
+    [1797671514438, 138.95],
+    [1797671514641, 136.65],
+    [1797671514843, 136.65],
+    [1797671515048, 136.65],
+    [1797671515251, 126.71],
+    [1797671515454, 126.71],
+    [1797671515658, 137.7],
+    [1797671515863, 137.7],
+    [1797671516068, 137.7],
+    [1797671516273, 138.65],
+    [1797671516478, 138.65],
+    [1797671516679, 112],
+    [1797671516882, 112],
+    [1797671517086, 112],
+    [1797671517287, 115.88],
+    [1797671517493, 115.88],
+    [1797671517695, 136.52],
+    [1797671517898, 136.52],
+    [1797671518099, 136.52],
+    [1797671518301, 135.05],
+    [1797671518505, 135.05],
+    [1797671518707, 132.16],
+    [1797671518909, 132.16],
+    [1797671519114, 132.16],
+    [1797671519315, 116.26],
+    [1797671519518, 116.26],
+    [1797671519723, 136.63],
+    [1797671519927, 136.63],
+    [1797671520131, 134.6],
+    [1797671520333, 134.6],
+    [1797671520535, 134.6],
+    [1797671520740, 121.35],
+    [1797671520941, 121.35],
+    [1797671521143, 121.86],
+    [1797671521348, 121.86],
+    [1797671521553, 121.86],
+    [1797671521756, 138.63],
+    [1797671521957, 138.63],
+    [1797671522158, 127.66],
+    [1797671522361, 127.66],
+    [1797671522565, 127.66],
+    [1797671522766, 123.17],
+    [1797671522971, 123.17],
+    [1797671523172, 122.5],
+    [1797671523376, 122.5],
+    [1797671523579, 122.5],
+    [1797671523782, 111.09],
+    [1797671523986, 111.09],
+    [1797671524200, 131.38],
+    [1797671524415, 131.38],
+    [1797671524619, 131.38],
+    [1797671524824, 135.66],
+    [1797671525027, 135.66],
+    [1797671525233, 132.65],
+    [1797671525449, 132.65],
+    [1797671525653, 123],
+    [1797671525858, 123],
+    [1797671526059, 123],
+    [1797671526263, 123.41],
+    [1797671526466, 123.41],
+    [1797671526669, 124.66],
+    [1797671526872, 124.66],
+    [1797671527075, 124.66],
+    [1797671527278, 139.55],
+    [1797671527481, 139.55],
+    [1797671527683, 133.25],
+    [1797671527886, 133.25],
+    [1797671528102, 133.25],
+    [1797671528303, 138.82],
+    [1797671528509, 138.82],
+    [1797671528714, 128.04],
+    [1797671528918, 128.04],
+    [1797671529123, 128.04],
+    [1797671529325, 132.91],
+    [1797671529528, 132.91],
+    [1797671529729, 136.89],
+    [1797671529932, 136.89],
+    [1797671530136, 134.34],
+    [1797671530339, 134.34],
+    [1797671530543, 134.34],
+    [1797671530747, 130.68],
+    [1797671530951, 130.68],
+    [1797671531155, 122.11],
+    [1797671531358, 122.11],
+    [1797671531561, 122.11],
+    [1797671531763, 122.09],
+    [1797671531968, 122.09],
+    [1797671532173, 135.65],
+    [1797671532374, 135.65],
+    [1797671532581, 135.65],
+    [1797671532796, 109.06],
+    [1797671533001, 109.06],
+    [1797671533205, 133.67],
+    [1797671533406, 133.67],
+    [1797671533609, 133.67],
+    [1797671533813, 133.02],
+    [1797671534017, 133.02],
+    [1797671534221, 138.96],
+    [1797671534422, 138.96],
+    [1797671534623, 138.96],
+    [1797671534827, 139.8],
+    [1797671535031, 139.8],
+    [1797671535233, 139.42],
+    [1797671535440, 139.42],
+    [1797671535641, 129.33],
+    [1797671535841, 129.33],
+    [1797671536044, 129.33],
+    [1797671536248, 136.31],
+    [1797671536450, 136.31],
+    [1797671536653, 128.11],
+    [1797671536855, 128.11],
+    [1797671537061, 128.11],
+    [1797671537262, 137.83],
+    [1797671537466, 137.83],
+    [1797671537671, 134.75],
+    [1797671537885, 134.75],
+    [1797671538089, 134.75],
+    [1797671538292, 140.61],
+    [1797671538495, 140.61],
+    [1797671538699, 138.21],
+    [1797671538905, 138.21],
+    [1797671539108, 138.21],
+    [1797671539309, 138.12],
+    [1797671539513, 138.12],
+    [1797671539718, 138.39],
+    [1797671539921, 138.39],
+    [1797671540122, 138.39],
+    [1797671540323, 123.56],
+    [1797671540528, 123.56],
+    [1797671540731, 122.88],
+    [1797671540933, 122.88],
+    [1797671541138, 137.51],
+    [1797671541343, 137.51],
+    [1797671541548, 137.51],
+    [1797671541751, 137.3],
+    [1797671541953, 137.3],
+    [1797671542158, 129.15],
+    [1797671542365, 129.15],
+    [1797671542568, 129.15],
+    [1797671542770, 133.4],
+    [1797671542976, 133.4],
+    [1797671543179, 138.5],
+    [1797671543383, 138.5],
+    [1797671543589, 138.5],
+    [1797671543792, 120.47],
+    [1797671543996, 120.47],
+    [1797671544200, 136.61],
+    [1797671544402, 136.61],
+    [1797671544605, 136.61],
+    [1797671544809, 137.84],
+    [1797671545015, 137.84],
+    [1797671545218, 136.76],
+    [1797671545421, 136.76],
+    [1797671545628, 136.76],
+    [1797671545831, 138.36],
+    [1797671546033, 138.36],
+    [1797671546235, 134.6],
+    [1797671546438, 134.6],
+    [1797671546643, 138.35],
+    [1797671546848, 138.35],
+    [1797671547052, 138.35],
+    [1797671547253, 131.73],
+    [1797671547458, 131.73],
+    [1797671547663, 138.45],
+    [1797671547878, 138.45],
+    [1797671548080, 138.45],
+    [1797671548287, 138.54],
+    [1797671548488, 138.54],
+    [1797671548693, 123.71],
+    [1797671548895, 123.71],
+    [1797671549098, 123.71],
+    [1797671549305, 125.58],
+    [1797671549509, 125.58],
+    [1797671549712, 118.75],
+    [1797671549915, 118.75],
+    [1797671550116, 118.75],
+    [1797671550320, 115],
+    [1797671550522, 115],
+    [1797671550725, 118.05],
+    [1797671550927, 118.05],
+    [1797671551130, 118.05],
+    [1797671551334, 135.65],
+    [1797671551535, 135.65],
+    [1797671551736, 135.71],
+    [1797671551942, 135.71],
+    [1797671552143, 137.07],
+    [1797671552345, 137.07],
+    [1797671552548, 137.07],
+    [1797671552750, 129.95],
+    [1797671552952, 129.95],
+    [1797671553154, 138.89],
+    [1797671553359, 138.89],
+    [1797671553561, 138.89],
+    [1797671553763, 129.72],
+    [1797671553965, 129.72],
+    [1797671554168, 137.63],
+    [1797671554369, 137.63],
+    [1797671554573, 137.63],
+    [1797671554778, 137.92],
+    [1797671554980, 137.92],
+    [1797671555183, 136.46],
+    [1797671555385, 136.46],
+    [1797671555589, 136.46],
+    [1797671555793, 137.45],
+    [1797671555995, 137.45],
+    [1797671556199, 141.5],
+    [1797671556405, 141.5],
+    [1797671556609, 141.5],
+    [1797671556812, 137.35],
+    [1797671557015, 137.35],
+    [1797671557217, 132.92],
+    [1797671557421, 132.92],
+    [1797671557623, 132.92],
+    [1797671557828, 136.11],
+    [1797671558030, 136.11],
+    [1797671558233, 124.32],
+    [1797671558438, 124.32],
+    [1797671558639, 126.98],
+    [1797671558842, 126.98],
+    [1797671559046, 126.98],
+    [1797671559247, 123.28],
+    [1797671559451, 123.28],
+    [1797671559653, 116.4],
+    [1797671559856, 116.4],
+    [1797671560059, 116.4],
+    [1797671560261, 106.96],
+    [1797671560466, 106.96],
+    [1797671560668, 129.34],
+    [1797671560873, 129.34],
+    [1797671561089, 129.34],
+    [1797671561305, 137.74],
+    [1797671561509, 137.74],
+    [1797671561713, 135.36],
+    [1797671561917, 135.36],
+    [1797671562118, 135.36],
+    [1797671562320, 121.16],
+    [1797671562523, 121.16],
+    [1797671562727, 133.94],
+    [1797671562928, 133.94],
+    [1797671563143, 121.72],
+    [1797671563345, 121.72],
+    [1797671563548, 121.72],
+    [1797671563751, 136.93],
+    [1797671563955, 136.93],
+    [1797671564158, 133.2],
+    [1797671564360, 133.2],
+    [1797671564565, 133.2],
+    [1797671564771, 138.54],
+    [1797671564973, 138.54],
+    [1797671565176, 137.46],
+    [1797671565379, 137.46],
+    [1797671565582, 137.46],
+    [1797671565786, 138.69],
+    [1797671565991, 138.69],
+    [1797671566195, 125.19],
+    [1797671566396, 125.19],
+    [1797671566612, 125.19],
+    [1797671566814, 126.81],
+    [1797671567017, 126.81],
+    [1797671567223, 137.29],
+    [1797671567425, 137.29],
+    [1797671567630, 137.29],
+    [1797671567834, 137.9],
+    [1797671568037, 137.9],
+    [1797671568241, 104.76],
+    [1797671568443, 104.76],
+    [1797671568649, 34.92],
+    [1797671568853, 34.92],
+    [1797671569056, 34.92],
+    [1797671569260, 33.87],
+    [1797671569464, 33.87],
+    [1797671569668, 106.18],
+    [1797671569869, 106.18],
+    [1797671570071, 106.18],
+    [1797671570273, 113.47],
+    [1797671570476, 113.47],
+    [1797671570679, 136.91],
+    [1797671570883, 136.91],
+    [1797671571086, 136.91],
+    [1797671571289, 125.18],
+    [1797671571492, 125.18],
+    [1797671571695, 122.4],
+    [1797671571899, 122.4],
+    [1797671572103, 122.4],
+    [1797671572308, 136.92],
+    [1797671572513, 136.92],
+    [1797671572721, 136.48],
+    [1797671572923, 136.48],
+    [1797671573128, 136.48],
+    [1797671573334, 136.1],
+    [1797671573549, 136.1],
+    [1797671573752, 129.35],
+    [1797671573953, 129.35],
+    [1797671574158, 137.64],
+    [1797671574360, 137.64],
+    [1797671574561, 137.64],
+    [1797671574762, 122.58],
+    [1797671574963, 122.58],
+    [1797671575166, 136.64],
+    [1797671575369, 136.64],
+    [1797671575570, 136.64],
+    [1797671575773, 125.59],
+    [1797671575978, 125.59],
+    [1797671576178, 86.77],
+    [1797671576381, 86.77],
+    [1797671576583, 86.77],
+    [1797671576788, 119.86],
+    [1797671576991, 119.86],
+    [1797671577195, 138.57],
+    [1797671577400, 138.57],
+    [1797671577602, 138.57],
+    [1797671577806, 121.74],
+    [1797671578010, 121.74],
+    [1797671578213, 108.93],
+    [1797671578415, 108.93],
+    [1797671578617, 108.93],
+    [1797671578819, 138.32],
+    [1797671579023, 138.32],
+    [1797671579229, 138.44],
+    [1797671579432, 138.44],
+    [1797671579635, 101.11],
+    [1797671579837, 101.11],
+    [1797671580040, 101.11],
+    [1797671580241, 132.7],
+    [1797671580445, 132.7],
+    [1797671580648, 137.44],
+    [1797671580850, 137.44],
+    [1797671581052, 137.44],
+    [1797671581256, 137.61],
+    [1797671581458, 137.61],
+    [1797671581662, 125.4],
+    [1797671581866, 125.4],
+    [1797671582072, 125.4],
+    [1797671582275, 125.64],
+    [1797671582477, 125.64],
+    [1797671582682, 123.9],
+    [1797671582886, 123.9],
+    [1797671583088, 123.9],
+    [1797671583291, 125.48],
+    [1797671583493, 125.48],
+    [1797671583697, 127.01],
+    [1797671583898, 127.01],
+    [1797671584102, 127.01],
+    [1797671584306, 137.21],
+    [1797671584508, 137.21],
+    [1797671584711, 136.6],
+    [1797671584915, 136.6],
+    [1797671585117, 136.6],
+    [1797671585321, 128.16],
+    [1797671585525, 128.16],
+    [1797671585728, 135.4],
+    [1797671585931, 135.4],
+    [1797671586135, 137.72],
+    [1797671586339, 137.72],
+    [1797671586545, 137.72],
+    [1797671586749, 137.84],
+    [1797671586950, 137.84],
+    [1797671587153, 105.01],
+    [1797671587355, 105.01],
+    [1797671587558, 105.01],
+    [1797671587761, 136.71],
+    [1797671587967, 136.71],
+    [1797671588172, 137.03],
+    [1797671588373, 137.03],
+    [1797671588575, 137.03],
+    [1797671588780, 139.22],
+    [1797671588983, 139.22],
+    [1797671589185, 138.07],
+    [1797671589388, 138.07],
+    [1797671589591, 138.07],
+    [1797671589794, 137.69],
+    [1797671590009, 137.69],
+    [1797671590212, 137.14],
+    [1797671590415, 137.14],
+    [1797671590618, 137.14],
+    [1797671590822, 134.92],
+    [1797671591027, 134.92],
+    [1797671591231, 118.93],
+    [1797671591435, 118.93],
+    [1797671591637, 123.97],
+    [1797671591840, 123.97],
+    [1797671592045, 123.97],
+    [1797671592248, 132.05],
+    [1797671592452, 132.05],
+    [1797671592658, 127.95],
+    [1797671592863, 127.95],
+    [1797671593068, 127.95],
+    [1797671593273, 137.13],
+    [1797671593475, 137.13],
+    [1797671593681, 137.37],
+    [1797671593883, 137.37],
+    [1797671594085, 137.37],
+    [1797671594290, 138.11],
+    [1797671594493, 138.11],
+    [1797671594695, 130.8],
+    [1797671594898, 130.8],
+    [1797671595099, 130.8],
+    [1797671595302, 137.97],
+    [1797671595506, 137.97],
+    [1797671595708, 138.89],
+    [1797671595910, 138.89],
+    [1797671596116, 138.89],
+    [1797671596319, 138.37],
+    [1797671596523, 138.37],
+    [1797671596727, 130.28],
+    [1797671596930, 130.28],
+    [1797671597133, 130.28],
+    [1797671597336, 138.26],
+    [1797671597538, 138.26],
+    [1797671597739, 128.93],
+    [1797671597944, 128.93],
+    [1797671598147, 138.17],
+    [1797671598347, 138.17],
+    [1797671598551, 138.17],
+    [1797671598755, 117.83],
+    [1797671598959, 117.83],
+    [1797671599162, 137.26],
+    [1797671599365, 137.26],
+    [1797671599568, 137.26],
+    [1797671599770, 128.19],
+    [1797671599973, 128.19],
+    [1797671600178, 130.72],
+    [1797671600382, 130.72],
+    [1797671600584, 130.72],
+    [1797671600787, 124.54],
+    [1797671600993, 124.54]
+  ]
+}

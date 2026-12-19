@@ -13,10 +13,10 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { compare, summarize } from "@/lib/assessment/stats";
+import { compare, passedTrial, plannedTurns, summarize, trialsByCase } from "@/lib/assessment/stats";
 import { getProviderLabel } from "@/lib/ai/catalog";
 import type { Comparison, EvalCase, ExperimentSummary, Experiment } from "@/lib/assessment/types";
-import { pct, time, usd, type ViewData } from "./labels";
+import { pct, primaryIssue, time, usd, type ViewData } from "./labels";
 import { Action, Heading, Panel, Pick, Tag } from "./ui";
 import "./paired.css";
 
@@ -132,31 +132,30 @@ function PairMap({
     bothFail: { label: tr("Both failed", "都失败"), icon: X },
   } as const;
   const [preview, setPreview] = useState<string>();
-  const index = (id: string) =>
-    new Map(exp.trials.filter((t) => t.armId === id).map((t) => [t.caseId, t]));
-  const baseline = index(left);
-  const candidate = index(right);
+  const baseline = trialsByCase(exp, left);
+  const candidate = trialsByCase(exp, right);
   const tiles = exp.caseIds.flatMap((id) => {
     const a = baseline.get(id);
     const b = candidate.get(id);
-    if (!a || !b) return [];
+    if (!a || !b || plannedTurns(a) !== plannedTurns(b)) return [];
     const state: keyof typeof outcomes = diff.fixed.includes(id)
       ? "fixed"
       : diff.regressed.includes(id)
         ? "regressed"
-        : a.pass
+        : passedTrial(a)
           ? "bothPass"
           : "bothFail";
-    const trial = state === "fixed" ? a : b;
+    const severeTurn = diff.newSevereTurns[id];
+    const trial = state === "fixed" && !severeTurn ? a : b;
     const failure = trial.turns.find((turn) => !turn.grade.pass);
-    const issue = failure?.grade.issues[0];
-    const reason = trial.error ? tr("Run failed", "运行失败") : issue ? issueLabels[issue] : "";
+    const issue = primaryIssue(trial);
+    const reason = issue ? issueLabels[issue] : "";
     return [
       {
         id,
         state,
         title: cases.find((c) => c.id === id)?.title ?? id,
-        critical: diff.newSevere.includes(id),
+        critical: severeTurn,
         detail: failure
           ? (trial === a ? tr("Baseline", "基线组") : tr("Candidate", "候选组")) +
             " · " +
@@ -164,7 +163,7 @@ function PairMap({
             " · " +
             reason
           : outcomes[state].label,
-        open: () => inspect({ all: true, caseId: id, armId: trial.armId }),
+        open: () => inspect({ status: "all", caseId: id, armId: trial.armId, turn: severeTurn }),
       },
     ];
   });
@@ -203,7 +202,7 @@ function PairMap({
             <button
               key={tile.id}
               data-outcome={tile.state}
-              data-critical={tile.critical || undefined}
+              data-critical={!!tile.critical || undefined}
               aria-current={tile === selected ? "true" : undefined}
               aria-label={[
                 tile.id,
@@ -247,7 +246,9 @@ function PairMap({
           <code>{selected.id}</code>
           <b>{selected.title}</b>
           <span>
-            {selected.critical ? tr("New false recommendations", "新增无解误荐") : selected.detail}
+            {selected.critical
+              ? turnLabel(selected.critical) + " · " + tr("New false recommendation", "新增无解误荐")
+              : selected.detail}
           </span>
         </span>
         <strong>
@@ -354,7 +355,7 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
           <div className="ev-pm-summary">
             <h2>{tr("Change in pass rate", "通过率变化")}</h2>
             <b>
-              <Difference value={diff.total ? diff.delta : null} />
+              <Difference value={diff.total && !incomplete ? diff.delta : null} />
             </b>
             {[
               { label: tr("Baseline", "基线组"), hits: diff.bothPass + diff.regressed.length },
@@ -372,7 +373,9 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
               </div>
             ))}
             <p className="ev-muted">
-              {diff.total <= 1 || diff.interval[0] === diff.interval[1] ? (
+              {incomplete ? (
+                tr("Some tasks could not be paired.", "部分任务无法配对。")
+              ) : diff.total <= 1 || diff.interval[0] === diff.interval[1] ? (
                 tr(
                   "Too few tasks or too little variation to estimate an interval.",
                   "样本或结果差异不足，无法估计区间。",
@@ -421,7 +424,7 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
       <Panel
         title={tr("What changed", "结果发生变化的任务")}
         actions={
-          <Action quiet onClick={() => inspect({ all: true })}>
+          <Action quiet onClick={() => inspect({ status: "all" })}>
             {tr("All tasks", "全部任务")}
             <ArrowRight size={14} />
           </Action>
@@ -452,8 +455,9 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
                     onClick={() =>
                       inspect({
                         caseId: id,
-                        all: true,
+                        status: "all",
                         armId: g.tone === "good" ? base.id : candidate.id,
+                        turn: g.tone === "warn" ? diff.newSevereTurns[id] : undefined,
                       })
                     }
                   >
@@ -506,7 +510,9 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
                     <td>
                       <Difference
                         value={
-                          left.rate == null || right.rate == null ? null : right.rate - left.rate
+                          incomplete || left.rate == null || right.rate == null
+                            ? null
+                            : right.rate - left.rate
                         }
                       />
                     </td>
@@ -517,14 +523,14 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
                 <td>{tr("P95 latency", "P95 延迟")}</td>
                 <td>{time(a.p95)}</td>
                 <td>{time(b.p95)}</td>
-                <td>{a.p95 && b.p95 ? Math.round(b.p95 - a.p95) + " ms" : "—"}</td>
+                <td>{!incomplete && a.p95 && b.p95 ? Math.round(b.p95 - a.p95) + " ms" : "—"}</td>
               </tr>
               <tr>
                 <td>{tr("Cost per pass", "每次通过成本")}</td>
                 <td>{usd(a.costPerSuccess)}</td>
                 <td>{usd(b.costPerSuccess)}</td>
                 <td>
-                  {a.costPerSuccess == null || b.costPerSuccess == null
+                  {incomplete || a.costPerSuccess == null || b.costPerSuccess == null
                     ? "—"
                     : usd(b.costPerSuccess - a.costPerSuccess)}
                 </td>

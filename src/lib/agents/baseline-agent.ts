@@ -1,15 +1,17 @@
 import { toolOutcome } from "@/lib/agents/tool-outcome";
-import { generateText, stepCountIs } from "ai";
+import { stepCountIs } from "ai";
 
 import type { ApiProviderConfigInput } from "@/lib/ai/config";
 import {
   buildFullHistoryContextPrompt,
   type AgentTurnTrace,
+  type ModelCallTrace,
   normalizeConversation,
   type ConversationMessage,
   type RuntimeContextSnapshot,
 } from "@/lib/agents/conversation";
 import { runLabSimBaselineAgent } from "@/lib/agents/lab-sim";
+import { AGENT_OUTPUT_LIMITS, measureAgentText } from "@/lib/agents/model-meter";
 import { getAiProvider } from "@/lib/ai/provider";
 import { getLanguageModel } from "@/lib/ai/provider";
 import { specAgentTools } from "@/lib/tools";
@@ -32,12 +34,12 @@ const MODEL_PRICING_USD_PER_1M_TOKENS: Record<
 
 const DEFAULT_MODEL_PRICING = { input: 1, output: 4 };
 const MAX_AGENT_STEPS = 6;
-const MAX_AGENT_OUTPUT_TOKENS = 320;
 
 export type EnabledToolName = keyof typeof specAgentTools;
 
 export type BaselineAgentInput = {
- locale?: import("@/lib/locale").Locale;
+  locale?: import("@/lib/locale").Locale;
+  directRole?: "small_direct" | "large_direct" | "large_fallback";
   systemPrompt: string;
   userPrompt: string;
   conversation?: ConversationMessage[];
@@ -49,6 +51,7 @@ export type BaselineAgentInput = {
 
 export type RunToolCallRecord = {
   toolCallId: string;
+  rejectedCandidate?: boolean;
   turnNumber?: number;
   toolName: string;
   stepNumber: number | null;
@@ -93,6 +96,7 @@ export async function runBaselineAgent(
   }
 
   const startedAt = new Date();
+  const modelCalls: ModelCallTrace[] = [];
   const toolCalls = new Map<string, RunToolCallRecord>();
   const activeTools = input.enabledTools.filter(isEnabledToolName);
   const conversation = normalizeConversation({
@@ -104,11 +108,11 @@ export async function runBaselineAgent(
   const prompt = promptState.prompt;
 
   try {
-    const result = await generateText({
+    const result = await measureAgentText(modelCalls, input.directRole ?? "baseline", input.model, {
       model: getLanguageModel(input.model, input.providerConfig),
       system: input.systemPrompt,
       prompt,
-      maxOutputTokens: MAX_AGENT_OUTPUT_TOKENS,
+      maxOutputTokens: AGENT_OUTPUT_LIMITS.answer,
       tools: specAgentTools,
       activeTools,
       stopWhen: stepCountIs(MAX_AGENT_STEPS),
@@ -134,8 +138,8 @@ export async function runBaselineAgent(
     if (!result.text.trim()) throw new Error("Empty baseline response.");
     const finishedAt = new Date();
     const usage = normalizeUsage({
-      inputTokens: result.totalUsage.inputTokens,
-      outputTokens: result.totalUsage.outputTokens,
+      inputTokens: modelCalls[0].inputTokens,
+      outputTokens: modelCalls[0].outputTokens,
       fallbackInputText: `${input.systemPrompt}\n${prompt}`,
       fallbackOutputText: result.text,
     });
@@ -145,6 +149,7 @@ export async function runBaselineAgent(
       userPrompt: currentUserPrompt,
       assistantResponse: result.text,
       status: "succeeded",
+      modelCalls,
       latencyMs: finishedAt.getTime() - startedAt.getTime(),
       toolCallCount: toolCalls.size,
       toolErrorCount: [...toolCalls.values()].filter((call) => !call.success).length,
@@ -190,6 +195,8 @@ export async function runBaselineAgent(
   } catch (error) {
     const finishedAt = new Date();
     const usage = normalizeUsage({
+      inputTokens: modelCalls[0]?.inputTokens,
+      outputTokens: modelCalls[0]?.outputTokens,
       fallbackInputText: `${input.systemPrompt}\n${prompt}`,
       fallbackOutputText: "",
     });
@@ -199,6 +206,7 @@ export async function runBaselineAgent(
       userPrompt: currentUserPrompt,
       assistantResponse: "",
       status: "failed",
+      modelCalls,
       latencyMs: finishedAt.getTime() - startedAt.getTime(),
       toolCallCount: toolCalls.size,
       toolErrorCount: [...toolCalls.values()].filter((call) => !call.success).length,
@@ -251,8 +259,8 @@ function normalizeUsage({
   fallbackInputText = "",
   fallbackOutputText = "",
 }: {
-  inputTokens?: number;
-  outputTokens?: number;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
   fallbackInputText?: string;
   fallbackOutputText?: string;
 }) {

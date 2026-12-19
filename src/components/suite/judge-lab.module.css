@@ -1,0 +1,251 @@
+.lab {
+  --ink: #2d2a26;
+  --quiet: #706b62;
+  --edge: #e1ddd4;
+  --rust: #a64227;
+  display: grid;
+  gap: 16px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.lab,
+.lab * {
+  min-width: 0;
+}
+.lab :is(button, select, textarea, input:not([type="radio"])) {
+  max-width: 100%;
+  background: #fffefa;
+  border: 1px solid #d9d4ca;
+  border-radius: 8px;
+  padding: 7px 11px;
+  color: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  min-height: 36px;
+}
+.lab :is(button, select):enabled,
+.lab .option:has(input:enabled) {
+  cursor: pointer;
+}
+.lab button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.lab button:enabled:hover {
+  background: #f6f2eb;
+}
+.lab :is(button, select, textarea, input):focus-visible {
+  outline: 3px solid #d6987c;
+  outline-offset: 2px;
+}
+.lab button.primary {
+  border-color: var(--rust);
+  background: var(--rust);
+  color: white;
+  justify-content: center;
+}
+.lab button.primary:enabled:hover {
+  border-color: #84341f;
+  background: #84341f;
+}
+.lab button,
+.lab h2,
+.lab h3,
+.option {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.lab h2 {
+  font:
+    600 21px/1.35 Georgia,
+    serif;
+}
+.lab h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.lab input,
+.lab progress {
+  accent-color: var(--rust);
+}
+.lab progress {
+  appearance: none;
+  height: 6px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.lab progress::-webkit-progress-bar {
+  background: #ebe4da;
+}
+.lab progress::-webkit-progress-value {
+  background: var(--rust);
+}
+.lab textarea {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  resize: vertical;
+}
+.lab table {
+  font-size: 13px;
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+.lab :is(th, td) {
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--edge);
+}
+.lab th {
+  font-weight: 500;
+  color: #635d54;
+  background: #f6f3ec;
+}
+.lab code {
+  font-size: 12px;
+}
+.panel {
+  container-type: inline-size;
+}
+.catalog td:nth-child(-n + 2) {
+  white-space: nowrap;
+}
+@container (max-width: 410px) {
+  .catalog,
+  .catalog tbody {
+    display: block;
+  }
+  .catalog thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .catalog tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 8px;
+    padding-block: 8px;
+    border-top: 1px solid var(--edge);
+  }
+  .lab .catalog tbody td {
+    padding: 0;
+    border: 0;
+  }
+  .catalog td:first-child {
+    white-space: normal;
+  }
+  .catalog td:last-child {
+    grid-column: 1 / -1;
+    color: var(--quiet);
+  }
+}
+.panel,
+.compare {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  background: #fffefa;
+  padding: clamp(14px, 2vw, 22px);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+}
+.dim,
+.alert {
+  font-size: 13px;
+  color: var(--quiet);
+}
+.alert {
+  color: var(--rust);
+}
+.grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.line,
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.line {
+  justify-content: space-between;
+}
+.history {
+  list-style: decimal;
+  padding-left: 22px;
+}
+.history li {
+  padding: 3px 0 3px 4px;
+}
+.history li::marker {
+  color: #8b8073;
+  font-variant-numeric: tabular-nums;
+}
+.history li:last-child {
+  color: var(--rust);
+  font-weight: 600;
+}
+.response {
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  padding: 10px 14px 12px;
+}
+.response legend {
+  padding: 0 4px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.response pre {
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 155px;
+  padding-bottom: 10px;
+}
+.option {
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.option:has(input:checked) {
+  color: #83391d;
+  background: #f6e8de;
+}
+.reveal,
+.compare {
+  background: #faf7f1;
+  padding: 14px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.reveal p + p {
+  margin-top: 4px;
+}
+.compare {
+  gap: 8px;
+}
+.compare td {
+  text-align: left;
+}
+@media (max-width: 810px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lab progress {
+    max-width: 85px;
+  }
+  .lab :is(td, th) {
+    padding-inline: 5px;
+  }
+  .response {
+    padding-inline: 9px;
+  }
+}

@@ -1,18 +1,43 @@
-<p align="center"><img src="docs/zh/cover.svg" width="100%" alt="SpecAgent Lab 大小模型协同评测。对照大模型逐轮作答与小模型起草、大模型按需校验两种工作流。"></p>
+# SpecAgent Lab · 多轮能力评测
 
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong>
   &nbsp; / &nbsp;
   <a href="#quick-start">快速上手</a> ·
+  <a href="public/benchmark/README.zh-CN.md">核心集与评测协议</a> ·
+  <a href="docs/zh/core-30.md">真实模型对照报告</a> ·
+  <a href="docs/zh/product-requirement.md">评测与决策</a> ·
   <a href="docs/zh/legacy.md">评测方法</a> ·
+  <a href="docs/zh/p0-live-workflow.md">真实模型对照与复现</a> ·
+  <a href="docs/zh/difficulty-routing.md">难度路由实验</a> ·
+  <a href="docs/zh/quality-routing.md">质检路由三组对照</a> ·
+  <a href="docs/zh/capability-routing.md">生成前判断与新题评测</a> ·
   <a href="src/lib/agents/draft-verifier-agent.ts">模型调用逻辑</a>
 </p>
+
+## 用户只改了一个条件，模型能选对另一款商品吗？
+
+一位外派工程师需要轻便、长续航的笔记本。因为能远程连接工作站，他撤销了编程需求。第十轮，他说现场没网，要求恢复之前取消的条件。模型能记起这项要求，同时守住预算吗？再把「编程」换成「通勤」，正确的商品也会随之改变。
+
+SpecAgent Lab 用八项能力标记 **102 道双语任务**。其中 **30 道核心题**来自已公开的购物留出集，每题有十轮金标和一道最小对照。大小模型看到相同的用户历史和商品目录，每个选择都能逐条核验。
+
+![点击能力覆盖矩阵中的单元格，查看对应题目与验收点](docs/zh-coverage.png)
+
+| 评测中心 | 可以验证什么 |
+| --- | --- |
+| [覆盖与金标](http://localhost:3000/suite) | 从能力定位题目，核对生效条件、可接受答案和最小对照。搜索 `holdout-01` 即可查看上面的笔记本案例。 |
+| [能力画像](http://localhost:3000/suite?view=profiles) | 查看 Qwen3 0.6B 和 4B 的真实回答、逐项验收率、配对统计区间与质量、延迟、成本之间的取舍。 |
+| [失败归因](http://localhost:3000/suite?view=failures) | 按错误类型与条件变化聚类，核对前后两轮证据，导出失败编号重跑。 |
+| [Judge Lab 盲评](http://localhost:3000/suite?view=judge) | 独立完成人工盲评，交换标注，查看分歧样本、混淆矩阵和 Cohen’s κ。 |
+| [版本准入](http://localhost:3000/suite?view=release) | 对比两个模型或导入其他版本，查看修复、退化和试点条件。 |
+
+能力覆盖矩阵包含规划和工具调用。核心集只给固定用户历史下的选品决策判分。开放式回答、工具、草稿校验与兜底开销由下方的工作流评测记录。复现方法见[数据集说明与评测协议](public/benchmark/README.zh-CN.md)。
 
 ## 🧠 小模型先写，什么时候需要大模型校验？
 
 一家三口计划去日本旅行。家长在第 4 轮定下总预算，第 6 轮又提出想让孩子在新干线上睡午觉。到了第 10 轮，家长问涨价时先砍掉哪一项。只看最近的消息，助手还能兼顾预算和孩子的作息吗？
 
-SpecAgent Lab 用同一组追问对照两种回答方式，观察模型分工如何影响回答质量、等待时间和费用。**102 道任务均有中英文版本，每题 10 轮**。其中 60 道用来对照工作流，覆盖旅行规划、客户服务、产品需求、数据分析和商品推荐。另外 42 道购物题单独检查检索和选品。
+题库中有 60 道工作流任务，覆盖旅行规划、客户服务、产品需求、数据分析和商品推荐。另有 42 道购物题用于检查检索和选品，核心 30 题包含在这 42 题中。
 
 ![任务库界面，按购物能力和应用场景选择任务](docs/zh-task-library.png)
 
@@ -27,7 +52,7 @@ SpecAgent Lab 用同一组追问对照两种回答方式，观察模型分工如
 
 **何时跳过校验？** [在线流程](src/lib/agents/draft-verifier-agent.ts)首轮一定送审。从第 2 轮起，如果小模型自评置信度至少为 0.88、预计无需工具，且草稿去掉首尾空白后至少有 120 个字符，系统就直接返回草稿。
 
-**送审后会怎样？** 大模型对照完整对话检查草稿。若选择采纳，就原样返回。若大模型要求修改或拒绝草稿，系统会再调用它生成答复，这一步可以使用工具。跳过校验和校验后采纳都会标记为「草稿已采纳」，可通过 `verifierEscalated` 区分。
+**送审后会怎样？** 草稿预计要调用工具且已启用工具时，大模型直接进入可使用工具的改写步骤。其余草稿由大模型对照完整对话检查，采纳则原样返回，需要修改或拒绝时再生成最终答复。跳过校验和校验后采纳都会标记为「草稿已采纳」，可通过 `verifierEscalated` 区分。
 
 **下一轮能记住什么？** 系统从本轮请求和最终答复中摘录片段，连同用过的工具名一起写入工作记忆。记忆最多保留 320 个字符，较早的预算约束可能被挤掉。回看[日本行程题](src/lib/benchmark/tasks.zh.ts)时，可以检查最后的取舍是否仍符合最初的预算。
 
@@ -42,9 +67,20 @@ corepack pnpm install --frozen-lockfile
 corepack pnpm dev
 ```
 
+打开[评测中心](http://localhost:3000/suite)，切换到中文即可查看内置的中文实测。另开一个终端运行以下命令，可以离线复算并导出版本化题集。
+
+```sh
+corepack pnpm suite --score public/benchmark/qwen-zh.json --report .specagent-lab/report-zh.json
+corepack pnpm suite --locale zh --export .specagent-lab/core
+```
+
+### 体验智能体工作流
+
 打开[日本亲子行程](http://localhost:3000/benchmark?task=travel-japan-family-rail)，在右上角切换到「中文」。选中「单代理」和「草稿加校验」，点击「开始批量测试」。
 
 ![批量测试设置界面，选择日本亲子行程和两种工作流](docs/zh-batch-setup.png)
+
+保留「保存运行记录」，完成后选择「查看批次报告」。在[评测结果](http://localhost:3000/dashboard)中筛选得分下降或耗时增加的题目，点击轮次核对校验决定和工具证据。选「复测」可把筛选出的题目带回批量测试，核对配置后再运行。
 
 <details>
 <summary>在命令行运行单题或全部工作流任务</summary>

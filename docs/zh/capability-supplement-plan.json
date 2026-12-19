@@ -1,0 +1,21 @@
+{
+  "registeredAt": "2026-12-19T09:42:11.584Z",
+  "originalPlan": "capability-plan.json",
+  "originalDatasetSha256": "bddc4b5756a1777bd8e2aa1a4940327f86b5cfd325f91be9052a24e68d77b688",
+  "reason": "Before scoring, all 100 initial choices on the original set were predicted to be large. Retain that set in full. Add a separate low-risk language stratum to exercise small-model selection. Never pool the samples into an overall saving.",
+  "strategy": "Identical frozen code, same hardware, one new case per original category. Run all cases once with all three arms. No selection on model output.",
+  "plan": {
+    "tasks": 5,
+    "turns": 10,
+    "checkpointsPerTask": 2,
+    "order": "Rotate the six permutations in trialOrders",
+    "repeat": 1,
+    "blindReviews": 2,
+    "qualityMargin": -0.03,
+    "latencySavingsGoal": 0.25,
+    "priceSavingsGoal": 0.35,
+    "largeShareCeiling": 0.5,
+    "smallRate": 0.2,
+    "outputMultiplier": 4
+  }
+}

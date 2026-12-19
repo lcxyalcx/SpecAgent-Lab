@@ -3,8 +3,11 @@ import { z } from "zod";
 
 import { isKnownModelCompatibleWithProvider } from "@/lib/ai/catalog";
 import { apiProviderConfigSchema } from "@/lib/ai/config";
-import { getAiProvider, hasAiProviderCredentials } from "@/lib/ai/provider";
-import { runBenchmark } from "@/lib/benchmark/runner";
+import { getAiProvider, getModelOptions, hasAiProviderCredentials } from "@/lib/ai/provider";
+import { checkJudgeControls } from "@/lib/benchmark/judge-controls";
+import { configuredLivePrices } from "@/lib/benchmark/live-cost";
+import { resolveBenchmarkModelProfile, runBenchmark } from "@/lib/benchmark/runner";
+import { modelRoleConflicts } from "@/lib/benchmark/verification";
 import { MAX_BENCHMARK_TASKS } from "@/lib/benchmark/task-categories";
 import { getBenchmarkTasks } from "@/lib/benchmark/tasks";
 import { translate } from "@/lib/locale";
@@ -26,6 +29,9 @@ const benchmarkRunRequestSchema = z.object({
     .refine((modes) => new Set(modes).size === modes.length),
   persistRuns: z.boolean().default(true),
   useLlmJudge: z.boolean().optional(),
+  routingPolicy: z.literal("difficulty").optional(),
+  qualityGate: z.boolean().optional(),
+  capabilityRouting: z.boolean().optional(),
   modelProfile: z
     .object({
       baseline: z.string().trim().min(1).max(200).optional(),
@@ -74,7 +80,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { locale, taskIds, modes, useLlmJudge, modelProfile, providerConfig } = parsedRequest.data;
+  const { locale, taskIds, modes, useLlmJudge, modelProfile, providerConfig, routingPolicy, qualityGate, capabilityRouting } = parsedRequest.data;
   const validTaskIds = new Set(getBenchmarkTasks(locale).map((task) => task.id));
   const invalidTaskIds = taskIds.filter((taskId) => !validTaskIds.has(taskId));
   let provider;
@@ -117,7 +123,33 @@ export async function POST(request: Request) {
     );
   }
 
+  const routed = routingPolicy === "difficulty";
+  if (capabilityRouting && !qualityGate) {
+    return NextResponse.json({
+      error: t("Capability routing requires checks for both models.", "胜任判断需要启用双模型质检。"),
+    }, { status: 400 });
+  }
+  if (qualityGate && !routed) {
+    return NextResponse.json({
+      error: t("Quality checks require difficulty routing.", "请先启用按难度路由，再开启质量检查。"),
+    }, { status: 400 });
+  }
+  if (routed && (provider === "lab_sim" || modes.length !== 2)) {
+    return NextResponse.json({
+      error: t(
+        "Difficulty routing requires live models and a paired comparison with a single agent.",
+        "按难度路由需使用真实模型，并与单代理运行相同的题目。",
+      ),
+    }, { status: 400 });
+  }
+
   if (!hasAiProviderCredentials(providerConfig)) {
+    if (provider === "local") {
+      return NextResponse.json({
+        error: t("Configure local model endpoints on the server.", "请在服务器配置本地模型端口。"),
+        code: "LOCAL_NOT_CONFIGURED",
+      }, { status: 503 });
+    }
     return NextResponse.json(
       {
         error:
@@ -136,13 +168,41 @@ export async function POST(request: Request) {
     );
   }
 
+  const profile = resolveBenchmarkModelProfile(providerConfig, modelProfile);
+  if (routed && Object.values(modelRoleConflicts(profile, Boolean(useLlmJudge))).some(Boolean)) {
+    return NextResponse.json({
+      error: t(
+        "Use the baseline model for large-model answers and review. Select a distinct small model and a separate judge if enabled.",
+        "大模型直答和校验须使用基线模型。请另选小模型，启用裁判时须选择独立模型。",
+      ),
+    }, { status: 400 });
+  }
+  if (routed && provider === "local") {
+    const available = getModelOptions();
+    const selected = [profile.baseline, profile.draft, ...(useLlmJudge ? [profile.judge] : [])];
+    if (!selected.every(model => available.includes(model))) {
+      return NextResponse.json({
+        error: t("A selected local model has no configured endpoint.", "所选本地模型缺少可用的服务端口。"),
+      }, { status: 400 });
+    }
+  }
+
   try {
     const { persistRuns } = parsedRequest.data;
     let databaseState = persistRuns ? await getDatabaseState(locale) : null;
+    // Validate the plan and price configuration before sending any control requests.
+    const prices = routed ? configuredLivePrices() : undefined;
+    const controls = routed && useLlmJudge
+      ? await checkJudgeControls(profile.judge, locale, providerConfig)
+      : undefined;
     const result = await runBenchmark({
       locale,
       taskIds,
       modes,
+      ...(routed && {
+        routingPolicy, qualityGate, capabilityRouting, counterbalance: true, toolPolicy: "advisory", prices,
+        judgeControlsPassed: controls?.passed,
+      }),
       useLlmJudge,
       modelProfile,
       providerConfig,
@@ -169,6 +229,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ...result,
+      ...(controls && { controls }),
       storage,
       persistence: databaseState,
     });

@@ -3,10 +3,12 @@
 import { useLocale } from "@/components/locale";
 import { studioLabels } from "./labels";
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { FileJson, FileSpreadsheet, LoaderCircle, RefreshCw } from "lucide-react";
 import { ApiConfigCard } from "@/components/home/api-config-card";
 import type { AiProvider } from "@/lib/ai/catalog";
-import { calibration, compare, summarize } from "@/lib/assessment/stats";
+import { calibration, compare, isComplete, summarize } from "@/lib/assessment/stats";
 import type { EvalCase, Experiment, StudioData } from "@/lib/assessment/types";
 import { defaultPair, type Pair, type CaseFilter } from "./labels";
 import { Action, Failure, Frame, Popup, readSection } from "./ui";
@@ -49,6 +51,7 @@ function Export({ exp, pair, close }: { exp: Experiment; pair: Pair; close: () =
         "total",
         "passed",
         "passRate",
+        "missing",
         "errors",
         "p50",
         "p95",
@@ -124,7 +127,10 @@ export function Studio({ defaultProvider }: { defaultProvider: AiProvider }) {
   const [pair, setPair] = useState<Pair>();
   const [filter, setFilter] = useState<CaseFilter>({});
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const params = useSearchParams();
+  const requested = params.getAll("experiment").length > 1 ? "" : params.get("experiment");
+  const activeId = requested ?? data?.demo.id;
+  const loading = !!data && activeId !== exp?.id;
   const [retry, setRetry] = useState(0);
   const [creating, setCreating] = useState<{ task?: EvalCase; scope?: RunScope }>();
   const [exporting, setExporting] = useState(false);
@@ -136,17 +142,13 @@ export function Studio({ defaultProvider }: { defaultProvider: AiProvider }) {
     }
     sync();
     window.addEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
     const controller = new AbortController();
     get<StudioData>("?locale=" + locale, controller.signal, locale === "zh")
       .then((result) => {
         if (controller.signal.aborted) return;
         setError("");
         setData(result);
-        // A saved experiment keeps the prompts and evidence it was run with.
-        setExp((previous) =>
-          previous && !previous.id.startsWith("demo") ? previous : result.demo,
-        );
-        setPair((previous) => previous ?? defaultPair(result.demo));
       })
       .catch((err) => {
         if (!controller.signal.aborted) setError(err.message);
@@ -154,35 +156,42 @@ export function Studio({ defaultProvider }: { defaultProvider: AiProvider }) {
     return () => {
       controller.abort();
       window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
     };
   }, [retry, locale]);
+  useEffect(() => {
+    if (!data || !loading) return;
+    const controller = new AbortController();
+    const request = requested === null ? Promise.resolve(data.demo) :
+      get<Experiment>("?locale=" + locale + "&id=" + encodeURIComponent(requested), controller.signal, locale === "zh");
+    request.then((e) => {
+      if (controller.signal.aborted) return;
+      setExp(e);
+      setPair(defaultPair(e));
+      setFilter({});
+      setError("");
+    }).catch(err => {
+      if (!controller.signal.aborted) setError(err.message);
+    });
+    return () => controller.abort();
+  }, [data, loading, locale, requested, retry]);
+
+  function open(id: string) {
+    const url = new URL(window.location.href);
+    if (id.startsWith("demo")) url.searchParams.delete("experiment");
+    else url.searchParams.set("experiment", id);
+    url.hash = "overview";
+    window.history.pushState(null, "", url);
+    setPath("overview");
+    setExporting(false);
+    setError("");
+    window.scrollTo(0, 0);
+  }
   function show(e: Experiment) {
     setExp(e);
     setPair(defaultPair(e));
     setFilter({});
-    setError("");
-    window.location.assign("#overview");
-    window.scrollTo(0, 0);
-  }
-  async function open(id: string) {
-    if (loading) return;
-    setLoading(true);
-    setError("");
-    try {
-      show(
-        await get<Experiment>(
-          "?locale=" + locale + "&id=" + encodeURIComponent(id),
-          undefined,
-          locale === "zh",
-        ),
-      );
-    } catch (e) {
-      setError(
-        e instanceof Error ? e.message : tr("Could not load this experiment.", "实验加载失败。"),
-      );
-    } finally {
-      setLoading(false);
-    }
+    open(e.id);
   }
   function inspect(next: CaseFilter) {
     setFilter(next);
@@ -205,16 +214,20 @@ export function Studio({ defaultProvider }: { defaultProvider: AiProvider }) {
           <Action
             onClick={() => {
               setError("");
-              if (!data) setRetry(retry + 1);
+              if (!data || loading) setRetry(retry + 1);
             }}
           >
-            {data ? tr("Close", "关闭") : tr("Try again", "重试")}
+            {data && !loading ? tr("Close", "关闭") : tr("Try again", "重试")}
           </Action>
+          {loading && <Link href="/#history" className="ev-link" onClick={() => {
+            setPath("history");
+            setError("");
+          }}>{tr("Experiment history", "实验记录")}</Link>}
         </Failure>
       )}
       {section === "settings" ? (
         <ApiConfigCard defaultProvider={defaultProvider} />
-      ) : data && view && exp && pair ? (
+      ) : data && !loading && view && exp && pair ? (
         <>
           {exp.locale && exp.locale !== locale && !["dataset", "history"].includes(section) && (
             <p className="ev-muted ev-row ev-wrap">
@@ -229,13 +242,13 @@ export function Studio({ defaultProvider }: { defaultProvider: AiProvider }) {
           )}
           {section === "overview" && (
             <>
-              {exp.trials.some((t) => t.error || t.judgeError) && (
+              {exp.trials.some((t) => !isComplete(t) || t.judgeError) && (
                 <Failure>
-                  {countLabel(exp.trials.filter((t) => t.error).length, "run")}
-                  {tr(" failed.", "失败。")}
+                  {countLabel(exp.trials.filter((t) => !isComplete(t)).length, "run")}
+                  {tr(" incomplete. ", "未完成。")}
                   {countLabel(exp.trials.filter((t) => t.judgeError).length, "review")}
                   {tr(" failed.", "失败。")}
-                  <Action quiet onClick={() => inspect({ all: true })}>
+                  <Action quiet onClick={() => inspect({ status: "errors" })}>
                     {tr("View details", "查看详情")}
                   </Action>
                 </Failure>
@@ -268,11 +281,15 @@ export function Studio({ defaultProvider }: { defaultProvider: AiProvider }) {
             <ReviewDesk
               key={exp.id}
               exp={exp}
-              save={(updated) =>
+              inspect={inspect}
+              save={(updated) => {
+                if (updated.id === data.demo.id) {
+                  setData({ ...data, demo: { ...data.demo, reviews: updated.reviews } });
+                }
                 setExp((current) =>
                   current?.id === updated.id ? { ...current, reviews: updated.reviews } : current,
-                )
-              }
+                );
+              }}
             />
           )}
         </>
@@ -296,7 +313,7 @@ export function Studio({ defaultProvider }: { defaultProvider: AiProvider }) {
           }}
         />
       )}
-      {exporting && exp && pair && (
+      {exporting && !loading && exp && pair && (
         <Export exp={exp} pair={pair} close={() => setExporting(false)} />
       )}
     </Frame>

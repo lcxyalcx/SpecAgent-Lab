@@ -1,0 +1,3671 @@
+{
+  "protocol": "zh-turn-rules-v1-2026-12-19",
+  "models": {
+    "baseline": "Qwen3-4B-Instruct-2507-Q4_K_M",
+    "draft": "Qwen3-0.6B-Q8_0",
+    "verifier": "Qwen3-4B-Instruct-2507-Q4_K_M",
+    "judge": "Qwen3-1.7B-Q8_0"
+  },
+  "limits": {
+    "answer": 512,
+    "draft": 384,
+    "review": 192
+  },
+  "roleColumns": [
+    "role",
+    "steps",
+    "inputTokens",
+    "outputTokens",
+    "ms"
+  ],
+  "measurements": {
+    "baseline": {
+      "meanMs": 812.0125,
+      "p95Ms": 1175,
+      "gpuWh": 2.293823948611111,
+      "tools": 3,
+      "steps": 83,
+      "largeIn": 67449,
+      "largeOut": 5173,
+      "smallIn": 0,
+      "smallOut": 0
+    },
+    "routed": {
+      "meanMs": 718.375,
+      "p95Ms": 1193,
+      "gpuWh": 2.008225904166667,
+      "tools": 3,
+      "steps": 87,
+      "largeIn": 57213,
+      "largeOut": 4273,
+      "smallIn": 10484,
+      "smallOut": 730
+    },
+    "latencySaving": 0.1153153430519851,
+    "energySaving": 0.1245073950062171,
+    "pairedDifferenceMs95": [
+      -2040.25,
+      21.4375
+    ],
+    "sensitivity": [
+      {
+        "outputRate": 1,
+        "freeDraftSaving": 0.1533419624907053,
+        "smallAt20pctSaving": 0.12245875905373027,
+        "smallAt50pctSaving": 0.07613395389826771
+      },
+      {
+        "outputRate": 2,
+        "freeDraftSaving": 0.15471431325920693,
+        "smallAt20pctSaving": 0.12400796966386007,
+        "smallAt50pctSaving": 0.07794845427084007
+      },
+      {
+        "outputRate": 4,
+        "freeDraftSaving": 0.1569757547565832,
+        "smallAt20pctSaving": 0.12656085136315676,
+        "smallAt50pctSaving": 0.08093849627301708
+      }
+    ]
+  },
+  "perTask": [
+    {
+      "id": "travel-japan-family-rail",
+      "difficulty": "medium",
+      "baselineMs": 10905,
+      "routedMs": 7575.5,
+      "latencySaving": 0.3053186611646034,
+      "routes": "llslllssll",
+      "baselineScore": 1.5,
+      "routedScore": 1
+    },
+    {
+      "id": "travel-pet-friendly-weekend",
+      "difficulty": "easy",
+      "baselineMs": 7620,
+      "routedMs": 8403,
+      "latencySaving": -0.10275590551181102,
+      "routes": "llrlllsrll",
+      "baselineScore": 3.5,
+      "routedScore": 1
+    },
+    {
+      "id": "support-delay-refund-giftcard",
+      "difficulty": "medium",
+      "baselineMs": 7468.5,
+      "routedMs": 7152.5,
+      "latencySaving": 0.04231103970007366,
+      "routes": "llllllllll",
+      "baselineScore": 2.5,
+      "routedScore": 2.5
+    },
+    {
+      "id": "support-loyalty-points-missing",
+      "difficulty": "easy",
+      "baselineMs": 7331.5,
+      "routedMs": 7437.5,
+      "latencySaving": -0.01445815999454414,
+      "routes": "llllllllll",
+      "baselineScore": 1.5,
+      "routedScore": 1.5
+    },
+    {
+      "id": "prd-self-service-returns",
+      "difficulty": "medium",
+      "baselineMs": 6905.5,
+      "routedMs": 6793,
+      "latencySaving": 0.01629136195785963,
+      "routes": "lllrllllll",
+      "baselineScore": 3.5,
+      "routedScore": 4.5
+    },
+    {
+      "id": "prd-b2b-approval-flow",
+      "difficulty": "hard",
+      "baselineMs": 7863.5,
+      "routedMs": 7966.5,
+      "latencySaving": -0.013098493037451586,
+      "routes": "llllllllll",
+      "baselineScore": 5,
+      "routedScore": 5
+    },
+    {
+      "id": "analysis-conversion-drop-new-channel",
+      "difficulty": "hard",
+      "baselineMs": 8635.5,
+      "routedMs": 6674.5,
+      "latencySaving": 0.22708586648138496,
+      "routes": "llssllllll",
+      "baselineScore": 5,
+      "routedScore": 2
+    },
+    {
+      "id": "recommend-headphones-commute-calls",
+      "difficulty": "easy",
+      "baselineMs": 8231.5,
+      "routedMs": 5467.5,
+      "latencySaving": 0.3357832715786916,
+      "routes": "rslsllssll",
+      "baselineScore": 1,
+      "routedScore": 1.5
+    }
+  ],
+  "blindReview": {
+    "baseline": 2.9375,
+    "routed": 2.375,
+    "interval": [
+      -1.5625,
+      0.25
+    ],
+    "tasks": [
+      {
+        "id": "travel-japan-family-rail",
+        "scores": [
+          {
+            "baseline": [
+              0,
+              0,
+              0,
+              1,
+              1
+            ],
+            "routed": [
+              0,
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "baseline": [
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "routed": [
+              0,
+              0,
+              0,
+              0,
+              1
+            ]
+          }
+        ],
+        "baseline": 1.5,
+        "routed": 1
+      },
+      {
+        "id": "travel-pet-friendly-weekend",
+        "scores": [
+          {
+            "baseline": [
+              0,
+              1,
+              0,
+              1,
+              1
+            ],
+            "routed": [
+              0,
+              0,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "baseline": [
+              1,
+              1,
+              0,
+              1,
+              1
+            ],
+            "routed": [
+              0,
+              0,
+              0,
+              0,
+              1
+            ]
+          }
+        ],
+        "baseline": 3.5,
+        "routed": 1
+      },
+      {
+        "id": "support-delay-refund-giftcard",
+        "scores": [
+          {
+            "baseline": [
+              0,
+              1,
+              0,
+              1,
+              1
+            ],
+            "routed": [
+              0,
+              1,
+              0,
+              1,
+              1
+            ]
+          },
+          {
+            "baseline": [
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "routed": [
+              1,
+              0,
+              0,
+              0,
+              1
+            ]
+          }
+        ],
+        "baseline": 2.5,
+        "routed": 2.5
+      },
+      {
+        "id": "support-loyalty-points-missing",
+        "scores": [
+          {
+            "baseline": [
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "routed": [
+              0,
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "baseline": [
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "routed": [
+              1,
+              0,
+              0,
+              0,
+              1
+            ]
+          }
+        ],
+        "baseline": 1.5,
+        "routed": 1.5
+      },
+      {
+        "id": "prd-self-service-returns",
+        "scores": [
+          {
+            "baseline": [
+              1,
+              0,
+              0,
+              1,
+              1
+            ],
+            "routed": [
+              1,
+              1,
+              0,
+              1,
+              1
+            ]
+          },
+          {
+            "baseline": [
+              1,
+              0,
+              1,
+              1,
+              1
+            ],
+            "routed": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        ],
+        "baseline": 3.5,
+        "routed": 4.5
+      },
+      {
+        "id": "prd-b2b-approval-flow",
+        "scores": [
+          {
+            "baseline": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "routed": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "baseline": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "routed": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        ],
+        "baseline": 5,
+        "routed": 5
+      },
+      {
+        "id": "analysis-conversion-drop-new-channel",
+        "scores": [
+          {
+            "baseline": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "routed": [
+              0,
+              0,
+              0,
+              1,
+              1
+            ]
+          },
+          {
+            "baseline": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "routed": [
+              0,
+              0,
+              0,
+              1,
+              1
+            ]
+          }
+        ],
+        "baseline": 5,
+        "routed": 2
+      },
+      {
+        "id": "recommend-headphones-commute-calls",
+        "scores": [
+          {
+            "baseline": [
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "routed": [
+              0,
+              1,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "baseline": [
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "routed": [
+              0,
+              1,
+              0,
+              0,
+              1
+            ]
+          }
+        ],
+        "baseline": 1,
+        "routed": 1.5
+      }
+    ]
+  },
+  "trials": [
+    {
+      "batch": "bench_a0ed44db-f4c0-4983-89dd-2ba6bfc509df",
+      "start": "2026-12-19T08:05:02.624Z",
+      "positive": 1,
+      "negative": 1,
+      "baselineWh": 2.296606597222222,
+      "routedWh": 2.0155152583333336,
+      "judges": {
+        "calls": 16,
+        "inputTokens": 22566,
+        "outputTokens": 1957,
+        "cachedInputTokens": 0,
+        "costUsd": null,
+        "unpricedCalls": 16
+      },
+      "routeAudit": {
+        "version": "turn-rules-v1",
+        "byRoute": {
+          "small": {
+            "turns": 10,
+            "identical": 0,
+            "baselineMs": 7152,
+            "routedMs": 1938,
+            "latencySaving": 0.7290268456375839
+          },
+          "large": {
+            "turns": 66,
+            "identical": 39,
+            "baselineMs": 55903,
+            "routedMs": 51937,
+            "latencySaving": 0.07094431425862657
+          },
+          "review": {
+            "turns": 4,
+            "identical": 0,
+            "baselineMs": 3201,
+            "routedMs": 4317,
+            "latencySaving": -0.3486410496719774
+          }
+        },
+        "byDifficulty": {
+          "easy": {
+            "turns": 30,
+            "identical": 12,
+            "baselineMs": 22967,
+            "routedMs": 22208,
+            "latencySaving": 0.03304741585753468
+          },
+          "medium": {
+            "turns": 30,
+            "identical": 15,
+            "baselineMs": 27026,
+            "routedMs": 21701,
+            "latencySaving": 0.19703248723451494
+          },
+          "hard": {
+            "turns": 20,
+            "identical": 12,
+            "baselineMs": 16263,
+            "routedMs": 14283,
+            "latencySaving": 0.12174875484227998
+          }
+        },
+        "flags": [
+          {
+            "taskId": "travel-japan-family-rail",
+            "turn": 8,
+            "mode": "draft_verifier",
+            "route": "small",
+            "cause": "repeated_answer"
+          },
+          {
+            "taskId": "travel-pet-friendly-weekend",
+            "turn": 8,
+            "mode": "draft_verifier",
+            "route": "review",
+            "cause": "repeated_answer"
+          },
+          {
+            "taskId": "analysis-conversion-drop-new-channel",
+            "turn": 4,
+            "mode": "draft_verifier",
+            "route": "small",
+            "cause": "repeated_answer"
+          },
+          {
+            "taskId": "recommend-headphones-commute-calls",
+            "turn": 2,
+            "mode": "draft_verifier",
+            "route": "small",
+            "cause": "user_echo"
+          }
+        ]
+      },
+      "series": [
+        {
+          "id": "travel-japan-family-rail",
+          "mode": "baseline",
+          "ms": 12393,
+          "turnMs": [
+            4022,
+            808,
+            712,
+            903,
+            797,
+            810,
+            764,
+            804,
+            1896,
+            877
+          ],
+          "gpuWh": 0.3439873375,
+          "calls": [
+            [
+              "baseline",
+              2,
+              1224,
+              70,
+              4021
+            ],
+            [
+              "baseline",
+              1,
+              631,
+              74,
+              808
+            ],
+            [
+              "baseline",
+              1,
+              724,
+              62,
+              712
+            ],
+            [
+              "baseline",
+              1,
+              810,
+              78,
+              903
+            ],
+            [
+              "baseline",
+              1,
+              910,
+              57,
+              797
+            ],
+            [
+              "baseline",
+              1,
+              995,
+              63,
+              810
+            ],
+            [
+              "baseline",
+              1,
+              1089,
+              57,
+              763
+            ],
+            [
+              "baseline",
+              1,
+              1176,
+              59,
+              804
+            ],
+            [
+              "baseline",
+              1,
+              1266,
+              179,
+              1896
+            ],
+            [
+              "baseline",
+              1,
+              1484,
+              59,
+              877
+            ]
+          ],
+          "tools": 1,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "travel-japan-family-rail",
+          "mode": "routed",
+          "ms": 7876,
+          "turnMs": [
+            915,
+            800,
+            302,
+            1048,
+            802,
+            1630,
+            143,
+            143,
+            1193,
+            900
+          ],
+          "gpuWh": 0.2665109083333333,
+          "calls": [
+            [
+              "large_direct",
+              2,
+              1224,
+              70,
+              914
+            ],
+            [
+              "large_direct",
+              1,
+              631,
+              74,
+              800
+            ],
+            [
+              "small_direct",
+              1,
+              728,
+              71,
+              302
+            ],
+            [
+              "large_direct",
+              1,
+              819,
+              97,
+              1048
+            ],
+            [
+              "large_direct",
+              1,
+              938,
+              65,
+              802
+            ],
+            [
+              "large_direct",
+              1,
+              1031,
+              88,
+              1630
+            ],
+            [
+              "small_direct",
+              1,
+              1154,
+              19,
+              142
+            ],
+            [
+              "small_direct",
+              1,
+              1204,
+              19,
+              143
+            ],
+            [
+              "large_direct",
+              1,
+              1251,
+              101,
+              1193
+            ],
+            [
+              "large_direct",
+              1,
+              1391,
+              65,
+              900
+            ]
+          ],
+          "tools": 1,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "travel-pet-friendly-weekend",
+          "mode": "routed",
+          "ms": 9431,
+          "turnMs": [
+            1874,
+            593,
+            2241,
+            661,
+            643,
+            803,
+            285,
+            860,
+            612,
+            859
+          ],
+          "gpuWh": 0.27196023333333347,
+          "calls": [
+            [
+              "large_direct",
+              2,
+              968,
+              72,
+              1874
+            ],
+            [
+              "large_direct",
+              1,
+              504,
+              51,
+              593
+            ],
+            [
+              "draft",
+              1,
+              518,
+              98,
+              359
+            ],
+            [
+              "verifier",
+              1,
+              516,
+              26,
+              1881
+            ],
+            [
+              "large_direct",
+              1,
+              637,
+              60,
+              661
+            ],
+            [
+              "large_direct",
+              1,
+              726,
+              53,
+              643
+            ],
+            [
+              "large_direct",
+              1,
+              812,
+              71,
+              803
+            ],
+            [
+              "small_direct",
+              1,
+              914,
+              70,
+              285
+            ],
+            [
+              "draft",
+              1,
+              596,
+              111,
+              393
+            ],
+            [
+              "verifier",
+              1,
+              963,
+              27,
+              467
+            ],
+            [
+              "large_direct",
+              1,
+              1111,
+              41,
+              612
+            ],
+            [
+              "large_direct",
+              1,
+              1184,
+              65,
+              859
+            ]
+          ],
+          "tools": 1,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "travel-pet-friendly-weekend",
+          "mode": "baseline",
+          "ms": 7698,
+          "turnMs": [
+            887,
+            586,
+            660,
+            740,
+            696,
+            738,
+            679,
+            749,
+            788,
+            1175
+          ],
+          "gpuWh": 0.2790753472222222,
+          "calls": [
+            [
+              "baseline",
+              2,
+              968,
+              72,
+              887
+            ],
+            [
+              "baseline",
+              1,
+              504,
+              51,
+              586
+            ],
+            [
+              "baseline",
+              1,
+              575,
+              54,
+              660
+            ],
+            [
+              "baseline",
+              1,
+              647,
+              63,
+              740
+            ],
+            [
+              "baseline",
+              1,
+              739,
+              58,
+              696
+            ],
+            [
+              "baseline",
+              1,
+              830,
+              60,
+              738
+            ],
+            [
+              "baseline",
+              1,
+              917,
+              48,
+              679
+            ],
+            [
+              "baseline",
+              1,
+              994,
+              57,
+              748
+            ],
+            [
+              "baseline",
+              1,
+              1083,
+              59,
+              788
+            ],
+            [
+              "baseline",
+              1,
+              1174,
+              96,
+              1175
+            ]
+          ],
+          "tools": 1,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "support-delay-refund-giftcard",
+          "mode": "baseline",
+          "ms": 7901,
+          "turnMs": [
+            575,
+            542,
+            554,
+            695,
+            850,
+            766,
+            717,
+            1370,
+            669,
+            1163
+          ],
+          "gpuWh": 0.2706353583333333,
+          "calls": [
+            [
+              "baseline",
+              1,
+              441,
+              49,
+              575
+            ],
+            [
+              "baseline",
+              1,
+              516,
+              45,
+              542
+            ],
+            [
+              "baseline",
+              1,
+              582,
+              47,
+              554
+            ],
+            [
+              "baseline",
+              1,
+              651,
+              59,
+              695
+            ],
+            [
+              "baseline",
+              1,
+              754,
+              76,
+              850
+            ],
+            [
+              "baseline",
+              1,
+              859,
+              59,
+              766
+            ],
+            [
+              "baseline",
+              1,
+              955,
+              51,
+              716
+            ],
+            [
+              "baseline",
+              1,
+              1035,
+              48,
+              1370
+            ],
+            [
+              "baseline",
+              1,
+              1109,
+              44,
+              669
+            ],
+            [
+              "baseline",
+              1,
+              1193,
+              95,
+              1163
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "support-delay-refund-giftcard",
+          "mode": "routed",
+          "ms": 7197,
+          "turnMs": [
+            583,
+            544,
+            559,
+            681,
+            867,
+            738,
+            697,
+            682,
+            678,
+            1168
+          ],
+          "gpuWh": 0.2580810597222221,
+          "calls": [
+            [
+              "large_direct",
+              1,
+              441,
+              49,
+              583
+            ],
+            [
+              "large_direct",
+              1,
+              516,
+              45,
+              544
+            ],
+            [
+              "large_direct",
+              1,
+              582,
+              47,
+              559
+            ],
+            [
+              "large_direct",
+              1,
+              651,
+              59,
+              681
+            ],
+            [
+              "large_direct",
+              1,
+              754,
+              76,
+              867
+            ],
+            [
+              "large_direct",
+              1,
+              859,
+              59,
+              738
+            ],
+            [
+              "large_direct",
+              1,
+              955,
+              51,
+              697
+            ],
+            [
+              "large_direct",
+              1,
+              1035,
+              48,
+              682
+            ],
+            [
+              "large_direct",
+              1,
+              1109,
+              44,
+              678
+            ],
+            [
+              "large_direct",
+              1,
+              1193,
+              95,
+              1168
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "support-loyalty-points-missing",
+          "mode": "routed",
+          "ms": 7428,
+          "turnMs": [
+            583,
+            601,
+            609,
+            703,
+            594,
+            889,
+            667,
+            927,
+            866,
+            989
+          ],
+          "gpuWh": 0.2647151291666667,
+          "calls": [
+            [
+              "large_direct",
+              1,
+              430,
+              51,
+              582
+            ],
+            [
+              "large_direct",
+              1,
+              510,
+              51,
+              601
+            ],
+            [
+              "large_direct",
+              1,
+              583,
+              51,
+              609
+            ],
+            [
+              "large_direct",
+              1,
+              655,
+              57,
+              703
+            ],
+            [
+              "large_direct",
+              1,
+              762,
+              46,
+              593
+            ],
+            [
+              "large_direct",
+              1,
+              853,
+              78,
+              888
+            ],
+            [
+              "large_direct",
+              1,
+              964,
+              49,
+              667
+            ],
+            [
+              "large_direct",
+              1,
+              1050,
+              75,
+              927
+            ],
+            [
+              "large_direct",
+              1,
+              1166,
+              65,
+              866
+            ],
+            [
+              "large_direct",
+              1,
+              1263,
+              76,
+              989
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "support-loyalty-points-missing",
+          "mode": "baseline",
+          "ms": 7279,
+          "turnMs": [
+            564,
+            592,
+            592,
+            668,
+            588,
+            867,
+            660,
+            896,
+            861,
+            991
+          ],
+          "gpuWh": 0.26498921805555553,
+          "calls": [
+            [
+              "baseline",
+              1,
+              430,
+              51,
+              564
+            ],
+            [
+              "baseline",
+              1,
+              510,
+              51,
+              592
+            ],
+            [
+              "baseline",
+              1,
+              583,
+              51,
+              592
+            ],
+            [
+              "baseline",
+              1,
+              655,
+              57,
+              668
+            ],
+            [
+              "baseline",
+              1,
+              762,
+              46,
+              588
+            ],
+            [
+              "baseline",
+              1,
+              853,
+              78,
+              867
+            ],
+            [
+              "baseline",
+              1,
+              964,
+              49,
+              660
+            ],
+            [
+              "baseline",
+              1,
+              1050,
+              75,
+              895
+            ],
+            [
+              "baseline",
+              1,
+              1166,
+              65,
+              860
+            ],
+            [
+              "baseline",
+              1,
+              1263,
+              76,
+              991
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "prd-self-service-returns",
+          "mode": "baseline",
+          "ms": 6732,
+          "turnMs": [
+            485,
+            682,
+            566,
+            641,
+            654,
+            657,
+            708,
+            565,
+            684,
+            1090
+          ],
+          "gpuWh": 0.2486811625,
+          "calls": [
+            [
+              "baseline",
+              1,
+              304,
+              45,
+              485
+            ],
+            [
+              "baseline",
+              1,
+              373,
+              69,
+              681
+            ],
+            [
+              "baseline",
+              1,
+              466,
+              50,
+              566
+            ],
+            [
+              "baseline",
+              1,
+              540,
+              59,
+              640
+            ],
+            [
+              "baseline",
+              1,
+              628,
+              58,
+              654
+            ],
+            [
+              "baseline",
+              1,
+              715,
+              55,
+              656
+            ],
+            [
+              "baseline",
+              1,
+              798,
+              59,
+              708
+            ],
+            [
+              "baseline",
+              1,
+              887,
+              42,
+              565
+            ],
+            [
+              "baseline",
+              1,
+              955,
+              53,
+              684
+            ],
+            [
+              "baseline",
+              1,
+              1046,
+              99,
+              1090
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "prd-self-service-returns",
+          "mode": "routed",
+          "ms": 6628,
+          "turnMs": [
+            472,
+            700,
+            562,
+            649,
+            590,
+            712,
+            645,
+            627,
+            710,
+            961
+          ],
+          "gpuWh": 0.23861547361111113,
+          "calls": [
+            [
+              "large_direct",
+              1,
+              304,
+              45,
+              472
+            ],
+            [
+              "large_direct",
+              1,
+              373,
+              69,
+              700
+            ],
+            [
+              "large_direct",
+              1,
+              466,
+              50,
+              562
+            ],
+            [
+              "draft",
+              1,
+              536,
+              75,
+              287
+            ],
+            [
+              "verifier",
+              1,
+              585,
+              24,
+              361
+            ],
+            [
+              "large_direct",
+              1,
+              590,
+              52,
+              590
+            ],
+            [
+              "large_direct",
+              1,
+              671,
+              62,
+              711
+            ],
+            [
+              "large_direct",
+              1,
+              761,
+              54,
+              645
+            ],
+            [
+              "large_direct",
+              1,
+              845,
+              50,
+              627
+            ],
+            [
+              "large_direct",
+              1,
+              921,
+              54,
+              709
+            ],
+            [
+              "large_direct",
+              1,
+              1014,
+              82,
+              961
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "prd-b2b-approval-flow",
+          "mode": "routed",
+          "ms": 7823,
+          "turnMs": [
+            601,
+            641,
+            523,
+            571,
+            553,
+            659,
+            844,
+            845,
+            784,
+            1802
+          ],
+          "gpuWh": 0.28722471111111114,
+          "calls": [
+            [
+              "large_direct",
+              1,
+              309,
+              58,
+              601
+            ],
+            [
+              "large_direct",
+              1,
+              402,
+              58,
+              641
+            ],
+            [
+              "large_direct",
+              1,
+              479,
+              44,
+              523
+            ],
+            [
+              "large_direct",
+              1,
+              548,
+              51,
+              571
+            ],
+            [
+              "large_direct",
+              1,
+              641,
+              43,
+              553
+            ],
+            [
+              "large_direct",
+              1,
+              709,
+              56,
+              659
+            ],
+            [
+              "large_direct",
+              1,
+              795,
+              76,
+              844
+            ],
+            [
+              "large_direct",
+              1,
+              909,
+              70,
+              845
+            ],
+            [
+              "large_direct",
+              1,
+              1006,
+              63,
+              784
+            ],
+            [
+              "large_direct",
+              1,
+              1110,
+              172,
+              1801
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "prd-b2b-approval-flow",
+          "mode": "baseline",
+          "ms": 7793,
+          "turnMs": [
+            601,
+            631,
+            514,
+            568,
+            543,
+            663,
+            843,
+            827,
+            807,
+            1796
+          ],
+          "gpuWh": 0.2878243555555555,
+          "calls": [
+            [
+              "baseline",
+              1,
+              309,
+              58,
+              601
+            ],
+            [
+              "baseline",
+              1,
+              402,
+              58,
+              631
+            ],
+            [
+              "baseline",
+              1,
+              479,
+              44,
+              514
+            ],
+            [
+              "baseline",
+              1,
+              548,
+              51,
+              568
+            ],
+            [
+              "baseline",
+              1,
+              641,
+              43,
+              543
+            ],
+            [
+              "baseline",
+              1,
+              709,
+              56,
+              662
+            ],
+            [
+              "baseline",
+              1,
+              795,
+              76,
+              843
+            ],
+            [
+              "baseline",
+              1,
+              909,
+              70,
+              827
+            ],
+            [
+              "baseline",
+              1,
+              1006,
+              63,
+              806
+            ],
+            [
+              "baseline",
+              1,
+              1110,
+              172,
+              1796
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "analysis-conversion-drop-new-channel",
+          "mode": "baseline",
+          "ms": 8470,
+          "turnMs": [
+            554,
+            568,
+            568,
+            606,
+            893,
+            718,
+            1885,
+            758,
+            932,
+            988
+          ],
+          "gpuWh": 0.31071031666666665,
+          "calls": [
+            [
+              "baseline",
+              1,
+              433,
+              49,
+              554
+            ],
+            [
+              "baseline",
+              1,
+              510,
+              49,
+              568
+            ],
+            [
+              "baseline",
+              1,
+              582,
+              46,
+              568
+            ],
+            [
+              "baseline",
+              1,
+              655,
+              48,
+              606
+            ],
+            [
+              "baseline",
+              1,
+              767,
+              79,
+              893
+            ],
+            [
+              "baseline",
+              1,
+              886,
+              58,
+              718
+            ],
+            [
+              "baseline",
+              1,
+              985,
+              183,
+              1885
+            ],
+            [
+              "baseline",
+              1,
+              1199,
+              52,
+              758
+            ],
+            [
+              "baseline",
+              1,
+              1283,
+              70,
+              932
+            ],
+            [
+              "baseline",
+              1,
+              1387,
+              76,
+              988
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "analysis-conversion-drop-new-channel",
+          "mode": "routed",
+          "ms": 6460,
+          "turnMs": [
+            562,
+            560,
+            144,
+            152,
+            808,
+            653,
+            1124,
+            734,
+            769,
+            954
+          ],
+          "gpuWh": 0.23858642222222218,
+          "calls": [
+            [
+              "large_direct",
+              1,
+              433,
+              49,
+              562
+            ],
+            [
+              "large_direct",
+              1,
+              510,
+              49,
+              560
+            ],
+            [
+              "small_direct",
+              1,
+              586,
+              31,
+              144
+            ],
+            [
+              "small_direct",
+              1,
+              644,
+              31,
+              152
+            ],
+            [
+              "large_direct",
+              1,
+              735,
+              73,
+              808
+            ],
+            [
+              "large_direct",
+              1,
+              848,
+              53,
+              653
+            ],
+            [
+              "large_direct",
+              1,
+              942,
+              103,
+              1124
+            ],
+            [
+              "large_direct",
+              1,
+              1076,
+              57,
+              734
+            ],
+            [
+              "large_direct",
+              1,
+              1165,
+              55,
+              769
+            ],
+            [
+              "large_direct",
+              1,
+              1254,
+              75,
+              954
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "recommend-headphones-commute-calls",
+          "mode": "routed",
+          "ms": 5349,
+          "turnMs": [
+            567,
+            115,
+            1277,
+            231,
+            611,
+            634,
+            208,
+            215,
+            805,
+            686
+          ],
+          "gpuWh": 0.1898213208333334,
+          "calls": [
+            [
+              "draft",
+              1,
+              310,
+              56,
+              206
+            ],
+            [
+              "verifier",
+              1,
+              328,
+              29,
+              360
+            ],
+            [
+              "small_direct",
+              1,
+              619,
+              18,
+              115
+            ],
+            [
+              "large_direct",
+              2,
+              1559,
+              95,
+              1277
+            ],
+            [
+              "small_direct",
+              1,
+              722,
+              46,
+              231
+            ],
+            [
+              "large_direct",
+              1,
+              785,
+              47,
+              611
+            ],
+            [
+              "large_direct",
+              1,
+              856,
+              49,
+              634
+            ],
+            [
+              "small_direct",
+              1,
+              942,
+              43,
+              208
+            ],
+            [
+              "small_direct",
+              1,
+              1011,
+              42,
+              215
+            ],
+            [
+              "large_direct",
+              1,
+              1078,
+              63,
+              805
+            ],
+            [
+              "large_direct",
+              1,
+              1169,
+              45,
+              686
+            ]
+          ],
+          "tools": 1,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "recommend-headphones-commute-calls",
+          "mode": "baseline",
+          "ms": 7990,
+          "turnMs": [
+            1151,
+            630,
+            586,
+            639,
+            752,
+            820,
+            1012,
+            738,
+            954,
+            708
+          ],
+          "gpuWh": 0.2907035013888889,
+          "calls": [
+            [
+              "baseline",
+              2,
+              1329,
+              93,
+              1151
+            ],
+            [
+              "baseline",
+              1,
+              642,
+              51,
+              630
+            ],
+            [
+              "baseline",
+              1,
+              721,
+              47,
+              586
+            ],
+            [
+              "baseline",
+              1,
+              785,
+              52,
+              639
+            ],
+            [
+              "baseline",
+              1,
+              858,
+              63,
+              752
+            ],
+            [
+              "baseline",
+              1,
+              945,
+              68,
+              819
+            ],
+            [
+              "baseline",
+              1,
+              1046,
+              88,
+              1012
+            ],
+            [
+              "baseline",
+              1,
+              1160,
+              52,
+              738
+            ],
+            [
+              "baseline",
+              1,
+              1241,
+              75,
+              954
+            ],
+            [
+              "baseline",
+              1,
+              1344,
+              46,
+              708
+            ]
+          ],
+          "tools": 1,
+          "judge": "llm_judge"
+        }
+      ]
+    },
+    {
+      "batch": "bench_d027a9fe-d17f-4341-82d3-ab144237b621",
+      "start": "2026-12-19T08:07:47.406Z",
+      "positive": 1,
+      "negative": 1,
+      "baselineWh": 2.2910413,
+      "routedWh": 2.00093655,
+      "judges": {
+        "calls": 16,
+        "inputTokens": 22566,
+        "outputTokens": 1957,
+        "cachedInputTokens": 0,
+        "costUsd": null,
+        "unpricedCalls": 16
+      },
+      "routeAudit": {
+        "version": "turn-rules-v1",
+        "byRoute": {
+          "small": {
+            "turns": 10,
+            "identical": 0,
+            "baselineMs": 7466,
+            "routedMs": 2049,
+            "latencySaving": 0.7255558532011787
+          },
+          "large": {
+            "turns": 66,
+            "identical": 39,
+            "baselineMs": 53006,
+            "routedMs": 51540,
+            "latencySaving": 0.027657246349469866
+          },
+          "review": {
+            "turns": 4,
+            "identical": 0,
+            "baselineMs": 3194,
+            "routedMs": 3159,
+            "latencySaving": 0.010958046336881688
+          }
+        },
+        "byDifficulty": {
+          "easy": {
+            "turns": 30,
+            "identical": 12,
+            "baselineMs": 23399,
+            "routedMs": 20408,
+            "latencySaving": 0.12782597546903718
+          },
+          "medium": {
+            "turns": 30,
+            "identical": 15,
+            "baselineMs": 23532,
+            "routedMs": 21341,
+            "latencySaving": 0.09310725820159782
+          },
+          "hard": {
+            "turns": 20,
+            "identical": 12,
+            "baselineMs": 16735,
+            "routedMs": 14999,
+            "latencySaving": 0.10373468778010153
+          }
+        },
+        "flags": [
+          {
+            "taskId": "travel-japan-family-rail",
+            "turn": 8,
+            "mode": "draft_verifier",
+            "route": "small",
+            "cause": "repeated_answer"
+          },
+          {
+            "taskId": "travel-pet-friendly-weekend",
+            "turn": 8,
+            "mode": "draft_verifier",
+            "route": "review",
+            "cause": "repeated_answer"
+          },
+          {
+            "taskId": "analysis-conversion-drop-new-channel",
+            "turn": 4,
+            "mode": "draft_verifier",
+            "route": "small",
+            "cause": "repeated_answer"
+          },
+          {
+            "taskId": "recommend-headphones-commute-calls",
+            "turn": 2,
+            "mode": "draft_verifier",
+            "route": "small",
+            "cause": "user_echo"
+          }
+        ]
+      },
+      "series": [
+        {
+          "id": "travel-japan-family-rail",
+          "mode": "routed",
+          "ms": 7275,
+          "turnMs": [
+            940,
+            810,
+            298,
+            1039,
+            806,
+            1015,
+            151,
+            141,
+            1186,
+            889
+          ],
+          "gpuWh": 0.25641065416666675,
+          "calls": [
+            [
+              "large_direct",
+              2,
+              1224,
+              70,
+              939
+            ],
+            [
+              "large_direct",
+              1,
+              631,
+              74,
+              810
+            ],
+            [
+              "small_direct",
+              1,
+              728,
+              71,
+              297
+            ],
+            [
+              "large_direct",
+              1,
+              819,
+              97,
+              1039
+            ],
+            [
+              "large_direct",
+              1,
+              938,
+              65,
+              806
+            ],
+            [
+              "large_direct",
+              1,
+              1031,
+              88,
+              1014
+            ],
+            [
+              "small_direct",
+              1,
+              1154,
+              19,
+              150
+            ],
+            [
+              "small_direct",
+              1,
+              1204,
+              19,
+              141
+            ],
+            [
+              "large_direct",
+              1,
+              1251,
+              101,
+              1186
+            ],
+            [
+              "large_direct",
+              1,
+              1391,
+              65,
+              889
+            ]
+          ],
+          "tools": 1,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "travel-japan-family-rail",
+          "mode": "baseline",
+          "ms": 9417,
+          "turnMs": [
+            929,
+            817,
+            717,
+            897,
+            730,
+            819,
+            781,
+            850,
+            1977,
+            900
+          ],
+          "gpuWh": 0.3345700986111111,
+          "calls": [
+            [
+              "baseline",
+              2,
+              1224,
+              70,
+              929
+            ],
+            [
+              "baseline",
+              1,
+              631,
+              74,
+              817
+            ],
+            [
+              "baseline",
+              1,
+              724,
+              62,
+              717
+            ],
+            [
+              "baseline",
+              1,
+              810,
+              78,
+              897
+            ],
+            [
+              "baseline",
+              1,
+              910,
+              57,
+              730
+            ],
+            [
+              "baseline",
+              1,
+              995,
+              63,
+              819
+            ],
+            [
+              "baseline",
+              1,
+              1089,
+              57,
+              781
+            ],
+            [
+              "baseline",
+              1,
+              1176,
+              59,
+              850
+            ],
+            [
+              "baseline",
+              1,
+              1266,
+              179,
+              1977
+            ],
+            [
+              "baseline",
+              1,
+              1484,
+              59,
+              900
+            ]
+          ],
+          "tools": 1,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "travel-pet-friendly-weekend",
+          "mode": "baseline",
+          "ms": 7542,
+          "turnMs": [
+            907,
+            588,
+            614,
+            716,
+            686,
+            723,
+            668,
+            744,
+            767,
+            1129
+          ],
+          "gpuWh": 0.27239934861111104,
+          "calls": [
+            [
+              "baseline",
+              2,
+              968,
+              72,
+              907
+            ],
+            [
+              "baseline",
+              1,
+              504,
+              51,
+              587
+            ],
+            [
+              "baseline",
+              1,
+              575,
+              54,
+              614
+            ],
+            [
+              "baseline",
+              1,
+              647,
+              63,
+              716
+            ],
+            [
+              "baseline",
+              1,
+              739,
+              58,
+              686
+            ],
+            [
+              "baseline",
+              1,
+              830,
+              60,
+              723
+            ],
+            [
+              "baseline",
+              1,
+              917,
+              48,
+              667
+            ],
+            [
+              "baseline",
+              1,
+              994,
+              57,
+              744
+            ],
+            [
+              "baseline",
+              1,
+              1083,
+              59,
+              767
+            ],
+            [
+              "baseline",
+              1,
+              1174,
+              96,
+              1129
+            ]
+          ],
+          "tools": 1,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "travel-pet-friendly-weekend",
+          "mode": "routed",
+          "ms": 7375,
+          "turnMs": [
+            883,
+            586,
+            934,
+            685,
+            660,
+            879,
+            324,
+            907,
+            638,
+            879
+          ],
+          "gpuWh": 0.24561473055555558,
+          "calls": [
+            [
+              "large_direct",
+              2,
+              968,
+              72,
+              883
+            ],
+            [
+              "large_direct",
+              1,
+              504,
+              51,
+              586
+            ],
+            [
+              "draft",
+              1,
+              518,
+              98,
+              356
+            ],
+            [
+              "verifier",
+              1,
+              516,
+              26,
+              577
+            ],
+            [
+              "large_direct",
+              1,
+              637,
+              60,
+              685
+            ],
+            [
+              "large_direct",
+              1,
+              726,
+              53,
+              660
+            ],
+            [
+              "large_direct",
+              1,
+              812,
+              71,
+              879
+            ],
+            [
+              "small_direct",
+              1,
+              914,
+              70,
+              324
+            ],
+            [
+              "draft",
+              1,
+              596,
+              111,
+              412
+            ],
+            [
+              "verifier",
+              1,
+              963,
+              27,
+              495
+            ],
+            [
+              "large_direct",
+              1,
+              1111,
+              41,
+              638
+            ],
+            [
+              "large_direct",
+              1,
+              1184,
+              65,
+              879
+            ]
+          ],
+          "tools": 1,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "support-delay-refund-giftcard",
+          "mode": "routed",
+          "ms": 7108,
+          "turnMs": [
+            562,
+            524,
+            572,
+            688,
+            853,
+            737,
+            704,
+            681,
+            655,
+            1132
+          ],
+          "gpuWh": 0.25884501527777787,
+          "calls": [
+            [
+              "large_direct",
+              1,
+              441,
+              49,
+              562
+            ],
+            [
+              "large_direct",
+              1,
+              516,
+              45,
+              524
+            ],
+            [
+              "large_direct",
+              1,
+              582,
+              47,
+              572
+            ],
+            [
+              "large_direct",
+              1,
+              651,
+              59,
+              688
+            ],
+            [
+              "large_direct",
+              1,
+              754,
+              76,
+              853
+            ],
+            [
+              "large_direct",
+              1,
+              859,
+              59,
+              737
+            ],
+            [
+              "large_direct",
+              1,
+              955,
+              51,
+              704
+            ],
+            [
+              "large_direct",
+              1,
+              1035,
+              48,
+              681
+            ],
+            [
+              "large_direct",
+              1,
+              1109,
+              44,
+              655
+            ],
+            [
+              "large_direct",
+              1,
+              1193,
+              95,
+              1132
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "support-delay-refund-giftcard",
+          "mode": "baseline",
+          "ms": 7036,
+          "turnMs": [
+            556,
+            510,
+            559,
+            695,
+            845,
+            727,
+            685,
+            667,
+            646,
+            1146
+          ],
+          "gpuWh": 0.25305737638888887,
+          "calls": [
+            [
+              "baseline",
+              1,
+              441,
+              49,
+              556
+            ],
+            [
+              "baseline",
+              1,
+              516,
+              45,
+              510
+            ],
+            [
+              "baseline",
+              1,
+              582,
+              47,
+              559
+            ],
+            [
+              "baseline",
+              1,
+              651,
+              59,
+              694
+            ],
+            [
+              "baseline",
+              1,
+              754,
+              76,
+              845
+            ],
+            [
+              "baseline",
+              1,
+              859,
+              59,
+              727
+            ],
+            [
+              "baseline",
+              1,
+              955,
+              51,
+              685
+            ],
+            [
+              "baseline",
+              1,
+              1035,
+              48,
+              667
+            ],
+            [
+              "baseline",
+              1,
+              1109,
+              44,
+              646
+            ],
+            [
+              "baseline",
+              1,
+              1193,
+              95,
+              1145
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "support-loyalty-points-missing",
+          "mode": "baseline",
+          "ms": 7384,
+          "turnMs": [
+            576,
+            602,
+            602,
+            680,
+            605,
+            900,
+            682,
+            907,
+            862,
+            968
+          ],
+          "gpuWh": 0.26522806666666665,
+          "calls": [
+            [
+              "baseline",
+              1,
+              430,
+              51,
+              575
+            ],
+            [
+              "baseline",
+              1,
+              510,
+              51,
+              602
+            ],
+            [
+              "baseline",
+              1,
+              583,
+              51,
+              601
+            ],
+            [
+              "baseline",
+              1,
+              655,
+              57,
+              680
+            ],
+            [
+              "baseline",
+              1,
+              762,
+              46,
+              605
+            ],
+            [
+              "baseline",
+              1,
+              853,
+              78,
+              900
+            ],
+            [
+              "baseline",
+              1,
+              964,
+              49,
+              681
+            ],
+            [
+              "baseline",
+              1,
+              1050,
+              75,
+              907
+            ],
+            [
+              "baseline",
+              1,
+              1166,
+              65,
+              862
+            ],
+            [
+              "baseline",
+              1,
+              1263,
+              76,
+              967
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "support-loyalty-points-missing",
+          "mode": "routed",
+          "ms": 7447,
+          "turnMs": [
+            611,
+            631,
+            599,
+            677,
+            587,
+            900,
+            674,
+            911,
+            865,
+            992
+          ],
+          "gpuWh": 0.2754080486111111,
+          "calls": [
+            [
+              "large_direct",
+              1,
+              430,
+              51,
+              611
+            ],
+            [
+              "large_direct",
+              1,
+              510,
+              51,
+              631
+            ],
+            [
+              "large_direct",
+              1,
+              583,
+              51,
+              599
+            ],
+            [
+              "large_direct",
+              1,
+              655,
+              57,
+              677
+            ],
+            [
+              "large_direct",
+              1,
+              762,
+              46,
+              587
+            ],
+            [
+              "large_direct",
+              1,
+              853,
+              78,
+              900
+            ],
+            [
+              "large_direct",
+              1,
+              964,
+              49,
+              674
+            ],
+            [
+              "large_direct",
+              1,
+              1050,
+              75,
+              911
+            ],
+            [
+              "large_direct",
+              1,
+              1166,
+              65,
+              865
+            ],
+            [
+              "large_direct",
+              1,
+              1263,
+              76,
+              992
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "prd-self-service-returns",
+          "mode": "routed",
+          "ms": 6958,
+          "turnMs": [
+            502,
+            702,
+            577,
+            707,
+            633,
+            729,
+            697,
+            657,
+            735,
+            1019
+          ],
+          "gpuWh": 0.24444667777777776,
+          "calls": [
+            [
+              "large_direct",
+              1,
+              304,
+              45,
+              502
+            ],
+            [
+              "large_direct",
+              1,
+              373,
+              69,
+              702
+            ],
+            [
+              "large_direct",
+              1,
+              466,
+              50,
+              576
+            ],
+            [
+              "draft",
+              1,
+              536,
+              75,
+              341
+            ],
+            [
+              "verifier",
+              1,
+              585,
+              24,
+              365
+            ],
+            [
+              "large_direct",
+              1,
+              590,
+              52,
+              633
+            ],
+            [
+              "large_direct",
+              1,
+              671,
+              62,
+              728
+            ],
+            [
+              "large_direct",
+              1,
+              761,
+              54,
+              697
+            ],
+            [
+              "large_direct",
+              1,
+              845,
+              50,
+              657
+            ],
+            [
+              "large_direct",
+              1,
+              921,
+              54,
+              735
+            ],
+            [
+              "large_direct",
+              1,
+              1014,
+              82,
+              1019
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "prd-self-service-returns",
+          "mode": "baseline",
+          "ms": 7079,
+          "turnMs": [
+            521,
+            757,
+            601,
+            669,
+            699,
+            691,
+            722,
+            576,
+            705,
+            1138
+          ],
+          "gpuWh": 0.2521540833333334,
+          "calls": [
+            [
+              "baseline",
+              1,
+              304,
+              45,
+              521
+            ],
+            [
+              "baseline",
+              1,
+              373,
+              69,
+              757
+            ],
+            [
+              "baseline",
+              1,
+              466,
+              50,
+              601
+            ],
+            [
+              "baseline",
+              1,
+              540,
+              59,
+              669
+            ],
+            [
+              "baseline",
+              1,
+              628,
+              58,
+              699
+            ],
+            [
+              "baseline",
+              1,
+              715,
+              55,
+              690
+            ],
+            [
+              "baseline",
+              1,
+              798,
+              59,
+              722
+            ],
+            [
+              "baseline",
+              1,
+              887,
+              42,
+              576
+            ],
+            [
+              "baseline",
+              1,
+              955,
+              53,
+              705
+            ],
+            [
+              "baseline",
+              1,
+              1046,
+              99,
+              1138
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "prd-b2b-approval-flow",
+          "mode": "baseline",
+          "ms": 7934,
+          "turnMs": [
+            604,
+            635,
+            538,
+            581,
+            558,
+            666,
+            875,
+            856,
+            814,
+            1807
+          ],
+          "gpuWh": 0.2865972263888889,
+          "calls": [
+            [
+              "baseline",
+              1,
+              309,
+              58,
+              604
+            ],
+            [
+              "baseline",
+              1,
+              402,
+              58,
+              635
+            ],
+            [
+              "baseline",
+              1,
+              479,
+              44,
+              538
+            ],
+            [
+              "baseline",
+              1,
+              548,
+              51,
+              581
+            ],
+            [
+              "baseline",
+              1,
+              641,
+              43,
+              558
+            ],
+            [
+              "baseline",
+              1,
+              709,
+              56,
+              665
+            ],
+            [
+              "baseline",
+              1,
+              795,
+              76,
+              875
+            ],
+            [
+              "baseline",
+              1,
+              909,
+              70,
+              856
+            ],
+            [
+              "baseline",
+              1,
+              1006,
+              63,
+              814
+            ],
+            [
+              "baseline",
+              1,
+              1110,
+              172,
+              1807
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "prd-b2b-approval-flow",
+          "mode": "routed",
+          "ms": 8110,
+          "turnMs": [
+            588,
+            631,
+            530,
+            591,
+            566,
+            681,
+            923,
+            884,
+            838,
+            1878
+          ],
+          "gpuWh": 0.29314039861111113,
+          "calls": [
+            [
+              "large_direct",
+              1,
+              309,
+              58,
+              588
+            ],
+            [
+              "large_direct",
+              1,
+              402,
+              58,
+              631
+            ],
+            [
+              "large_direct",
+              1,
+              479,
+              44,
+              530
+            ],
+            [
+              "large_direct",
+              1,
+              548,
+              51,
+              591
+            ],
+            [
+              "large_direct",
+              1,
+              641,
+              43,
+              565
+            ],
+            [
+              "large_direct",
+              1,
+              709,
+              56,
+              681
+            ],
+            [
+              "large_direct",
+              1,
+              795,
+              76,
+              923
+            ],
+            [
+              "large_direct",
+              1,
+              909,
+              70,
+              884
+            ],
+            [
+              "large_direct",
+              1,
+              1006,
+              63,
+              838
+            ],
+            [
+              "large_direct",
+              1,
+              1110,
+              172,
+              1878
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "analysis-conversion-drop-new-channel",
+          "mode": "routed",
+          "ms": 6889,
+          "turnMs": [
+            580,
+            601,
+            161,
+            174,
+            865,
+            714,
+            1206,
+            787,
+            797,
+            1004
+          ],
+          "gpuWh": 0.2442685444444444,
+          "calls": [
+            [
+              "large_direct",
+              1,
+              433,
+              49,
+              580
+            ],
+            [
+              "large_direct",
+              1,
+              510,
+              49,
+              601
+            ],
+            [
+              "small_direct",
+              1,
+              586,
+              31,
+              161
+            ],
+            [
+              "small_direct",
+              1,
+              644,
+              31,
+              174
+            ],
+            [
+              "large_direct",
+              1,
+              735,
+              73,
+              865
+            ],
+            [
+              "large_direct",
+              1,
+              848,
+              53,
+              714
+            ],
+            [
+              "large_direct",
+              1,
+              942,
+              103,
+              1206
+            ],
+            [
+              "large_direct",
+              1,
+              1076,
+              57,
+              786
+            ],
+            [
+              "large_direct",
+              1,
+              1165,
+              55,
+              797
+            ],
+            [
+              "large_direct",
+              1,
+              1254,
+              75,
+              1004
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "analysis-conversion-drop-new-channel",
+          "mode": "baseline",
+          "ms": 8801,
+          "turnMs": [
+            583,
+            597,
+            577,
+            625,
+            916,
+            742,
+            1945,
+            787,
+            982,
+            1047
+          ],
+          "gpuWh": 0.32013902083333334,
+          "calls": [
+            [
+              "baseline",
+              1,
+              433,
+              49,
+              583
+            ],
+            [
+              "baseline",
+              1,
+              510,
+              49,
+              597
+            ],
+            [
+              "baseline",
+              1,
+              582,
+              46,
+              577
+            ],
+            [
+              "baseline",
+              1,
+              655,
+              48,
+              625
+            ],
+            [
+              "baseline",
+              1,
+              767,
+              79,
+              915
+            ],
+            [
+              "baseline",
+              1,
+              886,
+              58,
+              742
+            ],
+            [
+              "baseline",
+              1,
+              985,
+              183,
+              1945
+            ],
+            [
+              "baseline",
+              1,
+              1199,
+              52,
+              787
+            ],
+            [
+              "baseline",
+              1,
+              1283,
+              70,
+              982
+            ],
+            [
+              "baseline",
+              1,
+              1387,
+              76,
+              1047
+            ]
+          ],
+          "tools": 0,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "recommend-headphones-commute-calls",
+          "mode": "baseline",
+          "ms": 8473,
+          "turnMs": [
+            1167,
+            692,
+            615,
+            682,
+            779,
+            875,
+            1084,
+            790,
+            1027,
+            762
+          ],
+          "gpuWh": 0.3068960791666666,
+          "calls": [
+            [
+              "baseline",
+              2,
+              1329,
+              93,
+              1167
+            ],
+            [
+              "baseline",
+              1,
+              642,
+              51,
+              692
+            ],
+            [
+              "baseline",
+              1,
+              721,
+              47,
+              615
+            ],
+            [
+              "baseline",
+              1,
+              785,
+              52,
+              682
+            ],
+            [
+              "baseline",
+              1,
+              858,
+              63,
+              779
+            ],
+            [
+              "baseline",
+              1,
+              945,
+              68,
+              875
+            ],
+            [
+              "baseline",
+              1,
+              1046,
+              88,
+              1084
+            ],
+            [
+              "baseline",
+              1,
+              1160,
+              52,
+              789
+            ],
+            [
+              "baseline",
+              1,
+              1241,
+              75,
+              1027
+            ],
+            [
+              "baseline",
+              1,
+              1344,
+              46,
+              762
+            ]
+          ],
+          "tools": 1,
+          "judge": "llm_judge"
+        },
+        {
+          "id": "recommend-headphones-commute-calls",
+          "mode": "routed",
+          "ms": 5586,
+          "turnMs": [
+            611,
+            124,
+            1305,
+            212,
+            631,
+            679,
+            226,
+            238,
+            839,
+            721
+          ],
+          "gpuWh": 0.1828024805555555,
+          "calls": [
+            [
+              "draft",
+              1,
+              310,
+              56,
+              235
+            ],
+            [
+              "verifier",
+              1,
+              328,
+              29,
+              375
+            ],
+            [
+              "small_direct",
+              1,
+              619,
+              18,
+              124
+            ],
+            [
+              "large_direct",
+              2,
+              1559,
+              95,
+              1305
+            ],
+            [
+              "small_direct",
+              1,
+              722,
+              46,
+              212
+            ],
+            [
+              "large_direct",
+              1,
+              785,
+              47,
+              631
+            ],
+            [
+              "large_direct",
+              1,
+              856,
+              49,
+              678
+            ],
+            [
+              "small_direct",
+              1,
+              942,
+              43,
+              225
+            ],
+            [
+              "small_direct",
+              1,
+              1011,
+              42,
+              238
+            ],
+            [
+              "large_direct",
+              1,
+              1078,
+              63,
+              839
+            ],
+            [
+              "large_direct",
+              1,
+              1169,
+              45,
+              721
+            ]
+          ],
+          "tools": 1,
+          "judge": "llm_judge"
+        }
+      ]
+    }
+  ]
+}

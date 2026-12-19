@@ -1,81 +1,94 @@
+import type { BenchmarkMode } from "@/lib/benchmark/runner";
+import type { BenchmarkVerificationSummary, WorkflowEvidence } from "@/lib/benchmark/verification";
 import type { StorageInfo } from "@/lib/persistence/state";
 
-export type BenchmarkWorkflowMode = "baseline" | "draft_verifier";
+export type BenchmarkWorkflowMode = BenchmarkMode;
+export type DifficultyRoute = "small" | "large" | "review";
+export type TurnRoute = DifficultyRoute | "rescue" | "direct" | "accepted" | "rewrite" | "failed" | "unknown";
 
-export type NormalizedRun = {
-  benchmarkId?: string;
-  taskId?: string;
-  provider?: string;
-  storage?: "database" | "file";
-  expectedRunCount?: number;
-  method?: string;
-  failed?: boolean;
-  toolCallCount?: number;
-  toolErrorCount?: number;
-  turnCount?: number;
+export type NormalizedRun = WorkflowEvidence & {
   id: string;
   name: string;
   createdAt: string;
-  mode: BenchmarkWorkflowMode;
+  storage?: "database" | "file";
+  plannedModes?: BenchmarkMode[];
+  routingPolicy?: "difficulty";
+  qualityGate?: boolean;
+  capabilityRouting?: boolean;
+  qualityChecks?: number;
+  finalRiskTurns?: number[];
+  rescueMs?: number;
+  routerVersion?: string;
+  toolPolicy?: "required" | "advisory";
   category: string;
   difficulty: number | null;
-  latencyMs: number;
-  costUsd: number;
-  taskSuccessScore: number;
+  costUsd: number | null;
+  toolCallCount?: number;
   toolErrorRate: number;
   draftAcceptanceRate: number | null;
+  routes: TurnRoute[];
+  totalTokens?: number;
 };
 
-export type ModeComparisonRow = {
-  mode: BenchmarkWorkflowMode;
-  label: string;
-  runCount: number;
-  avgLatencyMs: number;
-  avgCostUsd: number;
-  avgTaskSuccessScore: number;
+// Only scalar metrics and routing decisions may cross the server/client boundary.
+export type ReportRun = Omit<NormalizedRun, "prompts" | "plannedTaskIds" | "plannedModes">;
+export type TaskPair = {
+  taskId?: string;
+  retestable?: boolean;
+  title: string;
+  category: string;
+  runs: ReportRun[];
+  matched: boolean;
+  scoreDelta: number | null;
+  latencyDeltaMs: number | null;
+  issues: ("missing" | "duplicate" | "failed" | "unmatched" | "scoring" | "tool" | "fallback")[];
 };
 
-export type DashboardOverview = {
-  totalRuns: number;
-  avgLatencyMs: number;
-  avgCostUsd: number;
-  avgTaskSuccessScore: number;
-  toolErrorRate: number;
-  draftAcceptanceRate: number | null;
+export type BatchQuery = { batch?: string; provider?: string; run?: string };
+export type BatchChoice = {
+  href: string;
+  routingPolicy?: "difficulty";
+  qualityGate?: boolean;
+  capabilityRouting?: boolean;
+  createdAt: string;
+  provider?: string;
+  benchmarkId?: string;
+  language?: string;
+  count: number;
+  expected?: number;
 };
 
 export type DashboardPayload = {
-  /** database = real Postgres rows; file = local fallback rows; mock = DB OK but no compatible runs; demo = DATABASE_URL unset and no local rows; unavailable = DB configured but unreachable and no local rows */
-  batchLabel: string;
-  source: "database" | "mixed" | "file" | "mock" | "demo" | "unavailable";
+  source: "database" | "mixed" | "file" | "demo" | "unavailable";
   databaseMessage: string | null;
   storage: StorageInfo;
-  overview: DashboardOverview;
-  comparison: {
-    baseline: ModeComparisonRow;
-    draftVerifier: ModeComparisonRow;
-  };
-  hardTaskComparison: {
-    baseline: { avgTaskSuccessScore: number; count: number };
-    draftVerifier: { avgTaskSuccessScore: number; count: number };
-  };
-  chartLatencyByMode: { name: string; latencyMs: number; fill: string }[];
-  chartCostByMode: { name: string; costUsd: number; fill: string }[];
-  chartSuccessByMode: { name: string; successPct: number; fill: string }[];
-  chartDraftAcceptanceTrend: { label: string; acceptancePct: number; runId: string }[];
-  chartToolErrorByCategory: {
-    category: string;
-    baseline: number;
-    draftVerifier: number;
-  }[];
-  recentRuns: {
-    id: string;
-    provider?: string;
-    name: string;
-    mode: BenchmarkWorkflowMode;
-    createdAt: string;
-    taskSuccessScore: number;
-    latencyMs: number;
-  }[];
+  batchLabel: string;
   productInsight: string;
+  batches: BatchChoice[];
+  selected?: BatchChoice;
+  missing: boolean;
+  verification: BenchmarkVerificationSummary;
+  singleMode: boolean;
+  comparable: boolean;
+  scoreEffect: {
+    mean: number;
+    interval95: [number, number] | null;
+    improved: number;
+    unchanged: number;
+    declined: number;
+  } | null;
+  pairs: TaskPair[];
+  overview: {
+    totalRuns: number;
+    toolErrorRate: number;
+    failed: number;
+  };
+  comparison: Record<BenchmarkMode, {
+    runCount: number;
+    avgLatencyMs: number;
+    avgCostUsd: number | null;
+    avgTaskSuccessScore: number;
+    avgTokens: number | null;
+  } | null>;
+  recentRuns: Pick<ReportRun, "id" | "name" | "mode" | "createdAt" | "taskSuccessScore" | "provider" | "failed" | "judgeControlsPassed" | "routingPolicy" | "qualityGate" | "capabilityRouting">[];
 };

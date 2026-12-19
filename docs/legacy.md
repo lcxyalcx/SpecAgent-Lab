@@ -8,6 +8,8 @@ English · [中文](zh/legacy.md) · [Back to README](../README.md)
 
 Open `/benchmark` to start with the three-task Core preset. A category link preselects all 12 tasks in that category. A task link preselects just one. For example, try `/benchmark?category=travel-planning` or `/benchmark?task=travel-japan-family-rail`.
 
+Use `/benchmark?tasks=travel-japan-family-rail,prd-self-service-returns` to retest a selection across categories. Use just one selection parameter. Before starting, review model roles, language, turns and planned calls. The live estimate counts one generation per turn, one initial review per draft conversation and one judgment per run when enabled. Extra reviews, rewrites, tool round trips and retries can add calls. Select failed tasks to retry them in a separate batch.
+
 Changing filters clears hidden selections. Check the task list, workflows and provider, then choose **Run batch**. Remote providers receive the conversation and may charge for each model call. The page and `POST /api/benchmark/run` accept 1–12 distinct tasks per batch.
 
 ### Choose the language
@@ -58,7 +60,7 @@ For remote providers, total latency sums agent time across turns. Cost uses mode
 | --- | --- |
 | `FAIL` | A run failed, or the batch lacks a complete pair of workflows for every task with matching prompts and the same provider. A single workflow can produce metrics but cannot complete the comparison. |
 | `PARTIAL` | Every pair finished, but the evidence or performance thresholds for a pass were unmet. |
-| `PASS` | A remote, judge-scored batch had no fallbacks or tool errors. Draft and verify reduced mean latency per run and per turn, and its mean task score fell by at most three percentage points or improved. |
+| `PASS` | The same live model answered directly and verified drafts. Drafting and judging each used a separate model. One judge scored all runs, with no fallbacks or tool errors. Draft and verify reduced mean latency per run and per turn, and its mean task score fell by at most three percentage points or improved. |
 
 Lab Sim builds responses locally from rules, task metadata and conversation history. Its timing, token counts and costs are estimates. A complete local check therefore reports `PARTIAL`. For a speed claim, repeat the experiment on a remote provider and account for model selection, execution order, caching and network variability. A single batch cannot isolate the effect of workflow design when the models also change.
 
@@ -81,4 +83,8 @@ The page and API save runs by default. Clear **Save run history** or send `persi
 
 The file store keeps the latest 400 runs. Writers sharing one filesystem acquire an exclusive directory lock, write a temporary file and rename it. The store refuses to overwrite corrupt data. If writes time out after a crash, first confirm that no writer is running, then inspect the `runs.v1.json.lock` directory.
 
-Open `/dashboard` to review the latest batch and provider among the most recent 250 recognized records. If the newest record lacks either identifier, the dashboard shows it separately. Recent runs can span batches. When no saved history is available, the dashboard shows sample data.
+Open `/dashboard` to select a batch and provider among the 250 most recent recognized runs. A link such as `/dashboard?batch=ID&provider=PROVIDER` returns to that report. Records missing either identifier appear separately. Expired or ambiguous links ask you to select a batch. An empty workspace previews an unsaved Lab Sim run of the current Core preset. Set `SPECAGENT_RUN_DIR` to override the workflow file directory.
+
+New records preserve the planned task IDs, workflows and run count. Each pair must agree on language, model settings, task version and prompt sequence. Score changes use draft and verify minus single agent, with one complete run per side and consistent scoring. For comparable batches of at least two tasks, the report resamples whole pairs with replacement 2,000 times and shows the 2.5th and 97.5th percentiles of the mean difference. This measures variation across the sampled tasks. Very small or homogeneous samples can produce narrow intervals. Single-workflow reports show that group's own metrics.
+
+Open a score to inspect the full run or select a numbered turn to see the routing decision and tools. Retesting reuses filtered IDs with the current library, language and settings in groups of up to 12. Batch testing exports JSON traces including responses and tool outputs. The report exports the selected batch's settings, metrics and routing decisions as a separate summary.

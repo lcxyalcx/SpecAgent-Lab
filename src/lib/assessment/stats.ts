@@ -1,3 +1,4 @@
+import { pairedInterval, percentile } from "@/lib/paired-stats";
 import { translate, type Locale } from "@/lib/locale";
 import type { Calibration, Change, Comparison, Experiment, Issue, Summary, Trial } from "./types";
 
@@ -51,16 +52,41 @@ function fraction(hits: number, total: number) {
   return total === 0 ? null : hits / total;
 }
 
-function percentile(sorted: number[], p: number) {
-  return sorted[Math.max(0, Math.ceil(sorted.length * p) - 1)] ?? 0;
-}
-
 export function plannedTurns(trial: Trial) {
   return trial.plannedTurns ?? 4;
 }
 
 export function isComplete(trial: Trial) {
-  return !trial.error && trial.turns.length === plannedTurns(trial);
+  return (
+    !trial.error &&
+    trial.turns.length > 0 &&
+    trial.turns.length === plannedTurns(trial) &&
+    trial.turns.every((turn, i) => turn.turn === i + 1)
+  );
+}
+
+export function passedTrial(trial: Trial) {
+  return trial.pass && isComplete(trial);
+}
+
+// An absent run and two conflicting records are both unusable in a pair.
+// Never silently choose the last result, or shrink the planned denominator.
+export function trialsByCase(exp: Experiment, armId: string) {
+  const assigned = new Set(exp.caseIds);
+  const seen = new Set<string>();
+  const rows = new Map<string, Trial>();
+  for (const trial of exp.trials) {
+    if (trial.armId !== armId || !assigned.has(trial.caseId)) continue;
+    if (seen.has(trial.caseId)) rows.delete(trial.caseId);
+    else rows.set(trial.caseId, trial);
+    seen.add(trial.caseId);
+  }
+  return rows;
+}
+
+export function uniqueTrials(exp: Experiment) {
+  const valid = new Set(exp.arms.flatMap((arm) => [...trialsByCase(exp, arm.id).values()]));
+  return exp.trials.filter((trial) => valid.has(trial));
 }
 
 export function summarize(
@@ -69,11 +95,12 @@ export function summarize(
   locale: Locale = exp.locale ?? "en",
 ): Summary {
   const tr = translate(locale);
-  const group = exp.trials.filter((t) => t.armId === armId);
-  const total = group.length;
-  const passed = group.filter((t) => t.pass).length;
+  const group = [...trialsByCase(exp, armId).values()];
+  const total = exp.caseIds.length;
+  const missing = total - group.length;
+  const passed = group.filter(passedTrial).length;
   const latencies = group
-    .filter((t) => !t.error)
+    .filter(isComplete)
     .map((t) => t.latencyMs)
     .sort((a, b) => a - b);
   const turns = group.flatMap((t) => t.turns);
@@ -94,7 +121,7 @@ export function summarize(
   dimensions[tr("Turn pass rate", "单轮通过率")] = {
     hits: successful,
     total: planned,
-    rate: fraction(successful, planned),
+    rate: missing ? null : fraction(successful, planned),
   };
   add(
     tr("Tool parameters", "工具参数正确率"),
@@ -126,42 +153,33 @@ export function summarize(
   return {
     total,
     passed,
-    passRate: fraction(passed, total) ?? 0,
-    errors: group.filter((t) => t.error).length,
+    passRate: missing ? null : fraction(passed, total),
+    missing,
+    errors: group.length - latencies.length,
     dimensions,
     p50: percentile(latencies, 0.5),
     p95: percentile(latencies, 0.95),
     avgTokens:
-      total && group.every((t) => t.tokens != null)
+      total && !missing && group.every((t) => t.tokens != null)
         ? Math.round(group.reduce((s, t) => s + (t.tokens ?? 0), 0) / total)
         : null,
     costPerSuccess:
-      passed && group.every((t) => t.costUsd != null)
+      passed && !missing && group.every((t) => t.costUsd != null)
         ? group.reduce((s, t) => s + (t.costUsd ?? 0), 0) / passed
         : null,
   };
 }
 
-// Pair-resample whole scenarios, never individual turns. A fixed seed
-// makes refreshing a report reproduce the identical percentile interval.
-function pairedInterval(diffs: number[]): [number, number] {
-  if (!diffs.length) return [0, 0];
-  let state = 0x18c64;
-  const samples = Array.from({ length: 2000 }, () => {
-    let sum = 0;
-    for (let i = 0; i < diffs.length; i++) {
-      state = (Math.imul(1664525, state) + 1013904223) >>> 0;
-      sum += diffs[Math.floor((state / 4294967296) * diffs.length)];
-    }
-    return sum / diffs.length;
-  }).sort((a, b) => a - b);
-  return [percentile(samples, 0.025), percentile(samples, 0.975)];
-}
-
-function severe(trial: Trial) {
-  return trial.turns
-    .filter((t) => t.grade.issues.includes("false_recommendation"))
-    .map((t) => t.turn);
+function firstNewFalseRecommendation(base: Trial, candidate: Trial) {
+  return candidate.turns.find((turn) => {
+    if (!turn.grade.issues.includes("false_recommendation")) return false;
+    const previous = base.turns.find((t) => t.turn === turn.turn);
+    return (
+      previous &&
+      !previous.grade.issues.includes("false_recommendation") &&
+      !(base.error && previous === base.turns.at(-1))
+    );
+  })?.turn;
 }
 
 export function compare(
@@ -171,13 +189,11 @@ export function compare(
   locale: Locale = exp.locale ?? "en",
 ): Comparison {
   const tr = translate(locale);
-  const index = (armId: string) =>
-    new Map(exp.trials.filter((t) => t.armId === armId).map((t) => [t.caseId, t]));
-  const base = index(baseArmId);
-  const candidate = index(candidateArmId);
-  const fixed: string[] = [],
-    regressed: string[] = [],
-    newSevere: string[] = [];
+  const base = trialsByCase(exp, baseArmId);
+  const candidate = trialsByCase(exp, candidateArmId);
+  const fixed: string[] = [];
+  const regressed: string[] = [];
+  const newSevereTurns: Record<string, number> = {};
   const diffs: number[] = [];
   let bothPass = 0,
     bothFail = 0,
@@ -185,16 +201,19 @@ export function compare(
   for (const id of exp.caseIds) {
     const a = base.get(id),
       b = candidate.get(id);
-    if (!a || !b || baseArmId === candidateArmId) continue;
-    if (a.error || b.error) errors++;
-    const oldSevere = severe(a);
-    if (severe(b).some((n) => !oldSevere.includes(n))) newSevere.push(id);
-    if (a.pass && b.pass) bothPass++;
-    else if (!a.pass && !b.pass) bothFail++;
-    else if (b.pass) fixed.push(id);
+    if (!a || !b || baseArmId === candidateArmId || plannedTurns(a) !== plannedTurns(b)) continue;
+    if (!isComplete(a) || !isComplete(b)) errors++;
+    const severeTurn = firstNewFalseRecommendation(a, b);
+    if (severeTurn) newSevereTurns[id] = severeTurn;
+    const before = passedTrial(a);
+    const after = passedTrial(b);
+    if (before && after) bothPass++;
+    else if (!before && !after) bothFail++;
+    else if (after) fixed.push(id);
     else regressed.push(id);
-    diffs.push(Number(b.pass) - Number(a.pass));
+    diffs.push(Number(after) - Number(before));
   }
+  const newSevere = Object.keys(newSevereTurns);
   const total = diffs.length;
   const delta = (fixed.length - regressed.length) / (total || 1);
   const interval = pairedInterval(diffs);
@@ -213,7 +232,10 @@ export function compare(
           "Some runs stopped early. Check the errors in Case review before running again.",
           "部分运行中途出错，请先到案例诊断查看原因。",
         )
-      : tr("Pick two groups with results for the same tasks.", "请选择两组跑过相同任务的结果。");
+      : tr(
+          "Each task needs one run per group with the same planned turns. Check for missing or duplicate runs.",
+          "同一道题需要每组各有一条记录，且计划轮数相同。请检查有无缺失或重复记录。",
+        );
   } else if (newSevere.length) {
     decision = tr("Block release", "暂缓发布");
     reason = tr(
@@ -256,11 +278,22 @@ export function compare(
     decision,
     reason,
     newSevere,
+    newSevereTurns,
   };
 }
 
-// One primary human label per trial, plus an independent second label if any.
-// Rows are human ratings, columns are judge ratings. Do not count repeat edits.
+// The disagreement list and the matrix must use the same first two distinct reviewers.
+export function reviewPairs(exp: Experiment) {
+  return uniqueTrials(exp).filter(isComplete).flatMap((trial) => {
+    const reviews = exp.reviews.filter((r) => r.trialId === trial.id);
+    const first = reviews[0];
+    if (!first) return [];
+    const second = reviews.find((r) => r.reviewer !== first.reviewer);
+    return [{ trial, first, second }];
+  });
+}
+
+// Rows are human ratings, columns are judge ratings.
 export function calibration(exp: Experiment): Calibration {
   const matrix = [
     [0, 0, 0],
@@ -271,11 +304,7 @@ export function calibration(exp: Experiment): Calibration {
     same = 0,
     humanCount = 0,
     sameHuman = 0;
-  for (const trial of exp.trials) {
-    const reviews = exp.reviews.filter((r) => r.trialId === trial.id);
-    const first = reviews[0];
-    if (!first) continue;
-    const second = reviews.find((r) => r.reviewer !== first.reviewer);
+  for (const { trial, first, second } of reviewPairs(exp)) {
     if (second) {
       humanCount++;
       if (second.rating === first.rating) sameHuman++;

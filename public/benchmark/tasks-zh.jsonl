@@ -1,0 +1,102 @@
+{"id":"holdout-01","title":"外派工程师的行李","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding"],"tags":["笔记本电脑","新增"]}
+{"id":"holdout-02","title":"展会名单跟进","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding","uncertainty"],"tags":["软件","新增"]}
+{"id":"holdout-03","title":"跨城换乘","domain":"core","skills":["memory","constraints","instructions","grounding","uncertainty"],"tags":["婴儿车","新增"]}
+{"id":"holdout-04","title":"异地备赛","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding","uncertainty"],"tags":["运动手表","新增"]}
+{"id":"holdout-05","title":"临时连线采访","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding","uncertainty"],"tags":["耳机","新增"]}
+{"id":"holdout-06","title":"民宿双人间翻新","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding","uncertainty"],"tags":["床垫","新增"]}
+{"id":"holdout-07","title":"设计岗转开发岗","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding","uncertainty"],"tags":["笔记本电脑","替换"]}
+{"id":"holdout-08","title":"客服改为远程值班","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding","uncertainty"],"tags":["耳机","替换"]}
+{"id":"holdout-09","title":"业务组更换软件用途","domain":"core","skills":["memory","constraints","instructions","grounding","uncertainty"],"tags":["软件","替换"]}
+{"id":"holdout-10","title":"净化器换房间","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding","uncertainty"],"tags":["空气净化器","替换"]}
+{"id":"holdout-11","title":"宠物店轮班清扫","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding","uncertainty"],"tags":["扫地机器人","替换"]}
+{"id":"holdout-12","title":"比赛项目改签","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding"],"tags":["运动手表","替换"]}
+{"id":"holdout-13","title":"共享机房的系统限制","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding","uncertainty"],"tags":["笔记本电脑","撤销"]}
+{"id":"holdout-14","title":"搬出合租房","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding","uncertainty"],"tags":["空气净化器","撤销"]}
+{"id":"holdout-15","title":"取消石板路行程","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding"],"tags":["婴儿车","撤销"]}
+{"id":"holdout-16","title":"取消团队人数限制","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding"],"tags":["软件","撤销"]}
+{"id":"holdout-17","title":"客房床垫取消材质限制","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding","uncertainty"],"tags":["床垫","撤销"]}
+{"id":"holdout-18","title":"猫舍拆走围栏","domain":"core","skills":["memory","constraints","instructions","grounding"],"tags":["扫地机器人","撤销"]}
+{"id":"holdout-19","title":"创作本的预算缺口","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding","uncertainty"],"tags":["笔记本电脑","无解"]}
+{"id":"holdout-20","title":"窄后备箱与碎石路","domain":"core","skills":["memory","constraints","instructions","grounding","uncertainty"],"tags":["婴儿车","无解"]}
+{"id":"holdout-21","title":"宿舍换床方案","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding","uncertainty"],"tags":["床垫","无解"]}
+{"id":"holdout-22","title":"荒野长跑导航","domain":"core","skills":["memory","constraints","instructions","grounding","uncertainty"],"tags":["运动手表","无解"]}
+{"id":"holdout-23","title":"地铁直播收音","domain":"core","skills":["memory","constraints","instructions","grounding","uncertainty"],"tags":["耳机","无解"]}
+{"id":"holdout-24","title":"保洁经费调整","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding","uncertainty"],"tags":["扫地机器人","无解"]}
+{"id":"holdout-25","title":"销售管道迁移","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding","uncertainty"],"tags":["软件","部分匹配"]}
+{"id":"holdout-26","title":"领养中心的滤网清单","domain":"core","skills":["memory","constraints","instructions","grounding","uncertainty"],"tags":["空气净化器","部分匹配"]}
+{"id":"holdout-27","title":"随车调度员","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding","uncertainty"],"tags":["耳机","部分匹配"]}
+{"id":"holdout-28","title":"旅行团租车清单","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding","uncertainty"],"tags":["婴儿车","部分匹配"]}
+{"id":"holdout-29","title":"跑团延长训练时间","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding"],"tags":["运动手表","部分匹配"]}
+{"id":"holdout-30","title":"门店无人值守","domain":"core","skills":["memory","constraints","instructions","reasoning","grounding","uncertainty"],"tags":["扫地机器人","部分匹配"]}
+{"id":"dev-01","title":"剪辑台换主机","domain":"dev","skills":["memory","constraints","tools","grounding","reasoning","uncertainty"],"tags":["显示器","撤销"]}
+{"id":"dev-02","title":"共享工位扩容","domain":"dev","skills":["memory","constraints","tools","grounding","reasoning","uncertainty"],"tags":["办公椅","撤销"]}
+{"id":"dev-03","title":"流动讲堂的接口","domain":"dev","skills":["memory","constraints","tools","grounding","reasoning","uncertainty"],"tags":["投影仪","撤销"]}
+{"id":"dev-04","title":"值班室补给","domain":"dev","skills":["memory","constraints","tools","grounding","reasoning"],"tags":["咖啡机","新增"]}
+{"id":"dev-05","title":"日志分析台","domain":"dev","skills":["memory","constraints","tools","grounding","reasoning"],"tags":["显示器","新增"]}
+{"id":"dev-06","title":"小隔间搬家","domain":"dev","skills":["memory","constraints","tools","grounding","reasoning","uncertainty"],"tags":["办公椅","替换"]}
+{"id":"dev-07","title":"教室设备轮换","domain":"dev","skills":["memory","constraints","tools","grounding","reasoning","uncertainty"],"tags":["投影仪","替换"]}
+{"id":"dev-08","title":"茶水间菜单调整","domain":"dev","skills":["memory","constraints","tools","grounding","reasoning","uncertainty"],"tags":["咖啡机","替换"]}
+{"id":"dev-09","title":"活动室经费不足","domain":"dev","skills":["memory","constraints","tools","grounding","reasoning","uncertainty"],"tags":["投影仪","无解"]}
+{"id":"dev-10","title":"接待区两种冲泡方式","domain":"dev","skills":["memory","constraints","tools","grounding","reasoning","uncertainty"],"tags":["咖啡机","无解"]}
+{"id":"dev-11","title":"前台久坐选椅","domain":"dev","skills":["memory","constraints","tools","grounding","reasoning"],"tags":["办公椅","部分匹配"]}
+{"id":"dev-12","title":"两台电脑共用一块屏","domain":"dev","skills":["memory","constraints","tools","grounding","reasoning","uncertainty"],"tags":["显示器","部分匹配"]}
+{"id":"travel-japan-family-rail","title":"预算内的日本亲子铁路行程","domain":"travel-planning","skills":["memory","planning","constraints","reasoning"],"tags":["旅行规划","多约束","多轮追问","多工具","需要计算","时间安排","信息检索"]}
+{"id":"travel-southeast-asia-remote-work","title":"东南亚远程办公兼休假安排","domain":"travel-planning","skills":["memory","planning","constraints","uncertainty"],"tags":["旅行规划","多约束","多轮追问","多工具","需要计算","时间安排","信息检索"]}
+{"id":"travel-europe-honeymoon-visa-window","title":"签证窗口紧张的欧洲蜜月路线","domain":"travel-planning","skills":["memory","planning","uncertainty","constraints"],"tags":["旅行规划","多约束","高难度","多轮追问","多工具","需要计算","时间安排","信息检索"]}
+{"id":"travel-pet-friendly-weekend","title":"带宠物的周边周末短途","domain":"travel-planning","skills":["memory","planning","reasoning","uncertainty"],"tags":["旅行规划","多约束","多轮追问","时间安排","信息检索"]}
+{"id":"travel-us-west-coast-roadtrip","title":"美国西海岸多人自驾分工路线","domain":"travel-planning","skills":["memory","planning","constraints","reasoning"],"tags":["旅行规划","多约束","高难度","多轮追问","多工具","需要计算","时间安排","信息检索"]}
+{"id":"travel-yunnan-senior-friendly","title":"适合长辈的云南慢节奏线路","domain":"travel-planning","skills":["memory","planning","constraints","tools"],"tags":["旅行规划","多约束","多轮追问","时间安排","信息检索"]}
+{"id":"travel-hongkong-typhoon-backup","title":"香港台风季的备选旅行安排","domain":"travel-planning","skills":["memory","planning","instructions","uncertainty"],"tags":["旅行规划","多约束","多轮追问","时间安排","信息检索"]}
+{"id":"travel-singapore-study-tour-budget","title":"学生团的新加坡学习参访安排","domain":"travel-planning","skills":["memory","planning","reasoning","tools"],"tags":["旅行规划","多约束","高难度","多轮追问","多工具","需要计算","时间安排","信息检索"]}
+{"id":"travel-hokkaido-ski-equipment","title":"北海道滑雪新手行程与装备安排","domain":"travel-planning","skills":["memory","planning","uncertainty","reasoning"],"tags":["旅行规划","多约束","多轮追问","多工具","需要计算","时间安排","信息检索"]}
+{"id":"travel-greater-bay-business","title":"大湾区多城商务出差拼接","domain":"travel-planning","skills":["memory","planning","reasoning","tools"],"tags":["旅行规划","多约束","高难度","多轮追问","多工具","需要计算","时间安排","信息检索"]}
+{"id":"travel-spain-muslim-friendly","title":"西班牙穆斯林友好路线设计","domain":"travel-planning","skills":["memory","planning","uncertainty","tools"],"tags":["旅行规划","多约束","多轮追问","时间安排","信息检索"]}
+{"id":"travel-new-zealand-campervan","title":"新西兰房车自驾节奏安排","domain":"travel-planning","skills":["memory","planning","constraints","reasoning"],"tags":["旅行规划","多约束","高难度","多轮追问","多工具","需要计算","时间安排","信息检索"]}
+{"id":"support-delay-refund-giftcard","title":"延迟发货叠加礼品卡的退款处理","domain":"customer-support","skills":["memory","instructions","grounding","uncertainty"],"tags":["客服问答","政策判断","多轮追问","需要计算","信息检索"]}
+{"id":"support-damaged-device-warranty","title":"设备轻微进水后的保修边界判断","domain":"customer-support","skills":["memory","grounding","uncertainty","constraints"],"tags":["客服问答","政策判断","高难度","多轮追问","信息检索"]}
+{"id":"support-subscription-double-charge","title":"订阅双重扣费与套餐切换争议","domain":"customer-support","skills":["memory","grounding","reasoning","instructions"],"tags":["客服问答","政策判断","多轮追问","需要计算","信息检索"]}
+{"id":"support-loyalty-points-missing","title":"促销后积分未到账的补登处理","domain":"customer-support","skills":["memory","reasoning","tools","instructions"],"tags":["客服问答","政策判断","多轮追问","需要计算","信息检索"]}
+{"id":"support-hotel-date-change","title":"酒店预订改期与差价争议","domain":"customer-support","skills":["memory","grounding","constraints","reasoning"],"tags":["客服问答","政策判断","多轮追问","多工具","需要计算","时间安排","信息检索"]}
+{"id":"support-chargeback-risk-review","title":"高风险拒付前的客户沟通","domain":"customer-support","skills":["memory","grounding","instructions","uncertainty"],"tags":["客服问答","政策判断","高难度","多轮追问","信息检索"]}
+{"id":"support-vip-shipping-upgrade","title":"VIP 用户加急配送失约补偿","domain":"customer-support","skills":["memory","grounding","instructions","uncertainty"],"tags":["客服问答","政策判断","多轮追问","需要计算","信息检索"]}
+{"id":"support-invoice-tax-info-change","title":"发票税号修改与重开限制","domain":"customer-support","skills":["memory","grounding","uncertainty","instructions"],"tags":["客服问答","政策判断","多轮追问","信息检索"]}
+{"id":"support-preorder-split-shipment","title":"预售商品拆单发货后的取消争议","domain":"customer-support","skills":["memory","grounding","reasoning","constraints"],"tags":["客服问答","政策判断","多轮追问","需要计算","信息检索"]}
+{"id":"support-account-lock-2fa","title":"二次验证失败导致账户锁定","domain":"customer-support","skills":["memory","grounding","uncertainty","planning"],"tags":["客服问答","政策判断","多轮追问","信息检索"]}
+{"id":"support-group-buy-cancel-edge","title":"拼团失败与优惠返还边界","domain":"customer-support","skills":["memory","grounding","reasoning","constraints"],"tags":["客服问答","政策判断","多轮追问","需要计算","信息检索"]}
+{"id":"support-b2b-sla-credit","title":"企业客户 SLA 违约积分补偿","domain":"customer-support","skills":["memory","grounding","reasoning","tools"],"tags":["客服问答","政策判断","高难度","多轮追问","多工具","需要计算","时间安排","信息检索"]}
+{"id":"prd-ai-meeting-summary","title":"AI 会议纪要功能需求澄清","domain":"product-requirement-clarification","skills":["memory","grounding","planning","instructions"],"tags":["PRD 生成","需求澄清","多轮追问","信息检索"]}
+{"id":"prd-crm-alerts","title":"CRM 异常提醒能力定义","domain":"product-requirement-clarification","skills":["memory","constraints","instructions","planning"],"tags":["PRD 生成","需求澄清","多轮追问","信息检索"]}
+{"id":"prd-self-service-returns","title":"用户自助退货流程梳理","domain":"product-requirement-clarification","skills":["memory","constraints","planning","uncertainty"],"tags":["PRD 生成","需求澄清","多轮追问","信息检索"]}
+{"id":"prd-b2b-approval-flow","title":"B2B 折扣审批流需求收敛","domain":"product-requirement-clarification","skills":["memory","reasoning","instructions","constraints"],"tags":["PRD 生成","需求澄清","高难度","多轮追问","信息检索"]}
+{"id":"prd-ai-search-knowledge","title":"内部知识库 AI 搜索范围定义","domain":"product-requirement-clarification","skills":["memory","grounding","uncertainty","constraints"],"tags":["PRD 生成","需求澄清","高难度","多轮追问","信息检索"]}
+{"id":"prd-creator-campaign-brief","title":"达人投放 Brief 自动生成需求","domain":"product-requirement-clarification","skills":["memory","constraints","planning","grounding"],"tags":["PRD 生成","需求澄清","多轮追问","信息检索"]}
+{"id":"prd-warehouse-exception-center","title":"仓储异常处理工作台需求","domain":"product-requirement-clarification","skills":["memory","planning","constraints","grounding"],"tags":["PRD 生成","需求澄清","高难度","多轮追问","信息检索"]}
+{"id":"prd-finance-close-copilot","title":"财务关账 Copilot 需求澄清","domain":"product-requirement-clarification","skills":["memory","planning","grounding","constraints"],"tags":["PRD 生成","需求澄清","高难度","多轮追问","信息检索"]}
+{"id":"prd-onboarding-activation","title":"新用户激活流程优化需求","domain":"product-requirement-clarification","skills":["memory","grounding","reasoning","planning"],"tags":["PRD 生成","需求澄清","多轮追问","信息检索"]}
+{"id":"prd-pricing-simulator","title":"商家定价模拟器需求定义","domain":"product-requirement-clarification","skills":["memory","uncertainty","reasoning","tools"],"tags":["PRD 生成","需求澄清","多轮追问","需要计算","信息检索"]}
+{"id":"prd-retention-save-offer","title":"流失挽回优惠策略需求收敛","domain":"product-requirement-clarification","skills":["memory","planning","instructions","constraints"],"tags":["PRD 生成","需求澄清","多轮追问","需要计算","信息检索"]}
+{"id":"prd-after-sales-knowledge-assistant","title":"售后知识助手需求澄清","domain":"product-requirement-clarification","skills":["memory","grounding","uncertainty","instructions"],"tags":["PRD 生成","需求澄清","多轮追问","信息检索"]}
+{"id":"analysis-conversion-drop-new-channel","title":"新投放渠道带来的转化率下滑诊断","domain":"data-analysis","skills":["memory","reasoning","uncertainty","planning"],"tags":["数据分析","诊断排查","高难度","多轮追问","需要计算","信息检索"]}
+{"id":"analysis-enterprise-churn-rise","title":"企业客户流失上升的分层分析","domain":"data-analysis","skills":["memory","reasoning","grounding","uncertainty"],"tags":["数据分析","诊断排查","高难度","多轮追问","需要计算","信息检索"]}
+{"id":"analysis-csat-fall-policy-change","title":"政策变更后的满意度下降分析","domain":"data-analysis","skills":["memory","reasoning","uncertainty","planning"],"tags":["数据分析","诊断排查","多轮追问","需要计算","信息检索"]}
+{"id":"analysis-refund-rate-region-spike","title":"区域退款率异常上升排查","domain":"data-analysis","skills":["memory","reasoning","constraints","grounding"],"tags":["数据分析","诊断排查","多轮追问","需要计算","信息检索"]}
+{"id":"analysis-supply-delay-variance","title":"补货延迟波动的运营诊断","domain":"data-analysis","skills":["memory","reasoning","planning","grounding"],"tags":["数据分析","诊断排查","多轮追问","需要计算","信息检索"]}
+{"id":"analysis-pricing-test-cannibalization","title":"定价实验是否产生蚕食效应","domain":"data-analysis","skills":["memory","reasoning","tools","planning"],"tags":["数据分析","诊断排查","高难度","多轮追问","需要计算","信息检索"]}
+{"id":"analysis-forecast-gap-quarter","title":"季度销售预测偏差复盘","domain":"data-analysis","skills":["memory","reasoning","grounding","uncertainty"],"tags":["数据分析","诊断排查","多轮追问","需要计算","信息检索"]}
+{"id":"analysis-pick-error-shift","title":"仓库班次拣货错误率异常","domain":"data-analysis","skills":["memory","reasoning","tools","planning"],"tags":["数据分析","诊断排查","多轮追问","需要计算","信息检索"]}
+{"id":"analysis-lead-quality-mismatch","title":"市场线索量高但成交质量差","domain":"data-analysis","skills":["memory","reasoning","planning","uncertainty"],"tags":["数据分析","诊断排查","高难度","多轮追问","需要计算","信息检索"]}
+{"id":"analysis-search-zero-result","title":"站内搜索零结果率上升排查","domain":"data-analysis","skills":["memory","reasoning","grounding","uncertainty"],"tags":["数据分析","诊断排查","多轮追问","需要计算","信息检索"]}
+{"id":"analysis-retention-after-feature","title":"新功能上线后的留存变化解释","domain":"data-analysis","skills":["memory","reasoning","uncertainty","planning"],"tags":["数据分析","诊断排查","多轮追问","需要计算","信息检索"]}
+{"id":"analysis-cancelation-peak-after-delivery-promise","title":"承诺送达时间调整后的取消率变化","domain":"data-analysis","skills":["memory","reasoning","tools","grounding"],"tags":["数据分析","诊断排查","多轮追问","需要计算","信息检索"]}
+{"id":"recommend-laptop-hybrid-work","title":"兼顾办公与出差的笔记本推荐","domain":"product-recommendation","skills":["memory","reasoning","uncertainty","constraints"],"tags":["商品推荐","方案比较","多轮追问","多工具","需要计算","商品库","信息检索"]}
+{"id":"recommend-air-purifier-baby-pets","title":"有宝宝和宠物家庭的空气净化器推荐","domain":"product-recommendation","skills":["memory","constraints","uncertainty","tools"],"tags":["商品推荐","方案比较","多轮追问","多工具","需要计算","商品库","信息检索"]}
+{"id":"recommend-crm-plan-small-team","title":"小团队 CRM 套餐选择","domain":"product-recommendation","skills":["memory","reasoning","planning","tools"],"tags":["商品推荐","方案比较","多轮追问","多工具","需要计算","商品库","信息检索"]}
+{"id":"recommend-headphones-commute-calls","title":"通勤加会议场景耳机推荐","domain":"product-recommendation","skills":["memory","constraints","planning","tools"],"tags":["商品推荐","方案比较","多轮追问","需要计算","商品库"]}
+{"id":"recommend-running-watch-marathon","title":"准备半马的运动手表推荐","domain":"product-recommendation","skills":["memory","constraints","grounding","tools"],"tags":["商品推荐","方案比较","多轮追问","多工具","需要计算","商品库","信息检索"]}
+{"id":"recommend-coffee-machine-office","title":"小办公室咖啡机选型","domain":"product-recommendation","skills":["memory","reasoning","tools","planning"],"tags":["商品推荐","方案比较","多轮追问","需要计算","商品库"]}
+{"id":"recommend-monitor-design-code","title":"设计与代码双用途显示器推荐","domain":"product-recommendation","skills":["memory","constraints","planning","tools"],"tags":["商品推荐","方案比较","多轮追问","多工具","需要计算","商品库","信息检索"]}
+{"id":"recommend-stroller-city-travel","title":"城市通勤兼旅行的婴儿车推荐","domain":"product-recommendation","skills":["memory","uncertainty","constraints","grounding"],"tags":["商品推荐","方案比较","多轮追问","需要计算","商品库"]}
+{"id":"recommend-mattress-back-pain","title":"腰背不适用户的床垫选择","domain":"product-recommendation","skills":["memory","uncertainty","planning","constraints"],"tags":["商品推荐","方案比较","多轮追问","商品库","信息检索"]}
+{"id":"recommend-projector-classroom-portable","title":"便携教学投影仪选型","domain":"product-recommendation","skills":["memory","planning","tools","constraints"],"tags":["商品推荐","方案比较","多轮追问","多工具","需要计算","商品库","信息检索"]}
+{"id":"recommend-robot-vacuum-pet-hair","title":"多层住宅宠物家庭扫地机器人推荐","domain":"product-recommendation","skills":["memory","planning","constraints","reasoning"],"tags":["商品推荐","方案比较","多轮追问","多工具","需要计算","商品库","信息检索"]}
+{"id":"recommend-office-chair-long-sit","title":"长期久坐办公椅推荐","domain":"product-recommendation","skills":["memory","reasoning","constraints","grounding"],"tags":["商品推荐","方案比较","多轮追问","多工具","需要计算","商品库","信息检索"]}

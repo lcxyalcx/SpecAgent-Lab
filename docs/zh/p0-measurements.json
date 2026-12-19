@@ -1,0 +1,1253 @@
+{
+  "protocol": "zh-live-p0-2026-12-19",
+  "models": {
+    "baseline": "Qwen3-4B-Instruct-2507-Q4_K_M",
+    "draft": "Qwen3-0.6B-Q8_0",
+    "verifier": "Qwen3-4B-Instruct-2507-Q4_K_M",
+    "judge": "Qwen3-1.7B-Q8_0"
+  },
+  "limits": {
+    "answer": 512,
+    "draft": 384,
+    "review": 192
+  },
+  "taskOrder": [
+    "travel-japan-family-rail",
+    "support-delay-refund-giftcard",
+    "prd-self-service-returns",
+    "analysis-conversion-drop-new-channel"
+  ],
+  "roleColumns": [
+    "steps",
+    "inputTokens",
+    "outputTokens"
+  ],
+  "blindReviewOutOf10": [
+    {
+      "policy": "required",
+      "baseline": [
+        [
+          3,
+          3
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          5,
+          5
+        ],
+        [
+          3,
+          2
+        ]
+      ],
+      "draft_verifier": [
+        [
+          0,
+          0
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          2,
+          2
+        ]
+      ]
+    },
+    {
+      "policy": "advisory",
+      "baseline": [
+        [
+          3,
+          3
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          5,
+          5
+        ],
+        [
+          3,
+          3
+        ]
+      ],
+      "draft_verifier": [
+        [
+          2,
+          2
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    }
+  ],
+  "estimates": [
+    {
+      "baseline": {
+        "ms": 768.8875,
+        "p95": 1131,
+        "wh": 1.076438761111111,
+        "tools": 2,
+        "tasks": [
+          7.9335,
+          8.1055,
+          6.158,
+          8.5585
+        ],
+        "steps": 42
+      },
+      "draft_verifier": {
+        "ms": 1732.5125,
+        "p95": 2505,
+        "wh": 2.337688107638889,
+        "tools": 46,
+        "tasks": [
+          21.57,
+          16.4985,
+          14.9185,
+          16.3135
+        ],
+        "steps": 119
+      },
+      "msRatio": 2.2532717725284908,
+      "gpuRatio": 2.1716870407248283
+    },
+    {
+      "baseline": {
+        "ms": 721.0625,
+        "p95": 1072,
+        "wh": 1.0515572833333333,
+        "tools": 2,
+        "tasks": [
+          7.8215,
+          6.6065,
+          6.0055,
+          8.409
+        ],
+        "steps": 42
+      },
+      "draft_verifier": {
+        "ms": 930.1875,
+        "p95": 1579,
+        "wh": 1.2252948930555556,
+        "tools": 0,
+        "tasks": [
+          11.9165,
+          8.2965,
+          9.89,
+          7.1045
+        ],
+        "steps": 93
+      },
+      "msRatio": 1.2900234029643756,
+      "gpuRatio": 1.165219348936932
+    }
+  ],
+  "trials": [
+    {
+      "id": "bench_35d0ce86-f96e-432a-9de1-1318af64d554",
+      "startedAt": "2026-12-19T07:46:13.277Z",
+      "policy": "required",
+      "controlGood": 1,
+      "controlBad": 1,
+      "judges": {
+        "calls": 8,
+        "inputTokens": 15427,
+        "outputTokens": 660,
+        "cachedInputTokens": 0,
+        "costUsd": null,
+        "unpricedCalls": 8
+      },
+      "rows": [
+        {
+          "task": "travel-japan-family-rail",
+          "mode": "baseline",
+          "ms": 8001,
+          "turnMs": [
+            1229,
+            667,
+            554,
+            692,
+            680,
+            777,
+            677,
+            803,
+            1026,
+            896
+          ],
+          "gpuWh": 0.27698898611111117,
+          "tools": 1,
+          "rewrites": 0,
+          "roles": {
+            "baseline": [
+              11,
+              10284,
+              606
+            ]
+          },
+          "judge": "heuristic"
+        },
+        {
+          "task": "travel-japan-family-rail",
+          "mode": "draft_verifier",
+          "ms": 22198,
+          "turnMs": [
+            2375,
+            2389,
+            2447,
+            3060,
+            2294,
+            2507,
+            1673,
+            1630,
+            1776,
+            2047
+          ],
+          "gpuWh": 0.7293833972222222,
+          "tools": 17,
+          "rewrites": 10,
+          "roles": {
+            "draft": [
+              10,
+              5214,
+              810
+            ],
+            "rewrite": [
+              20,
+              24730,
+              1271
+            ]
+          },
+          "judge": "heuristic"
+        },
+        {
+          "task": "support-delay-refund-giftcard",
+          "mode": "draft_verifier",
+          "ms": 17434,
+          "turnMs": [
+            2110,
+            1683,
+            1507,
+            1772,
+            1813,
+            1592,
+            1654,
+            1743,
+            1636,
+            1924
+          ],
+          "gpuWh": 0.5663470652777778,
+          "tools": 10,
+          "rewrites": 10,
+          "roles": {
+            "draft": [
+              10,
+              5323,
+              732
+            ],
+            "rewrite": [
+              20,
+              21188,
+              864
+            ]
+          },
+          "judge": "heuristic"
+        },
+        {
+          "task": "support-delay-refund-giftcard",
+          "mode": "baseline",
+          "ms": 9517,
+          "turnMs": [
+            586,
+            2917,
+            665,
+            724,
+            809,
+            758,
+            804,
+            619,
+            673,
+            962
+          ],
+          "gpuWh": 0.27063867361111105,
+          "tools": 0,
+          "rewrites": 0,
+          "roles": {
+            "baseline": [
+              10,
+              8403,
+              522
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "prd-self-service-returns",
+          "mode": "baseline",
+          "ms": 6307,
+          "turnMs": [
+            454,
+            641,
+            582,
+            632,
+            732,
+            680,
+            596,
+            556,
+            657,
+            777
+          ],
+          "gpuWh": 0.2261577041666667,
+          "tools": 0,
+          "rewrites": 0,
+          "roles": {
+            "baseline": [
+              10,
+              6759,
+              491
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "prd-self-service-returns",
+          "mode": "draft_verifier",
+          "ms": 16015,
+          "turnMs": [
+            524,
+            2556,
+            1443,
+            1422,
+            1483,
+            1642,
+            1574,
+            1677,
+            1591,
+            2103
+          ],
+          "gpuWh": 0.5037665305555555,
+          "tools": 9,
+          "rewrites": 9,
+          "roles": {
+            "draft": [
+              10,
+              5303,
+              660
+            ],
+            "verifier": [
+              1,
+              369,
+              23
+            ],
+            "rewrite": [
+              18,
+              16522,
+              787
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "analysis-conversion-drop-new-channel",
+          "mode": "draft_verifier",
+          "ms": 17206,
+          "turnMs": [
+            1288,
+            1476,
+            1466,
+            1669,
+            1856,
+            1571,
+            1737,
+            1852,
+            1786,
+            2505
+          ],
+          "gpuWh": 0.5549493013888889,
+          "tools": 10,
+          "rewrites": 10,
+          "roles": {
+            "draft": [
+              10,
+              5290,
+              687
+            ],
+            "rewrite": [
+              20,
+              21712,
+              859
+            ]
+          },
+          "judge": "heuristic"
+        },
+        {
+          "task": "analysis-conversion-drop-new-channel",
+          "mode": "baseline",
+          "ms": 8786,
+          "turnMs": [
+            987,
+            578,
+            684,
+            765,
+            900,
+            855,
+            1247,
+            839,
+            863,
+            1068
+          ],
+          "gpuWh": 0.3154615430555555,
+          "tools": 1,
+          "rewrites": 0,
+          "roles": {
+            "baseline": [
+              11,
+              9483,
+              691
+            ]
+          },
+          "judge": "llm_judge"
+        }
+      ]
+    },
+    {
+      "id": "bench_6aeaf968-9346-4324-a4be-fa6a31aa7cec",
+      "startedAt": "2026-12-19T07:48:15.103Z",
+      "policy": "required",
+      "controlGood": 1,
+      "controlBad": 1,
+      "judges": {
+        "calls": 8,
+        "inputTokens": 15427,
+        "outputTokens": 1002,
+        "cachedInputTokens": 0,
+        "costUsd": null,
+        "unpricedCalls": 8
+      },
+      "rows": [
+        {
+          "task": "travel-japan-family-rail",
+          "mode": "draft_verifier",
+          "ms": 20942,
+          "turnMs": [
+            2311,
+            2345,
+            2362,
+            2451,
+            2296,
+            2572,
+            1594,
+            1519,
+            1592,
+            1900
+          ],
+          "gpuWh": 0.720540401388889,
+          "tools": 17,
+          "rewrites": 10,
+          "roles": {
+            "draft": [
+              10,
+              5214,
+              810
+            ],
+            "rewrite": [
+              20,
+              24730,
+              1271
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "travel-japan-family-rail",
+          "mode": "baseline",
+          "ms": 7866,
+          "turnMs": [
+            1131,
+            641,
+            543,
+            675,
+            664,
+            755,
+            680,
+            848,
+            1033,
+            896
+          ],
+          "gpuWh": 0.2935398652777777,
+          "tools": 1,
+          "rewrites": 0,
+          "roles": {
+            "baseline": [
+              11,
+              10284,
+              606
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "support-delay-refund-giftcard",
+          "mode": "baseline",
+          "ms": 6694,
+          "turnMs": [
+            611,
+            566,
+            621,
+            648,
+            773,
+            697,
+            731,
+            582,
+            548,
+            917
+          ],
+          "gpuWh": 0.2406082791666666,
+          "tools": 0,
+          "rewrites": 0,
+          "roles": {
+            "baseline": [
+              10,
+              8403,
+              522
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "support-delay-refund-giftcard",
+          "mode": "draft_verifier",
+          "ms": 15563,
+          "turnMs": [
+            1433,
+            1391,
+            1357,
+            1587,
+            1738,
+            1577,
+            1541,
+            1582,
+            1570,
+            1787
+          ],
+          "gpuWh": 0.5513654041666664,
+          "tools": 10,
+          "rewrites": 10,
+          "roles": {
+            "draft": [
+              10,
+              5323,
+              732
+            ],
+            "rewrite": [
+              20,
+              21188,
+              864
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "prd-self-service-returns",
+          "mode": "draft_verifier",
+          "ms": 13822,
+          "turnMs": [
+            519,
+            1276,
+            1409,
+            1302,
+            1370,
+            1484,
+            1465,
+            1514,
+            1505,
+            1978
+          ],
+          "gpuWh": 0.500641686111111,
+          "tools": 9,
+          "rewrites": 9,
+          "roles": {
+            "draft": [
+              10,
+              5303,
+              660
+            ],
+            "verifier": [
+              1,
+              369,
+              23
+            ],
+            "rewrite": [
+              18,
+              16522,
+              787
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "prd-self-service-returns",
+          "mode": "baseline",
+          "ms": 6009,
+          "turnMs": [
+            424,
+            581,
+            529,
+            589,
+            656,
+            668,
+            591,
+            550,
+            643,
+            778
+          ],
+          "gpuWh": 0.2202350375,
+          "tools": 0,
+          "rewrites": 0,
+          "roles": {
+            "baseline": [
+              10,
+              6759,
+              491
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "analysis-conversion-drop-new-channel",
+          "mode": "baseline",
+          "ms": 8331,
+          "turnMs": [
+            933,
+            560,
+            637,
+            698,
+            856,
+            825,
+            1153,
+            790,
+            817,
+            1062
+          ],
+          "gpuWh": 0.3092474333333334,
+          "tools": 1,
+          "rewrites": 0,
+          "roles": {
+            "baseline": [
+              11,
+              9483,
+              691
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "analysis-conversion-drop-new-channel",
+          "mode": "draft_verifier",
+          "ms": 15421,
+          "turnMs": [
+            1189,
+            1347,
+            1300,
+            1418,
+            1606,
+            1489,
+            1698,
+            1759,
+            1702,
+            1913
+          ],
+          "gpuWh": 0.5483824291666666,
+          "tools": 10,
+          "rewrites": 10,
+          "roles": {
+            "draft": [
+              10,
+              5290,
+              687
+            ],
+            "rewrite": [
+              20,
+              21712,
+              859
+            ]
+          },
+          "judge": "llm_judge"
+        }
+      ]
+    },
+    {
+      "id": "bench_cabaa9fa-08f5-4f78-9127-e91a3d449e4c",
+      "startedAt": "2026-12-19T07:50:01.208Z",
+      "policy": "advisory",
+      "controlGood": 1,
+      "controlBad": 1,
+      "judges": {
+        "calls": 8,
+        "inputTokens": 10071,
+        "outputTokens": 947,
+        "cachedInputTokens": 0,
+        "costUsd": null,
+        "unpricedCalls": 8
+      },
+      "rows": [
+        {
+          "task": "travel-japan-family-rail",
+          "mode": "baseline",
+          "ms": 7714,
+          "turnMs": [
+            1117,
+            642,
+            531,
+            679,
+            661,
+            744,
+            663,
+            798,
+            1004,
+            875
+          ],
+          "gpuWh": 0.2816591097222222,
+          "tools": 1,
+          "rewrites": 0,
+          "roles": {
+            "baseline": [
+              11,
+              10284,
+              606
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "travel-japan-family-rail",
+          "mode": "draft_verifier",
+          "ms": 11930,
+          "turnMs": [
+            634,
+            1333,
+            1381,
+            1575,
+            1447,
+            649,
+            683,
+            1716,
+            822,
+            1690
+          ],
+          "gpuWh": 0.39341797638888876,
+          "tools": 0,
+          "rewrites": 6,
+          "roles": {
+            "draft": [
+              10,
+              5420,
+              810
+            ],
+            "verifier": [
+              10,
+              7256,
+              266
+            ],
+            "rewrite": [
+              6,
+              6523,
+              339
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "support-delay-refund-giftcard",
+          "mode": "draft_verifier",
+          "ms": 8199,
+          "turnMs": [
+            622,
+            624,
+            629,
+            1370,
+            665,
+            1344,
+            697,
+            740,
+            718,
+            790
+          ],
+          "gpuWh": 0.2800872097222223,
+          "tools": 0,
+          "rewrites": 2,
+          "roles": {
+            "draft": [
+              10,
+              5375,
+              763
+            ],
+            "verifier": [
+              10,
+              7115,
+              263
+            ],
+            "rewrite": [
+              2,
+              1835,
+              96
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "support-delay-refund-giftcard",
+          "mode": "baseline",
+          "ms": 6543,
+          "turnMs": [
+            559,
+            552,
+            622,
+            620,
+            746,
+            702,
+            729,
+            584,
+            549,
+            880
+          ],
+          "gpuWh": 0.2398402333333334,
+          "tools": 0,
+          "rewrites": 0,
+          "roles": {
+            "baseline": [
+              10,
+              8403,
+              522
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "prd-self-service-returns",
+          "mode": "baseline",
+          "ms": 5889,
+          "turnMs": [
+            416,
+            557,
+            513,
+            572,
+            673,
+            651,
+            586,
+            543,
+            618,
+            760
+          ],
+          "gpuWh": 0.2166971736111111,
+          "tools": 0,
+          "rewrites": 0,
+          "roles": {
+            "baseline": [
+              10,
+              6759,
+              491
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "prd-self-service-returns",
+          "mode": "draft_verifier",
+          "ms": 9753,
+          "turnMs": [
+            538,
+            1022,
+            1119,
+            641,
+            1129,
+            1335,
+            1520,
+            771,
+            814,
+            864
+          ],
+          "gpuWh": 0.3226823444444445,
+          "tools": 0,
+          "rewrites": 5,
+          "roles": {
+            "draft": [
+              10,
+              5273,
+              731
+            ],
+            "verifier": [
+              10,
+              6589,
+              263
+            ],
+            "rewrite": [
+              5,
+              3483,
+              217
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "analysis-conversion-drop-new-channel",
+          "mode": "draft_verifier",
+          "ms": 7142,
+          "turnMs": [
+            627,
+            654,
+            689,
+            701,
+            717,
+            734,
+            754,
+            697,
+            785,
+            784
+          ],
+          "gpuWh": 0.23427716666666668,
+          "tools": 0,
+          "rewrites": 0,
+          "roles": {
+            "draft": [
+              10,
+              5316,
+              754
+            ],
+            "verifier": [
+              10,
+              6916,
+              265
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "analysis-conversion-drop-new-channel",
+          "mode": "baseline",
+          "ms": 8365,
+          "turnMs": [
+            926,
+            573,
+            630,
+            712,
+            857,
+            836,
+            1160,
+            775,
+            828,
+            1068
+          ],
+          "gpuWh": 0.31382095833333334,
+          "tools": 1,
+          "rewrites": 0,
+          "roles": {
+            "baseline": [
+              11,
+              9483,
+              691
+            ]
+          },
+          "judge": "llm_judge"
+        }
+      ]
+    },
+    {
+      "id": "bench_01cd3a89-0da5-47fe-b196-244fb8b1571e",
+      "startedAt": "2026-12-19T07:51:48.819Z",
+      "policy": "advisory",
+      "controlGood": 1,
+      "controlBad": 1,
+      "judges": {
+        "calls": 8,
+        "inputTokens": 10071,
+        "outputTokens": 947,
+        "cachedInputTokens": 0,
+        "costUsd": null,
+        "unpricedCalls": 8
+      },
+      "rows": [
+        {
+          "task": "travel-japan-family-rail",
+          "mode": "draft_verifier",
+          "ms": 11903,
+          "turnMs": [
+            590,
+            1356,
+            1389,
+            1624,
+            1496,
+            654,
+            668,
+            1521,
+            864,
+            1741
+          ],
+          "gpuWh": 0.3967558027777779,
+          "tools": 0,
+          "rewrites": 6,
+          "roles": {
+            "draft": [
+              10,
+              5420,
+              810
+            ],
+            "verifier": [
+              10,
+              7256,
+              266
+            ],
+            "rewrite": [
+              6,
+              6523,
+              339
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "travel-japan-family-rail",
+          "mode": "baseline",
+          "ms": 7929,
+          "turnMs": [
+            1213,
+            685,
+            549,
+            665,
+            655,
+            758,
+            660,
+            812,
+            1024,
+            908
+          ],
+          "gpuWh": 0.2813390694444445,
+          "tools": 1,
+          "rewrites": 0,
+          "roles": {
+            "baseline": [
+              11,
+              10284,
+              606
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "support-delay-refund-giftcard",
+          "mode": "baseline",
+          "ms": 6670,
+          "turnMs": [
+            564,
+            563,
+            619,
+            633,
+            751,
+            707,
+            732,
+            583,
+            575,
+            943
+          ],
+          "gpuWh": 0.23611481944444446,
+          "tools": 0,
+          "rewrites": 0,
+          "roles": {
+            "baseline": [
+              10,
+              8403,
+              522
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "support-delay-refund-giftcard",
+          "mode": "draft_verifier",
+          "ms": 8394,
+          "turnMs": [
+            642,
+            677,
+            666,
+            1368,
+            693,
+            1369,
+            697,
+            737,
+            745,
+            800
+          ],
+          "gpuWh": 0.27874834027777784,
+          "tools": 0,
+          "rewrites": 2,
+          "roles": {
+            "draft": [
+              10,
+              5375,
+              763
+            ],
+            "verifier": [
+              10,
+              7115,
+              263
+            ],
+            "rewrite": [
+              2,
+              1835,
+              96
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "prd-self-service-returns",
+          "mode": "draft_verifier",
+          "ms": 10027,
+          "turnMs": [
+            574,
+            1001,
+            1135,
+            637,
+            1194,
+            1387,
+            1579,
+            800,
+            826,
+            894
+          ],
+          "gpuWh": 0.32238515138888896,
+          "tools": 0,
+          "rewrites": 5,
+          "roles": {
+            "draft": [
+              10,
+              5273,
+              731
+            ],
+            "verifier": [
+              10,
+              6589,
+              263
+            ],
+            "rewrite": [
+              5,
+              3483,
+              217
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "prd-self-service-returns",
+          "mode": "baseline",
+          "ms": 6122,
+          "turnMs": [
+            445,
+            558,
+            536,
+            586,
+            686,
+            699,
+            586,
+            585,
+            638,
+            803
+          ],
+          "gpuWh": 0.2223487986111111,
+          "tools": 0,
+          "rewrites": 0,
+          "roles": {
+            "baseline": [
+              10,
+              6759,
+              491
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "analysis-conversion-drop-new-channel",
+          "mode": "baseline",
+          "ms": 8453,
+          "turnMs": [
+            942,
+            567,
+            643,
+            704,
+            864,
+            833,
+            1180,
+            812,
+            836,
+            1072
+          ],
+          "gpuWh": 0.31129440416666665,
+          "tools": 1,
+          "rewrites": 0,
+          "roles": {
+            "baseline": [
+              11,
+              9483,
+              691
+            ]
+          },
+          "judge": "llm_judge"
+        },
+        {
+          "task": "analysis-conversion-drop-new-channel",
+          "mode": "draft_verifier",
+          "ms": 7067,
+          "turnMs": [
+            545,
+            646,
+            643,
+            681,
+            742,
+            730,
+            771,
+            750,
+            788,
+            771
+          ],
+          "gpuWh": 0.2222357944444444,
+          "tools": 0,
+          "rewrites": 0,
+          "roles": {
+            "draft": [
+              10,
+              5316,
+              754
+            ],
+            "verifier": [
+              10,
+              6916,
+              265
+            ]
+          },
+          "judge": "llm_judge"
+        }
+      ]
+    }
+  ]
+}

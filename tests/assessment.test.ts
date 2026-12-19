@@ -4,7 +4,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runExperiment, demoRequest, demoExperiment } from "../src/lib/assessment/run";
-import { calibration, compare, isComplete, summarize } from "../src/lib/assessment/stats";
+import { calibration, compare, isComplete, reviewPairs, summarize } from "../src/lib/assessment/stats";
+import { firstIssueTurn, primaryIssue } from "../src/components/studio/labels";
 import { experimentStore } from "../src/lib/assessment/store";
 import { runRequest } from "../src/lib/assessment/protocol";
 import { evalCases, zhEvalCases } from "../src/lib/assessment/cases";
@@ -64,6 +65,51 @@ test("planned lengths survive partial trials and old four-turn saves", async () 
   }
 });
 
+test("interrupted, absent and duplicate records cannot imply a complete comparison", async () => {
+  const exp = await runExperiment({ ...demoRequest, caseIds: ["dev-01", "dev-02"] });
+  const [base, candidate] = exp.arms;
+  const trial = exp.trials.find((t) => t.armId === candidate.id && t.pass)!;
+  const others = exp.trials.filter((t) => t !== trial);
+  for (const trials of [others, [...others, trial, trial]]) {
+    const partial = { ...exp, trials };
+    const summary = summarize(partial, candidate.id);
+    assert.equal(summary.total, 2);
+    assert.equal(summary.missing, 1);
+    assert.equal(summary.passRate, null);
+    assert.equal(summary.dimensions["Turn pass rate"].rate, null);
+    assert.equal(compare(partial, base.id, candidate.id).total, 1);
+    assert.equal(compare(partial, base.id, candidate.id).decision, "Not enough data");
+  }
+  const interrupted = { ...trial, turns: trial.turns.slice(0, 2) };
+  const partial = {
+    ...exp,
+    trials: [...others, interrupted],
+    reviews: [{ trialId: trial.id, reviewer: "A", rating: 2 as const, note: "" }],
+  };
+  const before = summarize(exp, candidate.id);
+  const after = summarize(partial, candidate.id);
+  assert.equal(after.passed, before.passed - 1);
+  assert.equal(after.errors, 1);
+  assert.equal(after.dimensions["Turn pass rate"].total, 20);
+  assert.equal(compare(partial, base.id, candidate.id).decision, "Not enough data");
+  assert.equal(calibration(partial).count, 0);
+  assert.deepEqual(reviewPairs(partial), []);
+});
+
+test("search diagnostics surface before a failed answer, including in passing runs", async () => {
+  for (const locale of ["en", "zh"] as const) {
+    const exp = await demoExperiment(locale);
+    const task = exp.trials.filter((t) => t.caseId === "holdout-12");
+    const original = task.find((t) => t.armId === "m1-original")!;
+    const strict = task.find((t) => t.armId === "m1-strict")!;
+    assert.equal(firstIssueTurn(original, "missed_update")?.turn, 4);
+    assert.equal(primaryIssue(original), undefined);
+    assert.equal(firstIssueTurn(strict, "wrong_query")?.turn, 4);
+    assert.equal(firstIssueTurn(strict, "false_refusal")?.turn, 5);
+    assert.equal(primaryIssue(strict), "false_refusal");
+  }
+});
+
 test("the English planner follows visible edits in a new conversation", () => {
   const first = simulateQuery("Find me a portable projector under CNY 1,100 with USB.");
   assert.deepEqual(first, { category: "projector", maxPrice: 1100, tags: ["portable", "usb"] });
@@ -81,7 +127,9 @@ test("paired comparisons guard against new critical errors and reject self-compa
   assert.equal(diff.total, 12);
   assert.equal(diff.bothFail + diff.bothPass + diff.fixed.length + diff.regressed.length, 12);
   assert.ok(diff.fixed.includes("dev-01"));
-  assert.equal(compare(d, b.id, a.id).decision, "Block release");
+  const reversed = compare(d, b.id, a.id);
+  assert.equal(reversed.decision, "Block release");
+  assert.equal(reversed.newSevereTurns["dev-01"], 3);
   assert.equal(compare(d, a.id, a.id).total, 0);
   assert.deepEqual(compare(d, a.id, b.id), diff);
   assert.equal(summarize(d, a.id).dimensions["Constraint updates"].total, 108);
@@ -181,6 +229,44 @@ test("separate format, network and judge errors without falling back to local ex
   }
 });
 
+test("malformed completions retain billed usage, while transport failures remain unpriced", async () => {
+  const config = {
+    ...remote,
+    prices: { ...remote.prices, "model-j": { input: 1, output: 3 } },
+    caseIds: ["dev-01", "dev-02"],
+  };
+  const generate: Generate = async (model, msg) => {
+    const data = JSON.parse(msg.prompt);
+    const malformed = model === "model-j" || (data.candidates && data.prompt === evalCases[1].turns[0].prompt);
+    return {
+      text: malformed
+        ? "invalid JSON"
+        : JSON.stringify(
+            data.candidates
+              ? simulateChoice(data.query, data.candidates, false)
+              : evalCases[data.prompt === evalCases[1].turns[0].prompt ? 1 : 0].turns[data.history.length].target,
+          ),
+      inputTokens: 10,
+      outputTokens: 5,
+    };
+  };
+  const exp = await runExperiment(config, { generate });
+  const [success, invalid] = exp.trials;
+  assert.equal(success.pass, true);
+  assert.ok(success.judgeError);
+  assert.equal(success.judgeTokens, 15);
+  assert.equal(success.judgeCostUsd, 0.000025);
+  assert.equal(invalid.pass, false);
+  assert.equal(invalid.tokens, 30);
+  assert.equal(invalid.costUsd, 0.0001);
+  assert.ok(Math.abs(summarize(exp, success.armId).costPerSuccess! - 0.0011) < 1e-9);
+  const stopped = await runExperiment(config, {
+    generate: async () => { throw new Error("Connection lost"); },
+  });
+  assert.equal(stopped.trials[0].tokens, null);
+  assert.equal(stopped.trials[0].costUsd, null);
+});
+
 test("concurrent ratings persist independently and each reviewer gets one vote per trial", async () => {
   const dir = await mkdtemp(join(tmpdir(), "assessment-test-"));
   try {
@@ -205,6 +291,10 @@ test("concurrent ratings persist independently and each reviewer gets one vote p
     assert.equal(c.humanAgreement, 0);
     assert.equal(c.matrix[0][2], 1);
     assert.equal(c.falseAccepts, 1);
+    const [pair] = reviewPairs(saved);
+    assert.equal(pair.trial.id, trialId);
+    assert.equal(pair.first.rating, 0);
+    assert.equal(pair.second?.rating, 2);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

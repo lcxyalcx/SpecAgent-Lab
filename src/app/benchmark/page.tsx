@@ -1,20 +1,22 @@
 import { BenchmarkRunner } from "@/components/benchmark/benchmark-runner";
-import { getConfiguredAiProvider } from "@/lib/env";
+import { getAiProvider } from "@/lib/ai/provider";
 
 export default async function BenchmarkPage({
   searchParams,
 }: {
-  searchParams: Promise<{ task?: string | string[]; category?: string | string[] }>;
+  searchParams: Promise<{ task?: string | string[]; tasks?: string | string[]; category?: string | string[] }>;
 }) {
-  const { task, category } = await searchParams;
+  const { task, tasks, category } = await searchParams;
   // Malformed or repeated query values must not silently load a different task pack.
   const initialTask = Array.isArray(task) ? "" : task;
+  const initialTasks = Array.isArray(tasks) ? "" : tasks;
   const initialCategory = Array.isArray(category) ? "" : category;
   return (
     <BenchmarkRunner
-      key={JSON.stringify([initialTask, initialCategory])}
-      defaultProvider={getConfiguredAiProvider()}
+      key={JSON.stringify([initialTask, initialTasks, initialCategory])}
+      defaultProvider={getAiProvider()}
       initialTask={initialTask}
+      initialTasks={initialTasks}
       initialCategory={initialCategory}
     />
   );

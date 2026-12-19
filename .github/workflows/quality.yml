@@ -22,6 +22,13 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm run lint
       - run: pnpm test
+      - name: Rebuild both Core 30 releases and score recorded answers offline
+        run: |
+          for lang in zh en; do
+            pnpm suite --locale "$lang" --export public/benchmark
+            pnpm suite --score "public/benchmark/qwen-$lang.json"
+          done
+          git diff --exit-code -- public/benchmark
       - run: pnpm run eval --split dev
       - run: pnpm run eval --split holdout
       - run: pnpm run eval --locale zh --split dev

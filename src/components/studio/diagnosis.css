@@ -4,6 +4,18 @@
   flex-wrap: wrap;
   gap: 12px 20px;
 }
+.ev-turn {
+  scroll-margin-top: 76px;
+}
+.ev-dx-jumps {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #f7f5ef;
+  gap: 8px 20px;
+}
+.ev-dx-jumps button {
+  font-weight: 550;
+}
 .ev-dx-types {
   display: grid;
   flex: 1 0 min(100%, 580px);

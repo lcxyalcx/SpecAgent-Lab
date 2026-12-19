@@ -7,6 +7,7 @@ import { LanguageSwitch, useLocale } from "@/components/locale";
 import type { Locale } from "@/lib/locale";
 
 export const legacyLinks = [
+  { href: "/suite", label: "Benchmark", zhLabel: "评测中心" },
   { href: "/playground", label: "Playground", zhLabel: "试用台" },
   { href: "/benchmark", label: "Batch testing", zhLabel: "批量测试" },
   { href: "/dashboard", label: "Results", zhLabel: "评测结果" },
@@ -38,8 +39,8 @@ export function TopNav() {
             <Link
               key={href}
               href={href}
-              aria-current={path.split("/")[1] === href.split("/")[1] ? "page" : undefined}
-              className={`shrink-0 rounded-md px-2 py-2 hover:bg-slate-100 ${path.split("/")[1] === href.split("/")[1] ? "bg-orange-50 text-orange-900" : ""}`}
+              aria-current={path === href ? "page" : undefined}
+              className={`shrink-0 rounded-md px-2 py-2 hover:bg-orange-50 ${path === href ? "bg-orange-50 text-orange-900" : ""}`}
             >
               {label}
             </Link>

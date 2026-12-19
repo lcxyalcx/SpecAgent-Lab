@@ -1,4 +1,4 @@
-export type AiProvider = "openai" | "siliconflow" | "lab_sim";
+export type AiProvider = "openai" | "siliconflow" | "lab_sim" | "local";
 
 const OPENAI_MODELS = [
   "gpt-6.3-astra",
@@ -23,19 +23,29 @@ const LAB_SIM_MODELS = [
   "specagent/lab-sim-auditor",
 ] as const;
 
+const LOCAL_MODELS = {
+  baseline: "Qwen3-4B-Instruct-2507-Q4_K_M",
+  draft: "Qwen3-0.6B-Q8_0",
+  verifier: "Qwen3-4B-Instruct-2507-Q4_K_M",
+  judge: "Qwen3-1.7B-Q8_0",
+} as const;
+
 export const PROVIDER_LABELS: Record<AiProvider, string> = {
   openai: "OpenAI",
   siliconflow: "SiliconFlow",
   lab_sim: "Lab Sim",
+  local: "Local (llama.cpp)",
 };
 
 export const PROVIDER_MODEL_OPTIONS = {
   openai: OPENAI_MODELS,
   siliconflow: SILICONFLOW_MODELS,
   lab_sim: LAB_SIM_MODELS,
+  local: [LOCAL_MODELS.baseline, LOCAL_MODELS.draft, LOCAL_MODELS.judge],
 } as const satisfies Record<AiProvider, readonly string[]>;
 
 export const DEFAULT_MODELS = {
+  local: LOCAL_MODELS,
   openai: {
     baseline: "gpt-6.3-astra",
     draft: "gpt-6-luna",
@@ -45,8 +55,8 @@ export const DEFAULT_MODELS = {
   siliconflow: {
     baseline: "deepseek-ai/DeepSeek-V3",
     draft: "Qwen/Qwen2.5-7B-Instruct",
-    verifier: "Qwen/Qwen2.5-7B-Instruct",
-    judge: "deepseek-ai/DeepSeek-V3",
+    verifier: "deepseek-ai/DeepSeek-V3",
+    judge: "Qwen/Qwen2-7B-Instruct",
   },
   lab_sim: {
     baseline: "specagent/lab-sim-balanced",

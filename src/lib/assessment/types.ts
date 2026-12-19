@@ -100,7 +100,8 @@ export type RunEvent =
 export type Summary = {
   total: number;
   passed: number;
-  passRate: number;
+  passRate: number | null;
+  missing: number;
   errors: number;
   p50: number;
   p95: number;
@@ -120,6 +121,7 @@ export type Comparison = {
   decision: string;
   reason: string;
   newSevere: string[];
+  newSevereTurns: Record<string, number>;
 };
 export type Calibration = {
   count: number;

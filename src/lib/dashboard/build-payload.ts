@@ -1,62 +1,56 @@
-import { translate, type Locale } from "@/lib/locale";
-import { formatCategory } from "@/lib/benchmark/task-categories";
-import { formatRunName } from "@/lib/runs/run-detail";
 import type { AgentMode } from "@prisma/client";
-
-import type {
-  BenchmarkWorkflowMode,
-  DashboardOverview,
-  DashboardPayload,
-  ModeComparisonRow,
-  NormalizedRun,
-} from "@/lib/dashboard/types";
-import {
-  benchmarkTasks,
-  buildEvaluationSnapshot,
-  DEFAULT_LAB_CONFIG,
-} from "@/lib/mock-evaluation";
+import type { BenchmarkModelProfile } from "@/lib/benchmark/runner";
+import { getBenchmarkTasks } from "@/lib/benchmark/tasks";
+import { assessComparison, completeScript, incidentCounts, matchedTask } from "@/lib/benchmark/verification";
+import { formatRunName } from "@/lib/runs/run-detail";
+import { translate, type Locale } from "@/lib/locale";
+import { pairedInterval } from "@/lib/paired-stats";
 import { buildStorageInfo } from "@/lib/persistence/state";
-
-const HARD_DIFFICULTY = 4;
+import { finalRoute, readQualityCheck, readRoutingPolicy, readTurnRouting } from "./routing";
+import type {
+  BatchChoice, BatchQuery, BenchmarkWorkflowMode, DashboardPayload,
+  NormalizedRun, ReportRun, TaskPair, TurnRoute,
+} from "./types";
 
 function average(values: number[]) {
-  if (values.length === 0) {
-    return 0;
-  }
-
-  return values.reduce((a, b) => a + b, 0) / values.length;
+  return values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
 }
 
-function firstNumber(...candidates: unknown[]): number | null {
-  for (const value of candidates) {
-    if (typeof value === "number" && !Number.isNaN(value)) {
-      return value;
-    }
-
-    if (typeof value === "string" && value.trim() !== "") {
-      const parsed = Number(value);
-      if (!Number.isNaN(parsed)) {
-        return parsed;
-      }
-    }
+function firstNumber(...values: unknown[]) {
+  for (const value of values) {
+    const n = typeof value === "string" && value.trim() ? Number(value) : value;
+    if (typeof n === "number" && Number.isFinite(n)) return n;
   }
-
   return null;
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? value as Record<string, unknown> : {};
+}
+
+function readModels(value: unknown): BenchmarkModelProfile | undefined {
+  const { baseline, verifier, draft, judge } = record(value);
+  if (typeof baseline === "string" && baseline.trim() && typeof verifier === "string" && verifier.trim() &&
+      typeof draft === "string" && draft.trim() && typeof judge === "string" && judge.trim()) {
+    return { baseline, verifier, draft, judge };
+  }
+}
+
+function route(value: unknown, policy?: "difficulty"): TurnRoute {
+  const turn = record(value);
+  if (turn.status === "failed") return "failed";
+  if (turn.status !== "succeeded") return "unknown";
+  if (policy === "difficulty") return finalRoute(readTurnRouting(turn.routing)?.route, readQualityCheck(turn.qualityCheck)?.escalated);
+  if (turn.verifierEscalated === false && turn.draftAccepted === true) return "direct";
+  if (turn.verifierEscalated === true && turn.draftAccepted === true) return "accepted";
+  if (turn.verifierEscalated === true && turn.draftAccepted === false) return "rewrite";
+  return "unknown";
 }
 
 export function agentModeToWorkflow(mode: AgentMode): BenchmarkWorkflowMode | null {
-  if (mode === "BASELINE") {
-    return "baseline";
-  }
-
-  if (mode === "DRAFT_VERIFIER") {
-    return "draft_verifier";
-  }
-
-  return null;
+  return mode === "BASELINE" ? "baseline" : mode === "DRAFT_VERIFIER" ? "draft_verifier" : null;
 }
 
-/** Normalize Prisma run JSON — supports benchmark runner + legacy seed field names. */
 export function normalizeDbRun(row: {
   id: string;
   name: string;
@@ -64,500 +58,219 @@ export function normalizeDbRun(row: {
   startedAt: Date | null;
   finishedAt: Date | null;
   input?: unknown;
+  output?: unknown;
   status?: string;
   storage?: "database" | "file";
   metrics: unknown;
   summary: unknown;
   agentConfig: { mode: AgentMode };
-  benchmarkTask: { category: string; difficulty: number } | null;
+  benchmarkTask: { category: string; difficulty: number; slug?: string } | null;
 }): NormalizedRun | null {
-  const workflowMode = agentModeToWorkflow(row.agentConfig.mode);
-  if (!workflowMode) {
-    return null;
-  }
-
-  const metrics = row.metrics && typeof row.metrics === "object" ? (row.metrics as Record<string, unknown>) : {};
-  const summary =
-    row.summary && typeof row.summary === "object" ? (row.summary as Record<string, unknown>) : {};
-
-  const input = (row.input ?? {}) as Record<string, unknown>;
-  const config = input.providerConfig as { provider?: unknown } | undefined;
+  const mode = agentModeToWorkflow(row.agentConfig.mode);
+  if (!mode) return null;
+  const metrics = record(row.metrics);
+  const input = record(row.input);
+  const routingPolicy = readRoutingPolicy(input);
+  const qualityGate = routingPolicy && input.qualityGate === true ? true : undefined;
+  const capabilityRouting = qualityGate && input.capabilityRouting === true ? true : undefined;
+  const output = record(row.output);
+  const summary = record(row.summary);
   const batch = summary.benchmarkId ?? input.benchmarkId;
-  const provider = summary.provider ?? input.provider ?? config?.provider;
+  const provider = summary.provider ?? input.provider ?? record(input.providerConfig).provider;
   const taskId = summary.taskId ?? input.taskId;
+  const locale = input.locale ?? summary.locale;
   const method = metrics.evaluationMethod ?? summary.evaluationMethod;
-  const taskSuccessScore = firstNumber(
-    metrics.taskSuccessScore,
-    metrics.taskSuccessRate,
-    summary.taskSuccessScore,
-  );
+  const score = firstNumber(metrics.taskSuccessScore, metrics.taskSuccessRate, summary.taskSuccessScore);
+  const windowMs = row.startedAt && row.finishedAt
+    ? Math.max(0, row.finishedAt.getTime() - row.startedAt.getTime()) : null;
+  const latencyMs = firstNumber(metrics.latencyMs, metrics.averageLatencyMs, windowMs);
+  if (score === null || score < 0 || score > 1 || latencyMs === null || latencyMs < 0) return null;
 
-  if (taskSuccessScore === null) {
-    return null;
-  }
-
-  const latencyFromWindow =
-    row.startedAt && row.finishedAt
-      ? Math.max(0, row.finishedAt.getTime() - row.startedAt.getTime())
-      : null;
-
-  const latencyMs = firstNumber(metrics.latencyMs, metrics.averageLatencyMs, latencyFromWindow);
-  if (latencyMs === null) {
-    return null;
-  }
-
-  const costUsd =
-    firstNumber(metrics.estimatedCostUsd, metrics.estimatedCostPerTaskUsd, metrics.averageCostUsd) ?? 0;
-
-  const toolErrorRate = firstNumber(metrics.toolErrorRate) ?? 0;
-
-  let draftAcceptanceRate: number | null = null;
-  if (metrics.draftAcceptanceRate !== undefined && metrics.draftAcceptanceRate !== null) {
-    const parsed = firstNumber(metrics.draftAcceptanceRate);
-    draftAcceptanceRate = parsed;
-  }
-
-  const inputCategory =
-    typeof summary.category === "string"
-      ? summary.category
-      : typeof (metrics as { category?: unknown }).category === "string"
-        ? String((metrics as { category?: string }).category)
-        : null;
-
-  const category =
-    row.benchmarkTask?.category ?? inputCategory ?? "uncategorized";
-
+  const planned = summary.plannedTaskIds;
+  const modes = summary.plannedModes;
+  const turns = Array.isArray(output.turnTraces) ? output.turnTraces : [];
+  const checks = qualityGate && mode === "draft_verifier"
+    ? turns.flatMap(turn => readQualityCheck(turn?.qualityCheck) ?? []) : undefined;
+  const turnCount = firstNumber(metrics.turnCount, summary.turnCount) ?? undefined;
+  const category = row.benchmarkTask?.category ?? input.category ?? summary.category ?? metrics.category;
   return {
-    id: row.id,
+    id: row.id, mode, latencyMs, taskSuccessScore: score,
     benchmarkId: typeof batch === "string" ? batch : undefined,
     taskId: typeof taskId === "string" ? taskId : undefined,
+    taskVersion: row.benchmarkTask?.slug,
     provider: typeof provider === "string" ? provider : undefined,
-    method: metrics.evaluationFallback ? "heuristic (fallback)" :
+    locale: locale === "en" || locale === "zh" ? locale : undefined,
+    modelProfile: readModels(input.modelProfile),
+    toolPolicy: input.toolPolicy === "required" || input.toolPolicy === "advisory" ? input.toolPolicy : undefined,
+    prompts: row.status === "SUCCEEDED" && typeof output.outputText === "string" && output.outputText.trim()
+      ? completeScript(input.conversation, turns, turnCount) : undefined,
+    method: metrics.evaluationFallback || summary.evaluationFallback ? "fallback" :
       typeof method === "string" ? method : undefined,
+    judgeControlsPassed: typeof metrics.judgeControlsPassed === "boolean" ? metrics.judgeControlsPassed : undefined,
+    truncated: turns.some(turn => Array.isArray(turn?.modelCalls) &&
+      turn.modelCalls.some((c: { truncated?: boolean } | null) => c?.truncated === true)),
+    ...incidentCounts(turns, firstNumber(metrics.toolErrorCount) ?? undefined,
+      Array.isArray(metrics.workflowFallbacks) ? metrics.workflowFallbacks.length : undefined),
     storage: row.storage,
-    failed: row.status === "FAILED",
+    failed: row.status === "FAILED" || turns.some(turn => turn?.status === "failed"),
     expectedRunCount: firstNumber(summary.expectedRunCount) ?? undefined,
+    plannedTaskIds: Array.isArray(planned) && planned.every(id => typeof id === "string") ? planned : undefined,
+    plannedModes: Array.isArray(modes) && modes.every(m => m === "baseline" || m === "draft_verifier") ? modes : undefined,
     toolCallCount: firstNumber(metrics.toolCallCount) ?? undefined,
-    toolErrorCount: firstNumber(metrics.toolErrorCount) ?? undefined,
-    turnCount: firstNumber(metrics.turnCount) ?? undefined,
-    name: row.name,
+    totalTokens: firstNumber(metrics.totalTokens) ?? undefined,
+    turnCount,
+    routingPolicy,
+    qualityGate,
+    capabilityRouting,
+    qualityChecks: checks?.length,
+    finalRiskTurns: capabilityRouting && checks && checks.length === turnCount && checks.every(c => c.finalReasons)
+      ? checks.flatMap((c, i) => c.finalReasons?.length ? [i + 1] : []) : undefined,
+    rescueMs: checks?.reduce((sum, check) => sum + check.rescueMs, 0),
+    routerVersion: routingPolicy && typeof input.routerVersion === "string" ? input.routerVersion : undefined,
+    routes: mode === "draft_verifier" ? turns.map(turn => route(turn, routingPolicy)) : [],
+    name: typeof input.taskTitle === "string" ? input.taskTitle : row.name,
     createdAt: row.createdAt.toISOString(),
-    mode: workflowMode,
-    category: category.replaceAll("-", " "),
+    category: typeof category === "string" ? category : "uncategorized",
     difficulty: row.benchmarkTask?.difficulty ?? null,
-    latencyMs,
-    costUsd,
-    taskSuccessScore: clamp01(taskSuccessScore),
-    toolErrorRate: clamp01(toolErrorRate),
-    draftAcceptanceRate: draftAcceptanceRate === null ? null : clamp01(draftAcceptanceRate),
+    costUsd: firstNumber(metrics.estimatedCostUsd, metrics.estimatedCostPerTaskUsd, metrics.averageCostUsd),
+    toolErrorRate: firstNumber(metrics.toolErrorRate) ?? 0,
+    draftAcceptanceRate: routingPolicy === "difficulty" ? null : firstNumber(metrics.draftAcceptanceRate),
   };
 }
 
-function clamp01(value: number) {
-  return Math.min(1, Math.max(0, value));
+function reportRun(row: NormalizedRun): ReportRun {
+  const safe = { ...row };
+  delete safe.prompts;
+  delete safe.plannedTaskIds;
+  delete safe.plannedModes;
+  return safe;
+}
+
+function taskPairs(rows: NormalizedRun[], single: boolean): TaskPair[] {
+  const available = new Set(getBenchmarkTasks().map(t => t.id));
+  // Include planned tasks even if neither record survived. Legacy batches only have a total.
+  const ids = new Set([...(rows[0]?.plannedTaskIds ?? []), ...rows.map(r => r.taskId)]);
+  return [...ids].map(taskId => {
+    const runs = rows.filter(row => row.taskId === taskId);
+    const [base, draft] = ["baseline", "draft_verifier"].map(mode => runs.find(r => r.mode === mode));
+    const matched = !!base && !!draft && runs.length === 2 &&
+      base.routingPolicy === draft.routingPolicy && base.routerVersion === draft.routerVersion &&
+      base.qualityGate === draft.qualityGate && base.capabilityRouting === draft.capabilityRouting && matchedTask(base, draft);
+    const issues: TaskPair["issues"] = [];
+    if (runs.length < (single ? 1 : 2)) issues.push("missing");
+    if (runs.length !== new Set(runs.map(r => r.mode)).size) issues.push("duplicate");
+    if (runs.some(r => r.failed)) issues.push("failed");
+    if (!issues.length && ((!single && !matched) || (single && runs.some(r => r.benchmarkId && !r.prompts)))) issues.push("unmatched");
+    if (runs.some(r => r.judgeControlsPassed === false || r.truncated ||
+        !["heuristic", "llm_judge"].includes(r.method ?? "")) ||
+        new Set(runs.map(r => r.method)).size > 1) issues.push("scoring");
+    if (runs.some(r => r.toolErrorCount || r.toolErrorRate > 0)) issues.push("tool");
+    if (runs.some(r => r.workflowFallbacks)) issues.push("fallback");
+    return {
+      taskId, retestable: !!taskId && available.has(taskId),
+      title: runs[0]?.name ?? taskId ?? "—", category: runs[0]?.category ?? "",
+      runs: runs.map(reportRun), matched, issues,
+      scoreDelta: matched && !issues.includes("scoring")
+        ? Math.round((draft.taskSuccessScore - base.taskSuccessScore) * 1000) / 1000 : null,
+      latencyDeltaMs: matched ? draft.latencyMs - base.latencyMs : null,
+    };
+  });
+}
+
+function modeStats(rows: NormalizedRun[], mode: BenchmarkWorkflowMode) {
+  const runs = rows.filter(r => r.mode === mode);
+  if (!runs.length) return null;
+  return {
+    runCount: runs.length,
+    avgLatencyMs: average(runs.map(r => r.latencyMs)),
+    avgTaskSuccessScore: average(runs.map(r => r.taskSuccessScore)),
+    avgCostUsd: runs.some(r => r.costUsd == null) ? null : average(runs.map(r => r.costUsd!)),
+    avgTokens: runs.some(r => r.totalTokens == null) ? null : average(runs.map(r => r.totalTokens!)),
+  };
+}
+
+function pooledErrors(rows: NormalizedRun[]) {
+  if (rows.some(r => r.toolCallCount == null || r.toolErrorCount == null)) {
+    return average(rows.map(r => r.toolErrorRate));
+  }
+  const calls = rows.reduce((sum, r) => sum + r.toolCallCount!, 0);
+  return calls ? rows.reduce((sum, r) => sum + r.toolErrorCount!, 0) / calls : 0;
+}
+
+function dashboardUrl(row: NormalizedRun) {
+  const query = row.benchmarkId && row.provider
+    ? new URLSearchParams({ batch: row.benchmarkId, provider: row.provider })
+    : new URLSearchParams({ run: row.id });
+  return "/dashboard?" + query;
 }
 
 export function buildDashboardPayload(
   history: NormalizedRun[],
   source: DashboardPayload["source"],
   locale: Locale = "en",
+  query: BatchQuery = {},
 ): DashboardPayload {
   const t = translate(locale);
   const ordered = [...history].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const latest = ordered[0];
-  const demo = source === "mock" || source === "demo" || source === "unavailable";
-  const runs = demo ? ordered : ordered.filter(row =>
-    latest.benchmarkId && latest.provider
-      ? row.benchmarkId === latest.benchmarkId && row.provider === latest.provider
-      : row.id === latest.id);
-  const stores = new Set(runs.flatMap(row => row.storage ?? []));
-  if (!demo) source = stores.size > 1 ? "mixed" : latest?.storage ?? source;
-  const methods = new Set(runs.map(row => row.method ?? t("Unknown score method", "未知评分方法")));
-  const batchLabel = demo ? t("Sample data · No model calls", "示例数据 · 未调用模型") : [
-    latest?.provider ?? t("Unknown provider", "未知服务商"),
-    latest?.benchmarkId ?? t("Unknown batch · Latest record only", "批次不明 · 仅显示最新记录"),
-    [...methods].map((method) => {
-      if (method === "heuristic") return t("Heuristic", "规则评分");
-      if (method === "heuristic (fallback)") return t(method, "规则评分（回退）");
-      if (method === "llm_judge") return t("LLM judge", "模型评分");
-      return method;
-    }).join(" / "),
-    t(`Runs ${runs.length} · Failed ${runs.filter(row => row.failed).length}`, `共 ${runs.length} 次运行 · 失败 ${runs.filter(row => row.failed).length} 次`),
-    latest?.provider === "lab_sim" ? t("Estimated latency and cost", "耗时和费用均为估算") : "",
-  ].filter(Boolean).join(" · ");
-  const overview = computeOverview(runs);
-  const comparison = computeComparison(runs, locale);
-  const hardTaskComparison = computeHardTaskComparison(runs);
-
-  const chartLatencyByMode = [
-    {
-      name: comparison.baseline.label,
-      latencyMs: comparison.baseline.runCount ? comparison.baseline.avgLatencyMs : 0,
-      fill: "var(--chart-4)",
-    },
-    {
-      name: comparison.draftVerifier.label,
-      latencyMs: comparison.draftVerifier.runCount ? comparison.draftVerifier.avgLatencyMs : 0,
-      fill: "var(--chart-2)",
-    },
-  ];
-
-  const chartCostByMode = [
-    {
-      name: comparison.baseline.label,
-      costUsd: comparison.baseline.runCount ? comparison.baseline.avgCostUsd : 0,
-      fill: "var(--chart-4)",
-    },
-    {
-      name: comparison.draftVerifier.label,
-      costUsd: comparison.draftVerifier.runCount ? comparison.draftVerifier.avgCostUsd : 0,
-      fill: "var(--chart-2)",
-    },
-  ];
-
-  const chartSuccessByMode = [
-    {
-      name: comparison.baseline.label,
-      successPct: comparison.baseline.runCount ? comparison.baseline.avgTaskSuccessScore * 100 : 0,
-      fill: "var(--chart-4)",
-    },
-    {
-      name: comparison.draftVerifier.label,
-      successPct: comparison.draftVerifier.runCount
-        ? comparison.draftVerifier.avgTaskSuccessScore * 100
-        : 0,
-      fill: "var(--chart-2)",
-    },
-  ];
-
-  const draftTrendRuns = [...runs]
-    .filter((run) => run.mode === "draft_verifier" && run.draftAcceptanceRate !== null)
-    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
-    .slice(-24);
-
-  const chartDraftAcceptanceTrend = draftTrendRuns.map((run, index) => ({
-    label: formatTrendLabel(run.createdAt, index),
-    acceptancePct: (run.draftAcceptanceRate as number) * 100,
-    runId: run.id,
-  }));
-
-  const chartToolErrorByCategory = buildToolErrorByCategory(runs, locale);
-
-  const recentRuns = [...ordered]
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, 10)
-    .map((run) => ({
-      id: run.id,
-      provider: run.provider,
-      name: formatRunName(run.name, locale),
-      mode: run.mode,
-      createdAt: run.createdAt,
-      taskSuccessScore: run.taskSuccessScore,
-      latencyMs: run.latencyMs,
-    }));
-
-  const paired = runs.length > 0 && runs.length === latest?.expectedRunCount &&
-    runs.every(row => row.taskId && !row.failed &&
-      runs.filter(other => other.taskId === row.taskId && other.mode !== row.mode).length === 1);
-  const productInsight = demo || latest?.provider === "lab_sim"
-    ? t("Use these results to check the workflow. Lab Sim estimates cannot predict live latency or cost.", "这些结果可用于检查工作流。Lab Sim 的估算值不能用于预测真实模型的耗时或费用。")
-    : !paired || methods.size !== 1 || methods.has("heuristic (fallback)")
-      ? t("A direct comparison needs matched runs scored with the same method.", "请确保两种模式使用相同任务和评分方法，再直接对比结果。")
-      : buildProductInsight(comparison, hardTaskComparison, locale);
-
-  return {
-    source,
-    batchLabel,
-    databaseMessage: null,
-    storage: buildStorageInfo(source === "database" || source === "file" || source === "mixed" ? source : "none", undefined, locale),
-    overview,
-    comparison: {
-      baseline: comparison.baseline,
-      draftVerifier: comparison.draftVerifier,
-    },
-    hardTaskComparison,
-    chartLatencyByMode,
-    chartCostByMode,
-    chartSuccessByMode,
-    chartDraftAcceptanceTrend,
-    chartToolErrorByCategory,
-    recentRuns,
-    productInsight,
-  };
-}
-
-function formatTrendLabel(iso: string, index: number) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return `T${index + 1}`;
+  const groups = new Map<string, NormalizedRun[]>();
+  for (const row of ordered) {
+    const key = dashboardUrl(row);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(row);
   }
-
-  return `${date.getMonth() + 1}/${date.getDate()}`;
-}
-
-function pooledToolErrorRate(runs: NormalizedRun[]) {
-  if (runs.some(row => row.toolCallCount == null || row.toolErrorCount == null)) {
-    return average(runs.map(row => row.toolErrorRate));
-  }
-  const calls = runs.reduce((total, row) => total + (row.toolCallCount ?? 0), 0);
-  return calls ? runs.reduce((total, row) => total + (row.toolErrorCount ?? 0), 0) / calls : 0;
-}
-
-function computeOverview(runs: NormalizedRun[]): DashboardOverview {
-  if (runs.length === 0) {
-    return {
-      totalRuns: 0,
-      avgLatencyMs: 0,
-      avgCostUsd: 0,
-      avgTaskSuccessScore: 0,
-      toolErrorRate: 0,
-      draftAcceptanceRate: null,
-    };
-  }
-
-  const draftRuns = runs.filter(run => run.draftAcceptanceRate !== null);
-  const draftTurns = draftRuns.reduce((total, run) => total + (run.turnCount ?? 1), 0);
-
-  return {
-    totalRuns: runs.length,
-    avgLatencyMs: Math.round(average(runs.map((run) => run.latencyMs))),
-    avgCostUsd: average(runs.map((run) => run.costUsd)),
-    avgTaskSuccessScore: average(runs.map((run) => run.taskSuccessScore)),
-    toolErrorRate: pooledToolErrorRate(runs),
-    draftAcceptanceRate: draftTurns === 0 ? null : draftRuns.reduce((total, run) =>
-      total + (run.draftAcceptanceRate ?? 0) * (run.turnCount ?? 1), 0) / draftTurns,
-  };
-}
-
-function emptyModeRow(mode: BenchmarkWorkflowMode, label: string): ModeComparisonRow {
-  return {
-    mode,
-    label,
-    runCount: 0,
-    avgLatencyMs: 0,
-    avgCostUsd: 0,
-    avgTaskSuccessScore: 0,
-  };
-}
-
-function computeComparison(runs: NormalizedRun[], locale: Locale) {
-  const t = translate(locale);
-  const baselineRuns = runs.filter((run) => run.mode === "baseline");
-  const draftRuns = runs.filter((run) => run.mode === "draft_verifier");
-
-  const baseline: ModeComparisonRow =
-    baselineRuns.length === 0
-      ? emptyModeRow("baseline", t("Single agent", "单代理"))
-      : {
-          mode: "baseline",
-          label: t("Single agent", "单代理"),
-          runCount: baselineRuns.length,
-          avgLatencyMs: Math.round(average(baselineRuns.map((run) => run.latencyMs))),
-          avgCostUsd: average(baselineRuns.map((run) => run.costUsd)),
-          avgTaskSuccessScore: average(baselineRuns.map((run) => run.taskSuccessScore)),
-        };
-
-  const draftVerifier: ModeComparisonRow =
-    draftRuns.length === 0
-      ? emptyModeRow("draft_verifier", t("Draft and verify", "草稿加校验"))
-      : {
-          mode: "draft_verifier",
-          label: t("Draft and verify", "草稿加校验"),
-          runCount: draftRuns.length,
-          avgLatencyMs: Math.round(average(draftRuns.map((run) => run.latencyMs))),
-          avgCostUsd: average(draftRuns.map((run) => run.costUsd)),
-          avgTaskSuccessScore: average(draftRuns.map((run) => run.taskSuccessScore)),
-        };
-
-  return { baseline, draftVerifier };
-}
-
-function computeHardTaskComparison(runs: NormalizedRun[]) {
-  const hard = runs.filter((run) => (run.difficulty ?? 0) >= HARD_DIFFICULTY);
-  const baselineRuns = hard.filter((run) => run.mode === "baseline");
-  const draftRuns = hard.filter((run) => run.mode === "draft_verifier");
-
-  return {
-    baseline: {
-      count: baselineRuns.length,
-      avgTaskSuccessScore:
-        baselineRuns.length === 0
-          ? 0
-          : average(baselineRuns.map((run) => run.taskSuccessScore)),
-    },
-    draftVerifier: {
-      count: draftRuns.length,
-      avgTaskSuccessScore:
-        draftRuns.length === 0 ? 0 : average(draftRuns.map((run) => run.taskSuccessScore)),
-    },
-  };
-}
-
-function buildToolErrorByCategory(runs: NormalizedRun[], locale: Locale) {
-  const categories = [...new Set(runs.map((run) => run.category))].sort();
-
-  return categories.map((category) => {
-    const subset = runs.filter((run) => run.category === category);
-    const baseline = subset.filter((run) => run.mode === "baseline");
-    const draft = subset.filter((run) => run.mode === "draft_verifier");
-
-    return {
-      category: truncateCategory(formatCategory(category.replaceAll(" ", "-"), locale), 18),
-      baseline: baseline.length ? pooledToolErrorRate(baseline) * 100 : 0,
-      draftVerifier: draft.length ? pooledToolErrorRate(draft) * 100 : 0,
-    };
+  const batches: BatchChoice[] = Array.from(groups, ([href, rows]) => {
+    const { provider, benchmarkId, createdAt, expectedRunCount, routingPolicy, qualityGate, capabilityRouting } = rows[0];
+    const language = new Set(rows.map(r => r.locale)).size === 1 ? rows[0].locale : undefined;
+    return { href, provider, benchmarkId, createdAt, language, routingPolicy, qualityGate, capabilityRouting, count: rows.length, expected: expectedRunCount };
   });
-}
+  const explicit = query.batch !== undefined || query.provider !== undefined || query.run !== undefined;
+  const candidates = batches.filter(b => query.run !== undefined
+    ? query.batch === undefined && query.provider === undefined &&
+      b.href === "/dashboard?" + new URLSearchParams({ run: query.run })
+    : !!query.batch && b.benchmarkId === query.batch &&
+      (query.provider === undefined || query.provider === b.provider));
+  const selected = !explicit ? batches[0] : candidates.length === 1 ? candidates[0] : undefined;
+  const rows = selected ? groups.get(selected.href)! : [];
+  const first = rows[0];
+  const demo = source === "demo" || source === "unavailable";
+  const stores = new Set(rows.flatMap(row => row.storage ?? []));
+  if (!demo) source = stores.size > 1 ? "mixed" : first?.storage ?? source;
 
-function truncateCategory(category: string, max: number) {
-  if (category.length <= max) {
-    return category;
-  }
-
-  return `${category.slice(0, max - 1)}…`;
-}
-
-function buildProductInsight(
-  comparison: ReturnType<typeof computeComparison>,
-  hard: ReturnType<typeof computeHardTaskComparison>,
-  locale: Locale,
-): string {
-  const t = translate(locale);
-  const baseline = comparison.baseline;
-  const draft = comparison.draftVerifier;
-
-  if (!baseline.runCount || !draft.runCount) {
-    return t("Run both modes to compare latency, estimated cost and task scores, including on harder tasks.", "运行两种模式后，可比较耗时、预估费用、任务得分以及高难度任务的表现。");
-  }
-
-  const latDeltaPct =
-    baseline.avgLatencyMs > 0
-      ? ((baseline.avgLatencyMs - draft.avgLatencyMs) / baseline.avgLatencyMs) * 100
-      : 0;
-
-  const succDeltaPct =
-    baseline.avgTaskSuccessScore > 0.0001
-      ? ((draft.avgTaskSuccessScore - baseline.avgTaskSuccessScore) /
-          baseline.avgTaskSuccessScore) *
-        100
-      : 0;
-  const costDeltaPct =
-    baseline.avgCostUsd > 0.000001
-      ? ((baseline.avgCostUsd - draft.avgCostUsd) / baseline.avgCostUsd) * 100
-      : 0;
-
-  let latencyPhrase: string;
-  if (latDeltaPct > 3) {
-    latencyPhrase = t(`Draft and verify took about ${Math.round(latDeltaPct)}% less time than the single agent.`, `与单代理相比，草稿加校验模式耗时约少 ${Math.round(latDeltaPct)}%。`);
-  } else if (latDeltaPct < -3) {
-    latencyPhrase = t(`Draft and verify took about ${Math.round(-latDeltaPct)}% longer than the single agent.`, `与单代理相比，草稿加校验模式耗时约多 ${Math.round(-latDeltaPct)}%。`);
-  } else {
-    latencyPhrase = t("Both modes had similar latency.", "两种模式的耗时相近。");
-  }
-
-  let successPhrase: string;
-  if (succDeltaPct > 3) {
-    successPhrase = t(`Draft and verify scored about ${Math.round(succDeltaPct)}% higher on average.`, `草稿加校验模式的平均得分约高 ${Math.round(succDeltaPct)}%。`);
-  } else if (succDeltaPct < -3) {
-    successPhrase = t(`Draft and verify scored about ${Math.round(-succDeltaPct)}% lower on average.`, `草稿加校验模式的平均得分约低 ${Math.round(-succDeltaPct)}%。`);
-  } else {
-    successPhrase = t("Average task scores were similar.", "两种模式的平均任务得分相近。");
-  }
-
-  let costPhrase: string;
-  if (costDeltaPct > 3) {
-    costPhrase = t(`Estimated cost per run was about ${Math.round(costDeltaPct)}% lower for draft and verify.`, `草稿加校验模式的单次预估费用约低 ${Math.round(costDeltaPct)}%。`);
-  } else if (costDeltaPct < -3) {
-    costPhrase = t(`Estimated cost per run was about ${Math.round(-costDeltaPct)}% higher for draft and verify.`, `草稿加校验模式的单次预估费用约高 ${Math.round(-costDeltaPct)}%。`);
-  } else {
-    costPhrase = t("Both modes had similar estimated costs.", "两种模式的预估费用相近。");
-  }
-
-  let hardPhrase = "";
-  if (hard.baseline.count && hard.draftVerifier.count) {
-    const h =
-      hard.baseline.avgTaskSuccessScore > 0.0001
-        ? ((hard.draftVerifier.avgTaskSuccessScore - hard.baseline.avgTaskSuccessScore) /
-            hard.baseline.avgTaskSuccessScore) *
-          100
-        : 0;
-
-    if (Math.abs(h) >= 4) {
-      hardPhrase = t(` On tasks rated ${HARD_DIFFICULTY} or higher in difficulty, draft and verify scored about ${Math.round(Math.abs(h))}% ${h >= 0 ? "higher" : "lower"} than the single agent.`, `难度为 ${HARD_DIFFICULTY} 及以上的任务中，草稿加校验模式得分比单代理约${h >= 0 ? "高" : "低"} ${Math.round(Math.abs(h))}%。`);
-    }
-  }
-
-  return `${latencyPhrase} ${costPhrase} ${successPhrase}${hardPhrase}`;
-}
-
-export function buildMockDashboardPayload(locale: Locale = "en"): DashboardPayload {
-  const t = translate(locale);
-  const titles: Record<string, string> = {
-    "task-supplier-risk": "供应商风险分级",
-    "task-refund-policy": "按政策处理退款",
-    "task-release-plan": "制定上线准备计划",
-    "task-data-recon": "排查数据差异",
-    "task-prioritize-inbox": "划分邮件优先级",
-  };
-  const domains = { planning: "规划", retrieval: "检索", "tool-use": "工具调用", reasoning: "推理" };
-  const comparisonLanguage = { baseline: t("Single agent", "单代理"), draftVerifier: t("Draft and verify", "草稿加校验") };
-  const snapshot = buildEvaluationSnapshot(DEFAULT_LAB_CONFIG);
-  const normalized: NormalizedRun[] = [];
-  const now = Date.now();
-
-  for (let index = 0; index < benchmarkTasks.length; index += 1) {
-    const task = benchmarkTasks[index];
-    const title = t(task.title, titles[task.id] ?? task.title);
-    const category = t(task.domain.replaceAll("-", " "), domains[task.domain]);
-    const baseline = snapshot.baselineResults.find((result) => result.taskId === task.id);
-    const draft = snapshot.draftVerifierResults.find((result) => result.taskId === task.id);
-    const dayMs = 86_400_000;
-    const createdAt = new Date(now - (benchmarkTasks.length - index) * dayMs).toISOString();
-
-    if (baseline) {
-      const toolErrorRate =
-        baseline.toolCalls > 0 ? baseline.toolErrors / baseline.toolCalls : 0;
-      normalized.push({
-        toolCallCount: baseline.toolCalls,
-        toolErrorCount: baseline.toolErrors,
-        turnCount: baseline.turns,
-        id: `mock-baseline-${task.id}`,
-        name: `${title} · ${comparisonLanguage.baseline}`,
-        createdAt,
-        mode: "baseline",
-        category,
-        difficulty: task.difficulty,
-        latencyMs: baseline.latencyMs,
-        costUsd: baseline.tokenCostUsd,
-        taskSuccessScore: baseline.score,
-        toolErrorRate,
-        draftAcceptanceRate: null,
-      });
-    }
-
-    if (draft) {
-      const toolErrorRate = draft.toolCalls > 0 ? draft.toolErrors / draft.toolCalls : 0;
-      normalized.push({
-        toolCallCount: draft.toolCalls,
-        toolErrorCount: draft.toolErrors,
-        turnCount: draft.turns,
-        id: `mock-draft-${task.id}`,
-        name: `${title} · ${comparisonLanguage.draftVerifier}`,
-        createdAt: new Date(new Date(createdAt).getTime() + 3_600_000).toISOString(),
-        mode: "draft_verifier",
-        category,
-        difficulty: task.difficulty,
-        latencyMs: draft.latencyMs,
-        costUsd: draft.tokenCostUsd,
-        taskSuccessScore: draft.score,
-        toolErrorRate,
-        draftAcceptanceRate: draft.draftAcceptanceRate,
-      });
-    }
-  }
+  const singleMode = !!first && new Set(rows.map(r => r.mode)).size === 1 &&
+    (first.plannedModes ? first.plannedModes.length === 1 && first.plannedModes[0] === first.mode
+      : first.expectedRunCount === rows.length || !first.benchmarkId);
+  const pairs = taskPairs(rows, singleMode);
+  const consistentPolicy = rows.every(r => r.routingPolicy === first?.routingPolicy &&
+    r.routerVersion === first?.routerVersion && r.qualityGate === first?.qualityGate &&
+    r.capabilityRouting === first?.capabilityRouting);
+  const verification = assessComparison(consistentPolicy ? rows : [], locale);
+  const comparable = verification.status !== "FAIL" && pairs.every(p => p.scoreDelta !== null) &&
+    new Set(rows.map(r => r.method)).size === 1;
+  const deltas = pairs.flatMap(pair => pair.scoreDelta ?? []);
+  const scoreEffect = comparable ? {
+    mean: deltas.reduce((sum, n) => sum + Math.round(n * 1000), 0) / (1000 * deltas.length),
+    interval95: deltas.length > 1 ? pairedInterval(deltas) : null,
+    improved: deltas.filter(n => n > 0).length,
+    unchanged: deltas.filter(n => n === 0).length,
+    declined: deltas.filter(n => n < 0).length,
+  } : null;
+  const batchLabel = [first?.provider, first?.benchmarkId].filter(Boolean).join(" · ");
+  const productInsight = first?.provider === "lab_sim" && verification.status === "FAIL"
+    ? t("Lab Sim uses estimated latency and cost. ", "Lab Sim 的耗时和费用为估算值。") + verification.message
+    : verification.message;
 
   return {
-    ...buildDashboardPayload(normalized, "mock", locale),
-    storage: buildStorageInfo("none", undefined, locale),
+    source, batchLabel, productInsight, verification, comparable, scoreEffect, singleMode, pairs,
+    batches: demo ? [] : batches, selected, missing: explicit && !selected,
+    databaseMessage: null,
+    storage: buildStorageInfo(demo ? "none" : source as "database" | "file" | "mixed", undefined, locale),
+    overview: { totalRuns: rows.length, failed: rows.filter(r => r.failed).length, toolErrorRate: pooledErrors(rows) },
+    comparison: { baseline: modeStats(rows, "baseline"), draft_verifier: modeStats(rows, "draft_verifier") },
+    recentRuns: demo ? [] : ordered.slice(0, 10).map(r => ({
+      id: r.id, provider: r.provider, name: formatRunName(r.name, locale, r.routingPolicy, r.qualityGate, r.capabilityRouting), mode: r.mode,
+      routingPolicy: r.routingPolicy, qualityGate: r.qualityGate, capabilityRouting: r.capabilityRouting,
+      createdAt: r.createdAt, taskSuccessScore: r.taskSuccessScore, failed: r.failed,
+      judgeControlsPassed: r.judgeControlsPassed,
+    })),
   };
 }

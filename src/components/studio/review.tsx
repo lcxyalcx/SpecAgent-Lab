@@ -1,10 +1,10 @@
 import { useLocale } from "@/components/locale";
 import { studioLabels } from "./labels";
 import { useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { calibration, isComplete } from "@/lib/assessment/stats";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { calibration, isComplete, reviewPairs, uniqueTrials } from "@/lib/assessment/stats";
 import type { Experiment, Rating, Review, Trial } from "@/lib/assessment/types";
-import { pct } from "./labels";
+import { pct, type ViewData } from "./labels";
 import { Action, Failure, Heading, Panel, Tag } from "./ui";
 
 function Metrics({ exp }: { exp: Experiment }) {
@@ -24,7 +24,7 @@ function Metrics({ exp }: { exp: Experiment }) {
           {countLabel(stats.humanCount, "pair")}
         </p>
         <p>
-          {tr("False accepts", "严重误放")} <b>{stats.falseAccepts}</b>
+          {tr("False accepts", "严重误放")} <b>{stats.count ? stats.falseAccepts : "—"}</b>
         </p>
         <table className="ev-matrix">
           <thead>
@@ -74,6 +74,67 @@ function Metrics({ exp }: { exp: Experiment }) {
   );
 }
 
+type ReviewContext = Pick<ViewData, "exp" | "inspect">;
+
+function Disagreements({ exp, inspect }: ReviewContext) {
+  const { locale } = useLocale();
+  const { tr, armName } = studioLabels(locale);
+  const rows = reviewPairs(exp)
+    .filter(
+      ({ trial, first, second }) =>
+        (trial.judge && first.rating !== trial.judge.rating) ||
+        (second && first.rating !== second.rating),
+    )
+    .map((row) => ({
+      ...row,
+      severe: row.first.rating === 0 && row.trial.judge?.rating === 2,
+    }))
+    .sort((a, b) => Number(b.severe) - Number(a.severe));
+  if (!rows.length) return null;
+  return (
+    <Panel title={tr("Disagreements", "评分分歧") + " · " + rows.length}>
+      <div className="ev-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>{tr("Task", "任务")}</th>
+              <th>{tr("Group", "实验组")}</th>
+              <th>{tr("First reviewer", "首位评审")}</th>
+              <th>{tr("Second reviewer", "第二位评审")}</th>
+              <th>{tr("Judge", "自动评审")}</th>
+              <th>{tr("Evidence", "证据")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ trial, first, second, severe }) => (
+              <tr key={trial.id}>
+                <td>
+                  {trial.caseId}
+                  {severe && <Tag tone="bad">{tr("False accept", "严重误放")}</Tag>}
+                </td>
+                <td>{armName(exp.arms.find((a) => a.id === trial.armId)!)}</td>
+                <td>{first.rating}</td>
+                <td>{second?.rating ?? "—"}</td>
+                <td>{trial.judge?.rating ?? "—"}</td>
+                <td>
+                  <Action
+                    quiet
+                    onClick={() =>
+                      inspect({ caseId: trial.caseId, armId: trial.armId, status: "all" })
+                    }
+                  >
+                    {tr("Review case", "复核案例")} <ArrowRight size={14} />
+                  </Action>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+  );
+}
+
 function Ballot({
   expId,
   trial,
@@ -82,6 +143,7 @@ function Ballot({
   previous,
   busy,
   setBusy,
+  advance,
 }: {
   expId: string;
   trial: Trial;
@@ -90,6 +152,7 @@ function Ballot({
   save: (exp: Experiment) => void;
   busy: boolean;
   setBusy: (value: boolean) => void;
+  advance?: () => void;
 }) {
   const { locale } = useLocale();
   const { tagName, ratings, queryLabel, turnLabel, tr } = studioLabels(locale);
@@ -132,7 +195,7 @@ function Ballot({
             {turn.prompt}
           </p>
           <p className="ev-answer">
-            {turn.choice.action === "recommend" ? turn.choice.sku : tr("No match", "无匹配")}
+            {turn.choice.action === "recommend" ? turn.choice.sku : tr("No match", "无匹配")} ·{" "}
             {turn.choice.explanation}
           </p>
           <details>
@@ -180,7 +243,7 @@ function Ballot({
         />
       </fieldset>
       {error && <Failure>{error}</Failure>}
-      <div className="ev-row">
+      <div className="ev-row ev-wrap">
         <Action primary disabled={rating == null || busy} onClick={() => submit(expId)}>
           {busy
             ? tr("Saving…", "保存中…")
@@ -188,9 +251,14 @@ function Ballot({
               ? tr("Update score", "更新评分")
               : tr("Save score", "保存评分")}
         </Action>
+        {previous && advance && (
+          <Action disabled={busy} onClick={advance}>
+            {tr("Next unscored", "下一个待评案例")} <ArrowRight size={14} />
+          </Action>
+        )}
         {saved && (
           <span role="status" className="ev-up">
-            {tr("Score saved. You can move on.", "已保存，可继续评审。")}
+            {advance ? tr("Score saved.", "评分已保存。") : tr("All runs scored.", "已完成全部评分。")}
           </span>
         )}
       </div>
@@ -204,22 +272,28 @@ function order(text: string) {
   return hash >>> 0;
 }
 
-export function ReviewDesk({ exp, save }: { exp: Experiment; save: (e: Experiment) => void }) {
+export function ReviewDesk({ exp, save, inspect }: ReviewContext & { save: (e: Experiment) => void }) {
   const { locale } = useLocale();
   const { countLabel, tr } = studioLabels(locale);
 
   const [busy, setBusy] = useState(false);
   const [reviewer, setReviewer] = useState("");
+  const [showScores, setShowScores] = useState(false);
   const [name, setName] = useState("");
   const [index, setIndex] = useState(0);
-  const eligible = exp.trials
+  const reviewerId = reviewer || name.trim();
+  const eligible = uniqueTrials(exp)
     .filter(isComplete)
-    .sort((a, b) => order(a.id + reviewer) - order(b.id + reviewer));
+    .sort((a, b) => order(a.id + reviewerId) - order(b.id + reviewerId));
   const reviewed = (t: Trial) =>
-    exp.reviews.find((r) => r.trialId === t.id && r.reviewer === reviewer);
+    exp.reviews.find((r) => r.trialId === t.id && r.reviewer === reviewerId);
   const trial = eligible[index];
   const previous = trial && reviewed(trial);
   const next = eligible.findIndex((t) => !reviewed(t));
+  function goTo(index: number) {
+    setIndex(index);
+    window.scrollTo(0, 0);
+  }
   return (
     <>
       <Heading
@@ -232,7 +306,7 @@ export function ReviewDesk({ exp, save }: { exp: Experiment; save: (e: Experimen
           )
         }
       >
-        {reviewer && (
+        {reviewer ? (
           <div className="ev-row">
             <Tag>{reviewer}</Tag>
             <Action
@@ -240,11 +314,16 @@ export function ReviewDesk({ exp, save }: { exp: Experiment; save: (e: Experimen
               onClick={() => {
                 setReviewer("");
                 setName("");
+                setShowScores(true);
               }}
             >
               {tr("Exit and view scores", "退出并查看评分")}
             </Action>
           </div>
+        ) : (
+          <Action aria-expanded={showScores} onClick={() => setShowScores(!showScores)}>
+            {showScores ? tr("Hide scores", "隐藏评分") : tr("View scores", "查看评分")}
+          </Action>
         )}
       </Heading>
       <div className="ev-review">
@@ -255,7 +334,8 @@ export function ReviewDesk({ exp, save }: { exp: Experiment; save: (e: Experimen
               onSubmit={(e) => {
                 e.preventDefault();
                 setReviewer(name.trim());
-                setIndex(0);
+                setShowScores(false);
+                goTo(Math.max(0, next));
               }}
             >
               <p className="ev-muted">
@@ -284,14 +364,14 @@ export function ReviewDesk({ exp, save }: { exp: Experiment; save: (e: Experimen
                 <Action
                   aria-label={tr("Previous", "上一个")}
                   disabled={busy || !index}
-                  onClick={() => setIndex(index - 1)}
+                  onClick={() => goTo(index - 1)}
                 >
                   <ChevronLeft size={15} />
                 </Action>
                 <Action
                   aria-label={tr("Next", "下一个")}
                   disabled={busy || index + 1 === eligible.length}
-                  onClick={() => setIndex(index + 1)}
+                  onClick={() => goTo(index + 1)}
                 >
                   <ChevronRight size={15} />
                 </Action>
@@ -302,7 +382,7 @@ export function ReviewDesk({ exp, save }: { exp: Experiment; save: (e: Experimen
               {previous ? tr("Scored", "已评分") : tr("Pending", "待评")} · {tr("Reviewed", "已评")}{" "}
               {countLabel(eligible.filter(reviewed).length, "run")}
               {next >= 0 && next !== index && (
-                <Action quiet disabled={busy} onClick={() => setIndex(next)}>
+                <Action quiet disabled={busy} onClick={() => goTo(next)}>
                   {tr("Next unscored", "下一个待评案例")}
                 </Action>
               )}
@@ -316,10 +396,11 @@ export function ReviewDesk({ exp, save }: { exp: Experiment; save: (e: Experimen
               save={save}
               busy={busy}
               setBusy={setBusy}
+              advance={next >= 0 && next !== index ? () => goTo(next) : undefined}
             />
           </Panel>
         )}
-        {!reviewer ? (
+        {!reviewer && showScores ? (
           <Metrics exp={exp} />
         ) : (
           <Panel title={tr("Review guidelines", "评分说明")}>
@@ -340,6 +421,7 @@ export function ReviewDesk({ exp, save }: { exp: Experiment; save: (e: Experimen
           </Panel>
         )}
       </div>
+      {!reviewer && showScores && <Disagreements exp={exp} inspect={inspect} />}
     </>
   );
 }

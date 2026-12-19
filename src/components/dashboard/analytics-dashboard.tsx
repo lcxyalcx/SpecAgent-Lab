@@ -1,540 +1,297 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Legend,
-  Line,
-  LineChart,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
-  ArrowRight,
-  BarChart3,
-  CircleDollarSign,
-  Gauge,
-  Lightbulb,
-  Timer,
-  TriangleAlert,
-  Wrench,
-} from "lucide-react";
-
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Download, FlaskConical, History, Plus } from "lucide-react";
 import { useLocale } from "@/components/locale";
-import { PageHeader } from "@/components/app/page-header";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import type { DashboardPayload } from "@/lib/dashboard/types";
-import { cn } from "@/lib/utils";
+import { Action, Panel, Pick, Tag } from "@/components/studio/ui";
+import { formatCategory } from "@/lib/benchmark/task-categories";
+import { cleanLiveEvidence } from "@/lib/benchmark/verification";
+import { routeCounts, workflowNames } from "@/lib/dashboard/routing";
+import type { DashboardPayload, ReportRun, TurnRoute } from "@/lib/dashboard/types";
+import type { translate } from "@/lib/locale";
+import { TaskReview } from "./task-review";
+import styles from "./report.module.css";
 
-type AnalyticsDashboardProps = {
-  payload: DashboardPayload;
-};
+const pct = (value: number) => (value * 100).toFixed(1) + "%";
+const usd = (n: number) => "$" + n.toFixed(6);
+const signed = (n: number) => (n > 0 ? "+" : "") + n.toFixed(1);
+const seconds = (n: number) => n < 1000 ? Math.round(n) + " ms" : (n / 1000).toFixed(2) + " s";
 
-const currency = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 4,
-});
+function exportReport(data: DashboardPayload) {
+  const { selected, source, pairs, overview, comparison, verification, comparable, singleMode } = data;
+  const report = {
+    format: "specagent-workflow-v1", source, batch: selected, overview, comparison, comparable,
+    scoreEffect: data.scoreEffect,
+    verification: singleMode ? null : verification, pairs,
+  };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "specagent-" + (selected?.benchmarkId ?? "run") + ".json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
-const dateTime = (locale: string) => new Intl.DateTimeFormat(locale, {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
-
-export function AnalyticsDashboard({ payload }: AnalyticsDashboardProps) {
-  const { locale, t } = useLocale();
-  const dateFormatter = dateTime(locale === "zh" ? "zh-CN" : "en-US");
-  const { overview, source, comparison } = payload;
-
+function ModeComparison({ data }: { data: DashboardPayload }) {
+  const { t } = useLocale();
+  const names = workflowNames(t, data.selected?.routingPolicy, data.selected?.qualityGate, data.selected?.capabilityRouting);
+  const { baseline, draft_verifier: draft } = data.comparison;
+  const metrics = [
+    { key: "avgTaskSuccessScore", name: t("Task score", "任务得分"), format: pct },
+    { key: "avgLatencyMs", name: t("Latency", "耗时"), format: seconds },
+    { key: "avgCostUsd", name: t("Est. cost", "预估费用"), format: usd },
+    { key: "avgTokens", name: t("Tokens", "Token 用量"), format: (n: number) => String(Math.round(n)) },
+  ] as const;
   return (
-    <div className="flex flex-col gap-8">
-      <PageHeader
-        eyebrow={t("Scenario tools", "工作流工具")}
-        title={t("Dashboard", "评测结果")}
-        description={t("Charts cover one provider in the latest batch. If the provider or batch is missing, only the latest record is shown.", "图表仅统计最新批次中同一服务商的结果。若缺少服务商或批次信息，则只展示最新记录。")}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge
-              variant={source === "database" ? "default" : "secondary"}
-              className="rounded-md"
-            >
-              {source === "mixed" ? payload.storage.label : source === "database"
-                ? t("Database", "数据库")
-                : source === "file"
-                  ? payload.storage.ephemeral
-                    ? t("Temporary files", "临时文件")
-                    : t("Local files", "本地文件")
-                : source === "demo"
-                  ? t("Sample · No database", "示例 · 未配置数据库")
-                  : source === "unavailable"
-                    ? t("Sample · Database offline", "示例 · 数据库离线")
-                    : t("Sample · Empty database", "示例 · 暂无记录")}
-            </Badge>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/benchmark">
-                {t("Batch tests", "批量测试")}
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-            </Button>
-          </div>
-        }
-      />
-
-      <p className="break-all text-sm text-muted-foreground">{payload.batchLabel}</p>
-
-      {source === "file" ? (
-        <Alert>
-          <TriangleAlert className="size-4" aria-hidden="true" />
-          <AlertTitle>
-            {payload.databaseMessage ? t("Database offline. Showing saved files.", "数据库离线，当前显示已保存的文件。") : t("Results from saved files", "来自已保存文件的结果")}
-          </AlertTitle>
-          <AlertDescription>
-            {payload.storage.message ??
-              t("Saved files are available without a PostgreSQL connection.", "无需连接 PostgreSQL 即可读取已保存的文件。")}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      {source === "unavailable" ? (
-        <Alert>
-          <TriangleAlert className="size-4" aria-hidden="true" />
-          <AlertTitle>{t("Database offline. Showing sample data.", "数据库离线，当前显示示例数据。")}</AlertTitle>
-          <AlertDescription>
-            {payload.databaseMessage ??
-              t("Check DATABASE_URL and refresh when the database is available.", "请检查 DATABASE_URL，待数据库恢复后刷新。")}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <StatCard
-          icon={Gauge}
-          label={t("Runs", "运行次数")}
-          value={String(overview.totalRuns)}
-          hint={t("Included in this summary", "纳入本次统计的记录")}
-        />
-        <StatCard
-          icon={Timer}
-          label={t("Avg. latency", "平均耗时")}
-          value={formatMs(overview.avgLatencyMs)}
-          hint={t("Time per run", "每次运行的平均耗时")}
-        />
-        <StatCard
-          icon={CircleDollarSign}
-          label={t("Avg. cost", "平均费用")}
-          value={currency.format(overview.avgCostUsd)}
-          hint={t("Estimated USD per run", "单次预估费用，单位为美元")}
-        />
-        <StatCard
-          icon={BarChart3}
-          label={t("Avg. score", "平均得分")}
-          value={formatPct(overview.avgTaskSuccessScore)}
-          hint={t("Scale of 0–100%", "范围为 0–100%")}
-        />
-        <StatCard
-          icon={Wrench}
-          label={t("Tool error rate", "工具调用失败率")}
-          value={formatPct(overview.toolErrorRate)}
-          hint={t("Share of failed calls. Uses the mean of run rates if counts are missing.", "失败调用占比。缺少调用次数时，取各次运行失败率的平均值。")}
-        />
-        <StatCard
-          icon={Gauge}
-          label={t("Draft acceptance", "草稿采纳率")}
-          value={
-            overview.draftAcceptanceRate === null
-              ? t("N/A", "不适用")
-              : formatPct(overview.draftAcceptanceRate)
-          }
-          hint={t("Draft and verify only", "仅统计草稿加校验模式")}
-        />
-      </section>
-
-      <Card className="border-primary/20 bg-gradient-to-br from-primary/6 via-card to-card shadow-sm">
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Lightbulb className="size-5 text-primary" aria-hidden="true" />
-            {t("Findings", "结果解读")}
-          </CardTitle>
-          <CardDescription>{t("Based on the runs shown here.", "根据当前展示的运行记录汇总。")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <p className="text-base leading-7 text-foreground">{payload.productInsight}</p>
-        </CardContent>
-      </Card>
-
-      <section className="grid gap-5 lg:grid-cols-2">
-        <ChartCard title={t("Average latency", "平均耗时")} description={t("Response time by mode", "不同模式的响应时间")}>
-          <ChartViewport>
-            {({ width, height }) => (
-              <BarChart
-                width={width}
-                height={height}
-                data={payload.chartLatencyByMode}
-                margin={{ left: 8, right: 8, top: 8, bottom: 0 }}
-              >
-                <CartesianGrid stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="name" tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
-                <YAxis
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
-                  tickFormatter={(v) => `${Math.round(Number(v) / 1000)}s`}
-                />
-                <Tooltip contentStyle={tooltipStyle} formatter={(v) => formatMs(Number(v))} />
-                <Bar dataKey="latencyMs" radius={[6, 6, 0, 0]}>
-                  {payload.chartLatencyByMode.map((entry) => (
-                    <Cell key={entry.name} fill={entry.fill} />
-                  ))}
-                </Bar>
-              </BarChart>
-            )}
-          </ChartViewport>
-        </ChartCard>
-
-        <ChartCard title={t("Avg. cost", "平均费用")} description={t("Estimated cost per run in USD", "每次运行的预估费用，单位为美元")}>
-          <ChartViewport>
-            {({ width, height }) => (
-              <BarChart
-                width={width}
-                height={height}
-                data={payload.chartCostByMode}
-                margin={{ left: 8, right: 8, top: 8, bottom: 0 }}
-              >
-                <CartesianGrid stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="name" tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
-                <YAxis tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
-                <Tooltip
-                  contentStyle={tooltipStyle}
-                  formatter={(v) => currency.format(Number(v))}
-                />
-                <Bar dataKey="costUsd" radius={[6, 6, 0, 0]}>
-                  {payload.chartCostByMode.map((entry) => (
-                    <Cell key={entry.name} fill={entry.fill} />
-                  ))}
-                </Bar>
-              </BarChart>
-            )}
-          </ChartViewport>
-        </ChartCard>
-
-        <ChartCard title={t("Avg. score", "平均得分")} description={t("Mean task score on a 0–100% scale", "任务平均得分，范围为 0–100%")}>
-          <ChartViewport>
-            {({ width, height }) => (
-              <BarChart
-                width={width}
-                height={height}
-                data={payload.chartSuccessByMode}
-                margin={{ left: 8, right: 8, top: 8, bottom: 0 }}
-              >
-                <CartesianGrid stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="name" tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
-                <YAxis domain={[0, 100]} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
-                <Tooltip contentStyle={tooltipStyle} formatter={(v) => `${Math.round(Number(v))}%`} />
-                <Bar dataKey="successPct" radius={[6, 6, 0, 0]}>
-                  {payload.chartSuccessByMode.map((entry) => (
-                    <Cell key={entry.name} fill={entry.fill} />
-                  ))}
-                </Bar>
-              </BarChart>
-            )}
-          </ChartViewport>
-        </ChartCard>
-
-        <ChartCard
-          title={t("Draft acceptance over time", "草稿采纳率变化")}
-          description={t("Reviewed drafts in run order", "按运行时间排列的草稿审核结果")}
-        >
-          {payload.chartDraftAcceptanceTrend.length === 0 ? (
-            <EmptyChart message={t("No draft reviews yet.", "暂无草稿审核记录。")} />
-          ) : (
-            <ChartViewport>
-              {({ width, height }) => (
-                <LineChart
-                  width={width}
-                  height={height}
-                  data={payload.chartDraftAcceptanceTrend}
-                  margin={{ left: 8, right: 12, top: 8, bottom: 0 }}
-                >
-                  <CartesianGrid stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
-                  <YAxis domain={[0, 100]} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
-                  <Tooltip contentStyle={tooltipStyle} formatter={(v) => `${Math.round(Number(v))}%`} />
-                  <Line
-                    type="monotone"
-                    dataKey="acceptancePct"
-                    stroke="var(--chart-1)"
-                    strokeWidth={2}
-                    dot={{ r: 3, fill: "var(--chart-1)" }}
-                  />
-                </LineChart>
-              )}
-            </ChartViewport>
-          )}
-        </ChartCard>
-      </section>
-
-      <ChartCard
-        title={t("Tool errors by category", "各类任务的工具调用失败率")}
-        description={t("Share of failed calls by mode", "对比各模式的调用失败占比")}
-        contentClassName="h-80"
-      >
-        {payload.chartToolErrorByCategory.length === 0 ? (
-          <EmptyChart message={t("No category data yet.", "暂无分类数据。")} />
-        ) : (
-          <ChartViewport>
-            {({ width, height }) => (
-              <BarChart
-                width={width}
-                height={height}
-                data={payload.chartToolErrorByCategory}
-                margin={{ left: 8, right: 8, top: 8, bottom: 8 }}
-              >
-                <CartesianGrid stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="category" tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
-                <YAxis tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} tickFormatter={(v) => `${v}%`} />
-                <Tooltip contentStyle={tooltipStyle} formatter={(v) => `${Math.round(Number(v))}%`} />
-                <Legend />
-                <Bar dataKey="baseline" name={comparison.baseline.label} fill="var(--chart-4)" radius={[4, 4, 0, 0]} />
-                <Bar
-                  dataKey="draftVerifier"
-                  name={comparison.draftVerifier.label}
-                  fill="var(--chart-2)"
-                  radius={[4, 4, 0, 0]}
-                />
-              </BarChart>
-            )}
-          </ChartViewport>
-        )}
-      </ChartCard>
-
-      <Card className="bg-card/85 shadow-sm">
-        <CardHeader>
-          <CardTitle>{t("Compare modes", "模式对比")}</CardTitle>
-          <CardDescription>{t("Latency, estimated cost and quality within this batch.", "比较当前批次的耗时、预估费用和质量。")}</CardDescription>
-        </CardHeader>
-        <CardContent className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("Mode", "运行模式")}</TableHead>
-                <TableHead className="text-right">{t("Runs", "运行次数")}</TableHead>
-                <TableHead className="text-right">{t("Avg. latency", "平均耗时")}</TableHead>
-                <TableHead className="text-right">{t("Avg. cost", "平均费用")}</TableHead>
-                <TableHead className="text-right">{t("Avg. score", "平均得分")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {[comparison.baseline, comparison.draftVerifier].map((row) => (
-                <TableRow key={row.mode}>
-                  <TableCell className="font-medium">{row.label}</TableCell>
-                  <TableCell className="text-right tabular-nums">{row.runCount}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatMs(row.avgLatencyMs)}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {currency.format(row.avgCostUsd)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatPct(row.avgTaskSuccessScore)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
-      <Card className="bg-card/85 shadow-sm">
-        <CardHeader>
-          <CardTitle>{t("Recent runs", "最近运行")}</CardTitle>
-          <CardDescription>{t("Runs from all batches. Open a run to inspect the answer and tool calls.", "包含所有批次。打开运行详情可查看回答和工具调用。")}</CardDescription>
-        </CardHeader>
-        <CardContent className="overflow-x-auto">
-          {payload.recentRuns.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("No runs yet.", "暂无运行记录。")}</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("Run", "运行记录")}</TableHead>
-                  <TableHead>{t("Mode", "运行模式")}</TableHead>
-                  <TableHead className="text-right">{t("Score", "得分")}</TableHead>
-                  <TableHead className="text-right">{t("Latency", "耗时")}</TableHead>
-                  <TableHead className="text-right">{t("Details", "详情")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {payload.recentRuns.map((row) => (
-                  <TableRow key={row.id}>
-                    <TableCell className="max-w-[220px]">
-                      <div className="truncate font-medium">{row.name}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {row.provider ?? (payload.storage.target === "none" ? t("Sample", "示例") : t("Unknown provider", "未知服务商"))} · {dateFormatter.format(new Date(row.createdAt))} UTC
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="capitalize">
-                        {row.mode === "baseline" ? t("Single agent", "单代理") : t("Draft and verify", "草稿加校验")}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatPct(row.taskSuccessScore)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{formatMs(row.latencyMs)}</TableCell>
-                    <TableCell className="text-right">
-                      {payload.storage.target === "none" ? t("Sample", "示例") : (
-                        <Button asChild size="sm" variant="ghost">
-                          <Link href={`/runs/${encodeURIComponent(row.id)}`}>{t("View run", "查看详情")}</Link>
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
+    <Panel title={t("Per task", "每题均值")} actions={
+      <div className={styles.legend}>
+        <span><i />{names.baseline} · {baseline?.runCount ?? 0}</span>
+        <span><i />{names.draft_verifier} · {draft?.runCount ?? 0}</span>
+      </div>
+    }>
+      <div className={styles.measures}>
+        {metrics.map(({ key, name, format }) => {
+          const scoresBlocked = key === "avgTaskSuccessScore" &&
+            data.pairs.some(p => p.issues.includes("scoring"));
+          const a = scoresBlocked ? null : baseline?.[key];
+          const b = scoresBlocked ? null : draft?.[key];
+          const max = key === "avgTaskSuccessScore" ? 1 : Math.max(a ?? 0, b ?? 0) || 1;
+          const paired = key === "avgTaskSuccessScore" ? data.comparable : data.verification.status !== "FAIL";
+          const delta = !paired || a == null || b == null ? null :
+            key === "avgTaskSuccessScore" ? signed(100 * (b - a)) + t(" pp", " 个百分点") :
+            a > 0 ? signed(100 * (b - a) / a) + "%" : null;
+          return (
+            <div className={styles.measure} key={key}>
+              <strong>{name}</strong>
+              <div>
+                {[a, b].map((n, index) => (
+                  <div key={index}>
+                    <span className="sr-only">{index ? names.draft_verifier : names.baseline}</span>
+                    <span><i style={{ width: (n ?? 0) * 100 / max + "%" }} /></span>
+                    {n == null ? "—" : format(n)}
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+              </div>
+              <b>{delta ?? "—"}</b>
+            </div>
+          );
+        })}
+      </div>
+      <p className="ev-foot">{data.verification.status === "FAIL"
+        ? t("Each column describes its own runs. No batch deltas are calculated.", "各组分别汇总已有记录，未计算批次差值。")
+        : t(`Changes use the ${names.baseline.toLowerCase()} as baseline. Estimates exclude judging.`, `变化量以${names.baseline}为基线。估算费用不含裁判。`)}</p>
+    </Panel>
   );
 }
 
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  hint,
-}: {
-  icon: typeof Gauge;
-  label: string;
-  value: string;
-  hint: string;
-}) {
+function routeLabels(t: ReturnType<typeof translate>): Record<TurnRoute, string> {
+  return {
+    small: t("Small model directly", "小模型直答"),
+    large: t("Large model directly", "大模型直答"),
+    review: t("Second-pass review", "二次校验"),
+    rescue: t("Large model after quality check", "质检后大模型重答"),
+    direct: t("Skipped review", "跳过校验"),
+    accepted: t("Accepted after review", "校验后采纳"),
+    rewrite: t("Rewritten", "校验后改写"),
+    failed: t("Failed", "执行失败"),
+    unknown: t("Unrecorded", "未记录"),
+  };
+}
+
+function Routing({ runs }: { runs: ReportRun[] }) {
+  const { t } = useLocale();
+  const { counts, total, largeTurns, largeRate } = routeCounts(runs);
+  const routed = runs.some(r => r.routingPolicy === "difficulty");
+  const guarded = runs.some(r => r.qualityGate);
+  const capable = runs.some(r => r.capabilityRouting);
+  const experimental = runs.filter(r => r.mode === "draft_verifier");
+  const riskCount = experimental.every(r => r.finalRiskTurns)
+    ? experimental.reduce((sum, r) => sum + (r.finalRiskTurns?.length ?? 0), 0) : null;
+  const checks = runs.reduce((sum, run) => sum + (run.qualityChecks ?? 0), 0);
+  const rescueMs = runs.reduce((sum, run) => sum + (run.rescueMs ?? 0), 0);
+  const labels = routeLabels(t);
+  const paths = capable ? ["small", "large", "rescue"]
+    : routed ? ["small", "large", "review", ...(guarded ? ["rescue"] : [])] : ["direct", "accepted", "rewrite"];
+  const keys = (Object.keys(counts) as TurnRoute[]).filter(k => paths.includes(k) || counts[k]);
   return (
-    <Card size="sm" className="bg-card/85 shadow-sm">
-      <CardContent className="grid gap-3 pt-6">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            {label}
-          </span>
-          <span className="flex size-9 items-center justify-center rounded-lg border border-primary/15 bg-primary/8 text-primary">
-            <Icon className="size-4" aria-hidden="true" />
-          </span>
+    <Panel title={routed ? t("Which model answered?", "各轮如何分配？") : t("What happened to each draft?", "草稿如何处理？")}>
+      {!total ? <p className={styles.blank}>{routed ? t("No routed turns recorded.", "没有路由记录。") : t("No draft turns recorded.", "没有草稿轮次记录。")}</p> : (
+        <div className={styles.routing}>
+          <p><b>{largeTurns} / {total}</b> {routed ? t("turns used the large model", "轮有大模型介入") : t("turns reviewed", "轮确认送审")}</p>
+          <div className={styles.stack} aria-hidden>
+            {keys.map(k => <i key={k} data-route={k} style={{ width: pct(counts[k] / total) }} />)}
+          </div>
+          {keys.map(k => <div className={styles.route} key={k}>
+            <i data-route={k} />{labels[k]}<strong>{counts[k]}</strong><span>{pct(counts[k] / total)}</span>
+          </div>)}
+          {routed ? <p className="ev-muted">
+            {t("Large model involvement", "大模型介入率")} {largeRate == null ? "—" : pct(largeRate)}
+            {capable ? t(
+              `. Checked ${checks} initial answers. Large-model retries took ${seconds(rescueMs)} in total. Each turn counts once. Final answers flagged · ${riskCount ?? "—"}`,
+              `。首答质检 ${checks} 轮，大模型重答累计 ${seconds(rescueMs)}。每轮最多计一次介入。最终回答仍有风险的轮次为 ${riskCount ?? "—"}。`,
+            ) : guarded ? t(
+              `. Checked ${checks} answers. Large-model retries took ${seconds(rescueMs)} in total. Each turn counts once.`,
+              `。共质检 ${checks} 次，大模型重答累计 ${seconds(rescueMs)}。每轮最多计一次介入。`,
+            ) : t(", including direct answers and reviews.", "，包含大模型直答和二次校验。")}
+          </p> : !counts.unknown && <p className="ev-muted">
+            {t("Draft acceptance", "草稿采纳率")} {pct((counts.direct + counts.accepted) / total)}
+            {t(", including drafts approved after review.", "，包含送审后原样通过的轮次。")}
+          </p>}
         </div>
-        <div>
-          <div className="text-2xl font-semibold tracking-tight">{value}</div>
-          <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
+      )}
+    </Panel>
+  );
+}
+
+function Evidence({ data, runs }: { data: DashboardPayload; runs: ReportRun[] }) {
+  const { t, locale } = useLocale();
+  const { baseline, draft_verifier: draft } = data.comparison;
+  const { largeRate: rate } = routeCounts(runs);
+  const routed = data.selected?.routingPolicy === "difficulty";
+  const names = workflowNames(t, data.selected?.routingPolicy, data.selected?.qualityGate, data.selected?.capabilityRouting);
+  const live = data.comparable && cleanLiveEvidence(runs);
+  const score = live && data.scoreEffect ? data.scoreEffect.mean : null;
+  const timed = data.verification.status !== "FAIL" && runs.every(r =>
+    r.provider === "openai" || r.provider === "siliconflow" || r.provider === "local");
+  const latency = timed && baseline?.avgLatencyMs && draft ? 1 - draft.avgLatencyMs / baseline.avgLatencyMs : null;
+  const targets: [string, string, string, boolean | null][] = [
+    [t("Mean latency", "平均耗时"), "−25%", latency == null ? t("Live timing needed", "待在线计时") : signed(-latency * 100) + "%", latency == null ? null : latency >= 0.25],
+    [t("Inference cost", "推理费用"), "−35%", t("Needs billing data", "待核对账单"), null],
+    [t("Context tokens", "上下文 Token"), "−40%", t("Needs context-only counts", "待单独计量上下文"), null],
+    [routed ? t("Large model involvement", "大模型介入率") : t("Verifier involvement", "校验介入率"), "≤ 50%", rate == null ? "—" : pct(rate), rate == null || !timed ? null : rate <= 0.5],
+    [t("Mean score change", "平均分差"), "≥ −3 " + t("pp", "个百分点"), score == null ? t("Needs paired judge scores", "待核对配对评分") : signed(score * 100) + t(" pp", " 个百分点"), score == null ? null : score >= -0.03],
+    [t("Human–judge agreement", "人机评审一致率"), "≥ 85%", t("Needs independent ratings", "待独立人工复核"), null],
+  ];
+  const categories = [...new Set(runs.map(r => r.category))];
+  const profiles = new Map(runs.map(r => [JSON.stringify(r.modelProfile), r.modelProfile]));
+  return (
+    <details className={"ev-panel " + styles.details}>
+      <summary>{t("Release criteria and evidence", "上线目标与评测依据")} <span>{t("6 checks", "6 项检查")}</span></summary>
+      <div className="ev-scroll">
+        <table>
+          <thead><tr>{[t("Metric", "指标"), t("Target", "目标"), t("Observed", "当前证据"), t("Status", "状态")].map(h => <th key={h}>{h}</th>)}</tr></thead>
+          <tbody>{targets.map(([name, target, observed, ok]) => (
+            <tr key={name}><td>{name}</td><td>{target}</td><td>{observed}</td>
+              <td>{ok == null ? <Tag>{t("Open", "待验证")}</Tag> : ok ? <Tag tone="good">{t("Met", "达到")}</Tag> : <Tag tone="bad">{t("Missed", "未达到")}</Tag>}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <p className="ev-foot">{t("The workflow check covers paired quality and speed. Release also needs billing, context and human review evidence. Simulations leave all six checks open.",
+        "工作流对照只检查配对质量和速度。上线还需账单、上下文用量和人工复核证据。模拟批次的六项目标均保留为待验证。")}</p>
+      <div className="ev-scroll">
+        <table>
+          <thead><tr><th>{t("Tool errors / calls", "工具错误 / 调用")}</th><th>{names.baseline}</th><th>{names.draft_verifier}</th></tr></thead>
+          <tbody>{categories.map(category => <tr key={category}><td>{formatCategory(category, locale)}</td>
+            {["baseline", "draft_verifier"].map(mode => {
+              const group = runs.filter(r => r.category === category && r.mode === mode);
+              return <td key={mode}>{!group.length || group.some(r => r.toolErrorCount == null || r.toolCallCount == null) ? "—" :
+                group.reduce((n, r) => n + r.toolErrorCount!, 0) + " / " + group.reduce((n, r) => n + r.toolCallCount!, 0)}</td>;
+            })}</tr>)}</tbody>
+        </table>
+      </div>
+      <div className="ev-foot">
+        <p>{t("Batch", "批次")} · {data.batchLabel}</p>
+        {runs[0]?.routerVersion && <p>{t("Router version", "路由版本")} · {runs[0].routerVersion}</p>}
+        {runs[0]?.toolPolicy && <p>{t("Tool policy", "工具策略")} · {runs[0].toolPolicy === "advisory"
+          ? t("Verifier decides whether to use suggested tools", "由大模型判断是否采用工具建议")
+          : t("Request the tools proposed by the draft", "按草稿建议请求工具")}</p>}
+        {[...profiles].map(([key, profile]) => {
+          if (!profile) return null;
+          return <p key={key}>
+            {baseline && names.baseline + " · " + profile.baseline}
+            {draft && (routed
+              ? "　" + t("Small / large", "小模型 / 大模型") + " · " + profile.draft + " / " + profile.verifier
+              : "　" + t("Draft → verifier", "起草 → 校验") + " · " + profile.draft + " → " + profile.verifier)}
+            {runs.some(r => r.method === "llm_judge") && "　" + t("Judge", "裁判") + " · " + profile.judge}</p>;
+        })}
+      </div>
+    </details>
+  );
+}
+
+export function AnalyticsDashboard({ payload: data }: { payload: DashboardPayload }) {
+  const { locale, t } = useLocale();
+  const router = useRouter();
+  const { batches, selected, overview, verification, singleMode, storage, pairs } = data;
+  const names = workflowNames(t, selected?.routingPolicy, selected?.qualityGate, selected?.capabilityRouting);
+  const demo = data.source === "demo" || data.source === "unavailable";
+  const runs = pairs.flatMap(p => p.runs);
+  const date = new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-GB", {
+    dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
+  });
+  const sample = t("Lab Sim sample · Not saved", "Lab Sim 示例 · 未保存");
+  const methods = new Set(runs.map(r => r.method));
+  const scoring = methods.size > 1 ? t("Mixed scoring", "混合评分") : methods.has("llm_judge")
+    ? t("Model judge", "模型裁判") : methods.has("heuristic") ? t("Rule scoring", "规则评分")
+    : methods.has("fallback") ? t("Judge fallback", "裁判回退") : t("Scoring unknown", "评分方式不明");
+  const singleComplete = singleMode && !overview.failed && selected?.count === selected?.expected &&
+    pairs.every(pair => pair.runs.length === 1 && !pair.issues.includes("unmatched"));
+  const effect = data.scoreEffect;
+  return (
+    <div className={"ev " + styles.report}>
+      <div className="ev-heading">
+        <h1>{t("Workflow results", "工作流评测结果")}</h1>
+        <div className="ev-row ev-wrap">
+          {selected && <Action onClick={() => exportReport(data)}><Download size={15} />{t("Export JSON", "导出 JSON")}</Action>}
+          <Link className="ev-btn ev-primary" href="/benchmark"><Plus size={16} />{t("New batch", "新建批测")}</Link>
         </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function ChartCard({
-  title,
-  description,
-  children,
-  className,
-  contentClassName,
-}: {
-  title: string;
-  description: string;
-  children: ReactNode;
-  className?: string;
-  contentClassName?: string;
-}) {
-  return (
-    <Card className={cn("bg-card/85 shadow-sm", className)}>
-      <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent className={cn("h-72", contentClassName)}>{children}</CardContent>
-    </Card>
-  );
-}
-
-function EmptyChart({ message }: { message: string }) {
-  return (
-    <div className="flex h-full min-h-[12rem] items-center justify-center rounded-lg border border-dashed border-border bg-muted/30 px-4 text-center text-sm text-muted-foreground">
-      {message}
+      </div>
+      <div className={styles.scope}>
+        {demo ? <span><FlaskConical size={16} />{sample}</span> : batches.length > 0 && (
+          <Pick aria-label={t("Saved batch", "已保存批次")} value={selected?.href ?? ""} onPick={href => router.push(href)}>
+            {!selected && <option value="" disabled>{t("Choose a batch", "选择批次")}</option>}
+            {batches.map(b => <option key={b.href} value={b.href}>
+              {date.format(new Date(b.createdAt))} UTC · {b.provider ?? "—"} · {b.routingPolicy === "difficulty" && workflowNames(t, b.routingPolicy, b.qualityGate, b.capabilityRouting).draft_verifier + " · "}{b.language?.toUpperCase() ?? "—"} · {b.count}/{b.expected ?? "?"} · {(b.benchmarkId ?? b.href).slice(-7)}
+            </option>)}
+          </Pick>
+        )}
+        {selected && <span>{demo ? "" : storage.label + " · "}{scoring} · {t("Runs", "运行")} {overview.totalRuns}/{selected.expected ?? "—"} · {t("Failed", "失败")} {overview.failed}
+          {runs.some(r => r.toolCallCount) && " · " + t("Tool errors", "工具错误率") + " " + pct(overview.toolErrorRate)}
+        </span>}
+      </div>
+      {data.databaseMessage && <p role="alert">{t("Database unavailable. ", "数据库不可用。")}{data.databaseMessage}</p>}
+      {storage.ephemeral && <p role="alert">{storage.message}</p>}
+      {!selected || data.missing ? (
+        <Panel title={t("Batch unavailable", "无法定位批次")}>
+          <p className={styles.blank}>{t("This link does not identify a unique result in the latest 250 records. Choose a saved batch or ", "此链接无法从最近 250 条记录中唯一定位结果。请选择已保存批次，或")}
+            <Link href="/dashboard" className="ev-link">{t("open the latest results", "打开最新结果")}<ArrowRight size={14} /></Link></p>
+        </Panel>
+      ) : <>
+        <section className={styles.verdict}>
+          <Tag tone={singleMode ? "neutral" : verification.status === "PASS" ? "good" : verification.status === "FAIL" ? "bad" : "warn"}>
+            {singleMode ? t("Single workflow", "单组运行") : verification.status}
+          </Tag>
+          <div>
+            <strong>{singleMode ? singleComplete ? t("Run complete", "运行完成") : t("Check the run records", "请核对运行记录") : verification.title}</strong>
+            {effect && <p>
+              {t(
+                `With ${names.draft_verifier.toLowerCase()}, scores rose on ${effect.improved} tasks, fell on ${effect.declined} and tied on ${effect.unchanged}.`,
+                `${names.draft_verifier}组有 ${effect.improved} 题得分上升、${effect.declined} 题下降、${effect.unchanged} 题持平。`,
+              )}{" "}
+              {effect.interval95
+                ? t("Paired 95% interval for the mean change", "平均分差的配对 95% 区间") + " " +
+                  effect.interval95.map(v => signed(v * 100)).join(" ~ ") + t(" pp", " 个百分点")
+                : t("One pair only.", "仅有一对样本。")}
+            </p>}
+            <p>{singleMode ? t("Run both workflows on the same tasks to compare scores and latency.", "请对同一批题运行两种工作流，再比较得分和耗时。") : data.productInsight}</p>
+            {singleMode && selected.provider === "lab_sim" && <p>{t("Lab Sim estimates timing, usage and cost.", "Lab Sim 的时延、用量和费用均为估算值。")}</p>}
+            {selected.language && locale !== selected.language && <p>{t("Recorded in Chinese. Switch languages before rerunning the original prompts.", "此批次为英文。复测原题前，请切换至英文。")}</p>}
+          </div>
+        </section>
+        <div className={styles.panels}><ModeComparison data={data} /><Routing runs={runs} /></div>
+        <Evidence data={data} runs={runs} />
+        <TaskReview pairs={pairs} demo={demo} single={singleMode} labels={routeLabels(t)} routingPolicy={selected.routingPolicy} qualityGate={selected.qualityGate} capabilityRouting={selected.capabilityRouting} />
+      </>}
+      {data.recentRuns.length > 0 && <details className={"ev-panel " + styles.details}>
+        <summary><History size={16} />{t("Recent runs across batches", "跨批次最近运行")}</summary>
+        {data.recentRuns.map(row => <Link key={row.id} prefetch={false} className={styles.recent} href={"/runs/" + encodeURIComponent(row.id)}>
+          <span>{row.name} · {workflowNames(t, row.routingPolicy, row.qualityGate, row.capabilityRouting)[row.mode]}</span>
+          <span>{row.provider} · {date.format(new Date(row.createdAt))} UTC · {row.failed ? t("Failed", "失败")
+            : row.judgeControlsPassed === false ? t("Needs review", "待复核") : pct(row.taskSuccessScore)}</span><ArrowRight size={14} />
+        </Link>)}
+      </details>}
     </div>
   );
 }
-
-function ChartViewport({
-  children,
-}: {
-  children: (size: { width: number; height: number }) => ReactNode;
-}) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
-
-  useEffect(() => {
-    const element = containerRef.current;
-    if (!element) {
-      return;
-    }
-
-    const observer = new ResizeObserver(([entry]) => {
-      const width = Math.floor(entry.contentRect.width);
-      const height = Math.floor(entry.contentRect.height);
-
-      if (width <= 0 || height <= 0) {
-        return;
-      }
-
-      setSize((current) =>
-        current?.width === width && current.height === height ? current : { width, height },
-      );
-    });
-
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div ref={containerRef} className="h-full min-h-0 w-full min-w-0">
-      {size ? children(size) : <Skeleton className="h-full w-full min-h-[220px]" />}
-    </div>
-  );
-}
-
-function formatMs(ms: number) {
-  if (ms >= 1000) {
-    return `${(ms / 1000).toFixed(1)} s`;
-  }
-
-  return `${Math.round(ms)} ms`;
-}
-
-function formatPct(fraction: number) {
-  return `${Math.round(fraction * 100)}%`;
-}
-
-const tooltipStyle = {
-  background: "var(--popover)",
-  border: "1px solid var(--border)",
-  borderRadius: 8,
-  color: "var(--popover-foreground)",
-};

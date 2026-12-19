@@ -1,0 +1,29 @@
+{
+  "frozenAt": "2026-12-19T09:40:16.182Z",
+  "versions": {
+    "src/lib/agents/capability-router.ts": "fa9a13f6546b66d2d0a89e6e3a0c87546e5b3e072e97e051df64cbf4cb97e6a3",
+    "src/lib/agents/answer-checks.ts": "2594a9211804116b8dd6ea7c099038b0eb2d72c810f566739d971ad996d09951",
+    "src/lib/agents/checked-answer.ts": "bad19bb175f55123a98f577f0e23eafbec90cf0c08b4fedc305ae9779909c375",
+    "src/lib/agents/quality-rescue.ts": "ddfcca84085d37b463ed1292a8e7fad2b56f331f9746454081c979c3cbdd1f29",
+    "src/lib/agents/difficulty-router.ts": "869d0143952abe55ec6d25fcd17d8af8fdc3128e1ff874171e1ba77343bf23cc",
+    "src/lib/agents/quality-gate.ts": "94c4d79f7ecd745012bd56d21d7b76a51060edb731f78c3e986a87c59752aeac",
+    "src/lib/agents/baseline-agent.ts": "b40092676e3a7440f8cd9e8e0fa9774ab056bc1dd70e92f8a00742ed80543a1c",
+    "src/lib/agents/draft-verifier-agent.ts": "9f449ddccc6000a90a7c78bf175d3301974cd00c203223bfa085c766290db457",
+    "src/lib/benchmark/runner.ts": "199d62cbf108ce634e404be0da3cb266a32f538deec0f13fe6621ef452480e00",
+    "src/lib/benchmark/holdout.ts": "d87a0c075e65bdec668d6a490ad21ee4c8b35a3a83f841affeee08f9a611f5f9"
+  },
+  "plan": {
+    "tasks": 10,
+    "turns": 10,
+    "checkpointsPerTask": 2,
+    "order": "Rotate the six permutations in trialOrders",
+    "repeat": 1,
+    "blindReviews": 2,
+    "qualityMargin": -0.03,
+    "latencySavingsGoal": 0.25,
+    "priceSavingsGoal": 0.35,
+    "largeShareCeiling": 0.5,
+    "smallRate": 0.2,
+    "outputMultiplier": 4
+  }
+}

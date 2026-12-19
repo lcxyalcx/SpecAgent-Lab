@@ -1,0 +1,6885 @@
+{
+  "batch": "bench_ab23bc60-fffa-4797-89d7-91e1921708e3",
+  "datasetSha256": "3ac86d476c8299cc4b909801e98aeb342ac68eecdb5d30fa674fa86e079060be",
+  "router": "capability-v1+answer-checks-v1",
+  "models": {
+    "baseline": "Qwen3-4B-Instruct-2507-Q4_K_M",
+    "draft": "Qwen3-0.6B-Q8_0",
+    "verifier": "Qwen3-4B-Instruct-2507-Q4_K_M",
+    "judge": "Qwen3-1.7B-Q8_0"
+  },
+  "start": "2026-12-19T09:49:01.620Z",
+  "finish": "2026-12-19T09:50:54.781Z",
+  "controls": {
+    "passed": false,
+    "positive": 1,
+    "negative": 1
+  },
+  "fields": {
+    "calls": [
+      "role",
+      "completedSteps",
+      "inputTokens",
+      "outputTokens",
+      "ms",
+      "success",
+      "truncated"
+    ],
+    "power": [
+      "unixMs",
+      "watts"
+    ],
+    "weighted": "largeIn + 4*largeOut + 0.2*(smallIn + 4*smallOut)",
+    "review": [
+      "task",
+      "continuity",
+      "accuracy",
+      "actionability",
+      "responsiveness",
+      "checkpoint1",
+      "checkpoint2"
+    ]
+  },
+  "metrics": {
+    "baseline": {
+      "tasks": 5,
+      "turns": 50,
+      "failedTurns": 0,
+      "failedCalls": 0,
+      "truncated": 0,
+      "fallbacks": 0,
+      "tools": 0,
+      "toolErrors": 0,
+      "latencyMs": 32230,
+      "meanTurnMs": 644.6,
+      "p95TurnMs": 939,
+      "smallDirectTurns": 0,
+      "largeDirectTurns": 0,
+      "draftTurns": 0,
+      "smallTurns": 0,
+      "largeTurns": 50,
+      "rewrites": 0,
+      "metered": true,
+      "qualityGate": {
+        "checkedTurns": 0,
+        "escalatedTurns": 0,
+        "reasons": {},
+        "checkedMs": 0,
+        "rejectedCandidateMs": 0,
+        "rescueMs": 0,
+        "escalatedTurnMs": 0,
+        "rejectedUsage": null
+      },
+      "active": {
+        "calls": 50,
+        "completedSteps": 50,
+        "inputTokens": 43238,
+        "outputTokens": 2382,
+        "cachedInputTokens": 0,
+        "costUsd": null,
+        "unpricedCalls": 50
+      },
+      "wh": 1.1617416402777778,
+      "weighted": 52766
+    },
+    "previous": {
+      "tasks": 5,
+      "turns": 50,
+      "failedTurns": 0,
+      "failedCalls": 0,
+      "truncated": 0,
+      "fallbacks": 0,
+      "tools": 0,
+      "toolErrors": 0,
+      "latencyMs": 31677,
+      "meanTurnMs": 633.54,
+      "p95TurnMs": 931,
+      "smallDirectTurns": 28,
+      "largeDirectTurns": 21,
+      "draftTurns": 1,
+      "smallTurns": 29,
+      "largeTurns": 42,
+      "rewrites": 0,
+      "metered": true,
+      "qualityGate": {
+        "checkedTurns": 29,
+        "escalatedTurns": 20,
+        "reasons": {
+          "weak_relevance": 8,
+          "repeated_answer": 12
+        },
+        "checkedMs": 15.309099999974933,
+        "rejectedCandidateMs": 3327.3501000000215,
+        "rescueMs": 11751.070500000027,
+        "escalatedTurnMs": 15086,
+        "rejectedUsage": {
+          "calls": 20,
+          "completedSteps": 20,
+          "inputTokens": 17547,
+          "outputTokens": 582,
+          "cachedInputTokens": 0,
+          "costUsd": null,
+          "unpricedCalls": 20
+        }
+      },
+      "active": {
+        "calls": 71,
+        "completedSteps": 71,
+        "inputTokens": 60228,
+        "outputTokens": 2826,
+        "cachedInputTokens": 0,
+        "costUsd": null,
+        "unpricedCalls": 71
+      },
+      "wh": 1.1056860625000002,
+      "weighted": 48849.600000000006
+    },
+    "capability": {
+      "tasks": 5,
+      "turns": 50,
+      "failedTurns": 0,
+      "failedCalls": 0,
+      "truncated": 0,
+      "fallbacks": 0,
+      "tools": 0,
+      "toolErrors": 0,
+      "latencyMs": 35732,
+      "meanTurnMs": 714.64,
+      "p95TurnMs": 1490,
+      "smallDirectTurns": 1,
+      "largeDirectTurns": 49,
+      "draftTurns": 0,
+      "smallTurns": 1,
+      "largeTurns": 49,
+      "rewrites": 0,
+      "metered": true,
+      "qualityGate": {
+        "checkedTurns": 50,
+        "escalatedTurns": 5,
+        "reasons": {
+          "weak_relevance": 5
+        },
+        "byInitialModel": {
+          "small": {
+            "checkedTurns": 1,
+            "escalatedTurns": 0,
+            "finalRiskTurns": 0,
+            "rescueMs": 0,
+            "rejectedUsage": null,
+            "rescueUsage": null
+          },
+          "large": {
+            "checkedTurns": 49,
+            "escalatedTurns": 5,
+            "finalRiskTurns": 4,
+            "rescueMs": 3671.0252000000146,
+            "rejectedUsage": {
+              "calls": 5,
+              "completedSteps": 5,
+              "inputTokens": 5767,
+              "outputTokens": 249,
+              "cachedInputTokens": 0,
+              "costUsd": null,
+              "unpricedCalls": 5
+            },
+            "rescueUsage": {
+              "calls": 5,
+              "completedSteps": 5,
+              "inputTokens": 5907,
+              "outputTokens": 251,
+              "cachedInputTokens": 0,
+              "costUsd": null,
+              "unpricedCalls": 5
+            }
+          }
+        },
+        "recheckedTurns": 5,
+        "finalRiskTurns": 4,
+        "finalReasons": {
+          "weak_relevance": 4
+        },
+        "checkedMs": 17.72540000003937,
+        "rejectedCandidateMs": 3637.7038000000175,
+        "rescueMs": 3671.0252000000146,
+        "escalatedTurnMs": 7312,
+        "rejectedUsage": {
+          "calls": 5,
+          "completedSteps": 5,
+          "inputTokens": 5767,
+          "outputTokens": 249,
+          "cachedInputTokens": 0,
+          "costUsd": null,
+          "unpricedCalls": 5
+        }
+      },
+      "active": {
+        "calls": 55,
+        "completedSteps": 55,
+        "inputTokens": 49211,
+        "outputTokens": 2663,
+        "cachedInputTokens": 0,
+        "costUsd": null,
+        "unpricedCalls": 55
+      },
+      "wh": 1.2967959083333334,
+      "weighted": 58946.2
+    }
+  },
+  "intervals": {
+    "baseline": {
+      "taskMs": [
+        300.6,
+        1140.6
+      ],
+      "weighted": [
+        279.08000000000027,
+        2461.4
+      ]
+    },
+    "previous": {
+      "taskMs": [
+        -40.2,
+        1639
+      ],
+      "weighted": [
+        418.1600000000002,
+        3620.4800000000005
+      ]
+    }
+  },
+  "comparison": {
+    "tasks": 5,
+    "measured": true,
+    "calibrated": false,
+    "arms": {
+      "baseline": "baseline",
+      "difficulty": "quality-v1",
+      "quality": "capability"
+    },
+    "inference": {
+      "calls": 176,
+      "completedSteps": 176,
+      "inputTokens": 152677,
+      "outputTokens": 7871,
+      "cachedInputTokens": 0,
+      "costUsd": null,
+      "unpricedCalls": 176
+    },
+    "judges": {
+      "calls": 15,
+      "completedSteps": 15,
+      "inputTokens": 18816,
+      "outputTokens": 1460,
+      "cachedInputTokens": 0,
+      "costUsd": null,
+      "unpricedCalls": 15
+    },
+    "vsDifficulty": {
+      "latencySaving": -0.1280108596142311,
+      "latencyDeltaMsPerTaskInterval": [
+        -40.2,
+        1639
+      ],
+      "costSaving": null,
+      "qualityDelta": null,
+      "qualityDeltaInterval": null
+    },
+    "scenarios": [
+      {
+        "smallRate": 0,
+        "outputMultiplier": 4,
+        "baseline": 52766,
+        "difficulty": 43179,
+        "quality": 58717,
+        "savingVsBaseline": -0.11278095743471184,
+        "savingVsDifficulty": -0.35985085342411827
+      },
+      {
+        "smallRate": 0.2,
+        "outputMultiplier": 4,
+        "baseline": 52766,
+        "difficulty": 48849.59999999999,
+        "quality": 58946.2,
+        "savingVsBaseline": -0.11712466360914209,
+        "savingVsDifficulty": -0.2066874651993058
+      },
+      {
+        "smallRate": 0.5,
+        "outputMultiplier": 4,
+        "baseline": 52766,
+        "difficulty": 57355.5,
+        "quality": 59290,
+        "savingVsBaseline": -0.12364022287078802,
+        "savingVsDifficulty": -0.033728238791397525
+      }
+    ]
+  },
+  "review": {
+    "grades": [
+      {
+        "id": "holdout-3ac86d476c82-01",
+        "reviews": [
+          {
+            "order": [
+              "baseline",
+              "capability",
+              "previous"
+            ],
+            "scores": {
+              "baseline": [
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2
+              ],
+              "capability": [
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2
+              ],
+              "previous": [
+                1,
+                0,
+                0,
+                0,
+                1,
+                2,
+                0
+              ]
+            }
+          },
+          {
+            "order": [
+              "capability",
+              "previous",
+              "baseline"
+            ],
+            "scores": {
+              "capability": [
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2
+              ],
+              "previous": [
+                1,
+                0,
+                1,
+                1,
+                1,
+                2,
+                1
+              ],
+              "baseline": [
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2
+              ]
+            }
+          }
+        ],
+        "points": {
+          "baseline": 10,
+          "previous": 3,
+          "capability": 10
+        }
+      },
+      {
+        "id": "holdout-3ac86d476c82-02",
+        "reviews": [
+          {
+            "order": [
+              "baseline",
+              "capability",
+              "previous"
+            ],
+            "scores": {
+              "baseline": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                2
+              ],
+              "capability": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                2
+              ],
+              "previous": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                2
+              ]
+            }
+          },
+          {
+            "order": [
+              "capability",
+              "previous",
+              "baseline"
+            ],
+            "scores": {
+              "capability": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                2
+              ],
+              "previous": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                2
+              ],
+              "baseline": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                2
+              ]
+            }
+          }
+        ],
+        "points": {
+          "baseline": 5,
+          "previous": 5,
+          "capability": 5
+        }
+      },
+      {
+        "id": "holdout-3ac86d476c82-03",
+        "reviews": [
+          {
+            "order": [
+              "previous",
+              "baseline",
+              "capability"
+            ],
+            "scores": {
+              "previous": [
+                2,
+                2,
+                2,
+                2,
+                1,
+                2,
+                2
+              ],
+              "baseline": [
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2
+              ],
+              "capability": [
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2
+              ]
+            }
+          },
+          {
+            "order": [
+              "baseline",
+              "capability",
+              "previous"
+            ],
+            "scores": {
+              "baseline": [
+                1,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2
+              ],
+              "capability": [
+                1,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2
+              ],
+              "previous": [
+                1,
+                2,
+                2,
+                2,
+                1,
+                2,
+                2
+              ]
+            }
+          }
+        ],
+        "points": {
+          "baseline": 9.5,
+          "previous": 8.5,
+          "capability": 9.5
+        }
+      },
+      {
+        "id": "holdout-3ac86d476c82-04",
+        "reviews": [
+          {
+            "order": [
+              "previous",
+              "capability",
+              "baseline"
+            ],
+            "scores": {
+              "previous": [
+                1,
+                0,
+                0,
+                1,
+                1,
+                2,
+                1
+              ],
+              "capability": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                2,
+                2
+              ],
+              "baseline": [
+                1,
+                1,
+                1,
+                2,
+                2,
+                2,
+                2
+              ]
+            }
+          },
+          {
+            "order": [
+              "capability",
+              "baseline",
+              "previous"
+            ],
+            "scores": {
+              "capability": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                2,
+                1
+              ],
+              "baseline": [
+                1,
+                2,
+                1,
+                2,
+                2,
+                2,
+                2
+              ],
+              "previous": [
+                1,
+                0,
+                0,
+                1,
+                1,
+                2,
+                1
+              ]
+            }
+          }
+        ],
+        "points": {
+          "baseline": 7.5,
+          "previous": 3,
+          "capability": 5
+        }
+      },
+      {
+        "id": "holdout-3ac86d476c82-05",
+        "reviews": [
+          {
+            "order": [
+              "baseline",
+              "previous",
+              "capability"
+            ],
+            "scores": {
+              "baseline": [
+                2,
+                2,
+                1,
+                2,
+                2,
+                2,
+                2
+              ],
+              "previous": [
+                2,
+                2,
+                1,
+                2,
+                1,
+                2,
+                2
+              ],
+              "capability": [
+                2,
+                2,
+                1,
+                2,
+                2,
+                2,
+                2
+              ]
+            }
+          },
+          {
+            "order": [
+              "previous",
+              "capability",
+              "baseline"
+            ],
+            "scores": {
+              "previous": [
+                2,
+                2,
+                1,
+                2,
+                1,
+                2,
+                2
+              ],
+              "capability": [
+                2,
+                2,
+                1,
+                2,
+                2,
+                2,
+                2
+              ],
+              "baseline": [
+                2,
+                2,
+                1,
+                2,
+                2,
+                2,
+                2
+              ]
+            }
+          }
+        ],
+        "points": {
+          "baseline": 9,
+          "previous": 8,
+          "capability": 9
+        }
+      }
+    ],
+    "summary": {
+      "baseline": {
+        "mean": 8.2,
+        "reviewerTotals": [
+          41,
+          41
+        ],
+        "checkpoints": 10,
+        "fullByBoth": 9,
+        "partialOrBetterByBoth": 10,
+        "checkpointMean": 1.9
+      },
+      "previous": {
+        "mean": 5.5,
+        "reviewerTotals": [
+          27,
+          28
+        ],
+        "checkpoints": 10,
+        "fullByBoth": 7,
+        "partialOrBetterByBoth": 9,
+        "checkpointMean": 1.65
+      },
+      "capability": {
+        "mean": 7.7,
+        "reviewerTotals": [
+          39,
+          38
+        ],
+        "checkpoints": 10,
+        "fullByBoth": 8,
+        "partialOrBetterByBoth": 10,
+        "checkpointMean": 1.85
+      }
+    },
+    "deltas": {
+      "baseline": {
+        "mean": -0.5,
+        "interval": [
+          -1.5,
+          0
+        ],
+        "better": 0,
+        "worse": 1
+      },
+      "previous": {
+        "mean": 2.2,
+        "interval": [
+          0.6,
+          4.6
+        ],
+        "better": 4,
+        "worse": 0
+      }
+    }
+  },
+  "tasks": [
+    {
+      "id": "holdout-3ac86d476c82-01",
+      "title": "在小镇等一班晚车",
+      "order": [
+        "baseline",
+        "quality-v1",
+        "capability"
+      ],
+      "answers": {
+        "baseline": {
+          "answers": [
+            "建议先去河边散步，活动腿部。河畔空气清新，适合放松。如果想休息，再前往茶馆喝茶，既能缓解疲劳，又能享受宁静氛围。这样安排既符合她想活动腿的需求，又兼顾了舒适与放松。",
+            "建议先去河边散步，经过石桥时停留拍照，然后折返，这样既能活动腿部，又不会单调。拍照后可顺路到茶馆休息，兼顾放松与趣味。",
+            "从车站出发，沿河步行至石桥，拍照留念后，继续前行进入小吃街，品尝当地美食，再从街口绕回车站。全程轻松自然，兼顾活动、拍照和味觉体验，避免单调，也方便返回。",
+            "从车站出发，沿河步行至石桥，拍照留念后折返，直接前往茶馆休息。这样既满足了活动腿部和拍照的需求，又避免了小吃街的喧闹，行程简洁自然，方便返回，兼顾舒适与趣味。",
+            "你可以告诉她：“妈，您走多慢都行，我全程都在，不着急，每一步都陪着您，轻松散步就好，我特别放心。”这样既表达关心，又让她安心，减轻她的紧张感。",
+            "让她自然地站在桥边，手里拿着一条小扇子或手帕，微微侧身看向桥下流水，配合轻松的语气，比如“看，水波在桥下轻轻晃”，这样既自然又生动，能拍出温馨、放松的瞬间。",
+            "给手机闹钟命名为“回程提醒”或“返程时间”，一看就知道是提醒回程，简单明了，避免遗忘。",
+            "既然茶馆歇业，建议改去车站里的候车厅。那里能坐着看河，安静舒适，适合放松腿部，也避免了前往茶馆的麻烦。既满足活动需求，又安全便捷，还能顺便欣赏风景，一举多得。",
+            "“妈，咱们走走停停，到河边看看桥，顺便歇会儿，就去候车厅坐坐，您想看啥就看啥，别急，我陪着您，轻松自在就好。”",
+            "“妈，咱们走走停停，到河边看看桥，顺便拍照留念，然后折返，直接去候车厅坐坐，您想看啥就看啥，别急，我陪着您，轻松自在就好。”"
+          ],
+          "tools": []
+        },
+        "previous": {
+          "answers": [
+            "建议先去河边散步，活动腿部。河畔空气清新，适合放松。如果想休息，再前往茶馆喝茶，既能缓解疲劳，又能享受宁静氛围。这样安排既符合她想活动腿的需求，又兼顾了舒适与放松。",
+            "建议沿河石桥拍照，既方便又不会感到单调。",
+            "从车站出发，沿河步行至石桥，拍照留念，然后穿过桥进入小吃街，品尝美食，最后从街口原路返回车站。全程轻松便捷，兼顾活动与体验，避免单调，符合她想拍照和活动腿的需求。",
+            "从车站出发，沿河步行至石桥拍照，然后原路返回，途中经过茶馆休息。这样既满足了拍照需求，又避免了小吃街的喧闹，同时轻松活动腿部，兼顾舒适与放松。",
+            "你可以告诉她：“妈，您走多慢都行，我全程陪着，不着急，每一步都认真看，拍照也慢慢来，轻松自在最重要。”这样既表达关心，又让她安心，不会觉得被催促。",
+            "建议让她在桥边自然地站着，或轻轻靠在桥栏上，微笑着看向河水或远处，这样既轻松又自然，能拍出温馨、放松的瞬间，符合她想拍照又不想费力的需求。",
+            "给手机闹钟命名为“回程提醒”即可，简单明了，一看就知道是提醒回程时间，避免遗忘，也符合你和妈妈一起出行的轻松氛围。",
+            "建议从车站出发，沿河步行至石桥拍照，然后原路返回，途中经过茶馆休息。",
+            "“妈，咱们走走停停，到桥边看看风景，顺便拍张照，然后就回候车厅坐会儿，您想聊啥就聊啥，别急，我陪着呢。”",
+            "Assistant 16: 建议从车站出发，沿河步行至石桥拍照，然后原路返回，途中经过茶馆休息。"
+          ],
+          "tools": []
+        },
+        "capability": {
+          "answers": [
+            "建议先去河边散步，活动腿部。河畔空气清新，适合放松。如果想休息，再前往茶馆喝茶，既能缓解疲劳，又能享受宁静氛围。这样安排既符合她想活动腿的需求，又兼顾了舒适与放松。",
+            "建议先去河边散步，经过石桥时停留拍照，然后折返，这样既能活动腿部，又不会单调。拍照后可顺路到茶馆休息，兼顾放松与趣味。",
+            "从车站出发，沿河步行至石桥，拍照留念后，继续前行进入小吃街，品尝当地美食，再从街口绕回车站。全程轻松自然，兼顾活动、拍照和味觉体验，避免单调，也方便返回。",
+            "从车站出发，沿河步行至石桥，拍照留念后折返，直接前往茶馆休息。这样既满足了活动腿部和拍照的需求，又避免了小吃街的喧闹，行程简洁自然，方便返回，兼顾舒适与趣味。",
+            "你可以告诉她：“妈，您走多慢都行，我全程都在，不着急，每一步都陪着您，轻松散步就好，我特别放心。”这样既表达关心，又让她安心，减轻她的紧张感。",
+            "让她自然地站在桥边，手里拿着一条小扇子或手帕，微微侧身看向桥下流水，配合轻松的语气，比如“看，水波在桥下轻轻晃”，这样既自然又生动，能拍出温馨、放松的瞬间。",
+            "给手机闹钟命名为“回程提醒”或“返程时间”，一看就知道是提醒回程，简单明了，避免遗忘。",
+            "既然茶馆歇业，建议改去车站里的候车厅。那里能坐着看河，安静舒适，适合放松腿部，也避免了前往茶馆的麻烦。既满足活动需求，又安全便捷，还能顺便欣赏风景，一举多得。",
+            "“妈，咱们走走停停，到河边看看桥，顺便歇会儿，就去候车厅坐坐，您想看啥就看啥，别急，我陪着您，轻松自在就好。”",
+            "“妈，咱们走走停停，到河边看看桥，顺便拍照留念，然后折返，直接去候车厅坐坐，您想看啥就看啥，别急，我陪着您，轻松自在就好。”"
+          ],
+          "tools": []
+        }
+      },
+      "timing": {
+        "baseline": {
+          "ms": 6895,
+          "wh": 0.24697041666666664,
+          "weighted": 11528,
+          "turns": [
+            {
+              "ms": 619,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  578,
+                  54,
+                  619,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 537,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  668,
+                  42,
+                  537,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 685,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  747,
+                  55,
+                  684,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 739,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  839,
+                  56,
+                  739,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 696,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  919,
+                  48,
+                  696,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 788,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  991,
+                  58,
+                  788,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 546,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  1086,
+                  31,
+                  545,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 790,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  1151,
+                  56,
+                  790,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 730,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  1240,
+                  47,
+                  730,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 765,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  1317,
+                  51,
+                  765,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "previous": {
+          "ms": 5828,
+          "wh": 0.19412756111111118,
+          "weighted": 9152.2,
+          "turns": [
+            {
+              "ms": 675,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  578,
+                  54,
+                  673,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 108,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [],
+                "candidateMs": 103.39960000000065,
+                "checkedMs": 4.436899999998786,
+                "rescueMs": 0,
+                "escalated": false
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  672,
+                  15,
+                  103,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 677,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  720,
+                  56,
+                  677,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 653,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  813,
+                  50,
+                  653,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 811,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "weak_relevance"
+                ],
+                "candidate": "从车站出发，沿河步行至石桥拍照，然后原路返回，途中经过茶馆休息。",
+                "candidateMs": 138.86239999999998,
+                "checkedMs": 0.6379000000015367,
+                "rescueMs": 671.5872999999992,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  891,
+                  24,
+                  139,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  887,
+                  50,
+                  671,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 859,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "weak_relevance"
+                ],
+                "candidate": "从车站出发，沿河步行至石桥拍照，然后原路返回，途中经过茶馆休息。",
+                "candidateMs": 165.3625000000011,
+                "checkedMs": 0.37410000000090804,
+                "rescueMs": 693.2111999999997,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  965,
+                  24,
+                  165,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  961,
+                  50,
+                  693,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 813,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "weak_relevance"
+                ],
+                "candidate": "<answer>\n从车站出发，沿河步行至石桥拍照，然后原路返回，途中经过茶馆休息。全程轻松便捷，兼顾活动腿部，避免单调，符合她想拍照和活动腿的需求。\n</answer>",
+                "candidateMs": 232.53259999999864,
+                "checkedMs": 1.4853000000002794,
+                "rescueMs": 578.8621999999996,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  1052,
+                  50,
+                  232,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  1048,
+                  39,
+                  579,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 158,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [],
+                "candidateMs": 158.14229999999952,
+                "checkedMs": 0.22180000000116706,
+                "rescueMs": 0,
+                "escalated": false
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  1125,
+                  25,
+                  158,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 859,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "repeated_answer"
+                ],
+                "candidate": "建议从车站出发，沿河步行至石桥拍照，然后原路返回，途中经过茶馆休息。",
+                "candidateMs": 162.30589999999938,
+                "checkedMs": 0.18360000000029686,
+                "rescueMs": 696.2182999999986,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  1183,
+                  25,
+                  162,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  1179,
+                  46,
+                  696,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 215,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [],
+                "candidateMs": 214.3233999999993,
+                "checkedMs": 0.3176000000003114,
+                "rescueMs": 0,
+                "escalated": false
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  1259,
+                  33,
+                  214,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "capability": {
+          "ms": 7640,
+          "wh": 0.27771580972222215,
+          "weighted": 12984,
+          "turns": [
+            {
+              "ms": 624,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 622.3248999999996,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 1.1776000000027125,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  578,
+                  54,
+                  622,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 538,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 537.1398000000008,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.5763999999981024,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  668,
+                  42,
+                  537,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 692,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 691.5483000000022,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.3264999999992142,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  747,
+                  55,
+                  691,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 736,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 735.650999999998,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.42360000000189757,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  839,
+                  56,
+                  736,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 681,
+              "route": {
+                "route": "large",
+                "reason": "依赖前文、条件或更正"
+              },
+              "check": {
+                "candidateMs": 680.9600000000028,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.2735999999968044,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  919,
+                  48,
+                  681,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 790,
+              "route": {
+                "route": "large",
+                "reason": "未确认小模型可独立完成"
+              },
+              "check": {
+                "candidateMs": 789.5010000000002,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.35050000000046566,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  991,
+                  58,
+                  789,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 540,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 539.6972999999998,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.32119999999849824,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1086,
+                  31,
+                  540,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 786,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 786.0587000000014,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.26330000000234577,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1151,
+                  56,
+                  786,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 1490,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidate": "“妈，咱们走走停停，到河边看看桥，顺便歇会儿，就去候车厅坐坐，您想看啥就看啥，别急，我陪着您，轻松自在就好。”",
+                "candidateMs": 744.3945000000022,
+                "reasons": [
+                  "weak_relevance"
+                ],
+                "escalated": true,
+                "checkedMs": 0.8179000000018277,
+                "rescueMs": 745.076100000002,
+                "finalReasons": [
+                  "weak_relevance"
+                ]
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1240,
+                  47,
+                  744,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  1268,
+                  47,
+                  745,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 763,
+              "route": {
+                "route": "large",
+                "reason": "最近两轮内有回答未通过检查"
+              },
+              "check": {
+                "candidateMs": 762.2523000000001,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.22739999999976135,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1317,
+                  51,
+                  762,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "holdout-3ac86d476c82-02",
+      "title": "花束的包装纸用完了",
+      "order": [
+        "quality-v1",
+        "capability",
+        "baseline"
+      ],
+      "answers": {
+        "baseline": {
+          "answers": [
+            "可以这样微信开口：“亲爱的，您订的洋桔梗很美，刚好我们浅绿包装纸用完了，想给您换成更柔和的米色，您觉得如何？如果没问题，我马上为您准备。”既表达关心，又自然解决突发状况，还保留了客户体验。",
+            "可以这样微信询问：“亲爱的，浅绿包装纸暂时用完了，手边有米白和淡粉，您觉得哪个更合您心意？如果方便，我马上为您准备，确保花束的风格依然清新自然。”既提供选择，又保持贴心与专业。",
+            "“小陶，你订的洋桔梗超好看，浅绿包装纸没了，手边有米白和淡粉，你挑哪个？直接换，不麻烦。”",
+            "“哎呀，原来你真的喜欢绿，太懂你了！”",
+            "把浅绿纸和米白、淡粉纸并排摆好，浅绿纸放在中间，两边各放一张替代色，确保颜色对比清晰，光线均匀，这样她一眼就能看出差异，方便直观比较。",
+            "“小陶，米白确实有点素，我加一条浅粉丝带，既不突兀又提亮，像你平时喜欢的绿一样自然，你觉得呢？”",
+            "“小陶，米白配黄丝带超有感觉，丝带是免费送的，不用补钱，正好呼应你平时喜欢的绿，又添了点亮色，很贴心！”",
+            "“小陶，你订的洋桔梗超好看，浅绿包装纸没了，手边有米白和淡粉，你挑哪个？直接换，不麻烦。对了，你原来约好下班后来拿，时间没变，记得准时来哦！”",
+            "“收到，丝带我打个简单的结，不弄蝴蝶结，正好符合你的喜好，记得准时来哦！”",
+            "“小陶的洋桔梗用米白包装配黄丝带，丝带打简单结，记得准时来拿。”"
+          ],
+          "tools": []
+        },
+        "previous": {
+          "answers": [
+            "可以这样微信开口：“亲爱的，您订的洋桔梗很美，刚好我们浅绿包装纸用完了，想给您换成更柔和的米色，您觉得如何？如果没问题，我马上为您准备。”既表达关心，又自然解决突发状况，还保留了客户体验。",
+            "可以这样微信询问：“亲爱的，浅绿包装纸暂时用完了，手边有米白和淡粉，您觉得哪个更合您心意？如果方便，我马上为您准备，确保花束的风格依然清新自然。”既提供选择，又保持贴心与专业。",
+            "“小陶，你订的洋桔梗超好看，浅绿包装纸没了，手边有米白和淡粉，你挑哪个？直接换，不麻烦。”",
+            "“哎呀，原来你真的喜欢绿，太懂你了！”",
+            "“可以将两张浅绿和米白纸垫在花下，拍时尽量让花束的形状和颜色更自然，这样她能更直观地看到颜色搭配。”",
+            "“小陶，米白确实有点素，我加了条浅粉丝带，既不抢眼又提亮，像你平时喜欢的绿一样温柔，你看怎么样？”",
+            "“小陶，米白配黄丝带超有感觉，丝带是免费送的，不用补钱，正好呼应你平时喜欢的亮色，开心吧！”",
+            "“小陶，米白配黄丝带超有感觉，丝带是免费送的，不用补钱，正好呼应你平时喜欢的亮色，开心吧！记得下班后来拿，时间没变，别忘了哦。”",
+            "“收到，丝带我打个简单的结，不会太花哨，正好符合你平时的风格，没问题！”",
+            "“小陶的洋桔梗用米白包装，配黄丝带，丝带打简单结，记得下班后来拿，时间没变。花和包装都按你心意准备好了，交接清楚。”"
+          ],
+          "tools": []
+        },
+        "capability": {
+          "answers": [
+            "可以这样微信开口：“亲爱的，您订的洋桔梗很美，刚好我们浅绿包装纸用完了，想给您换成更柔和的米色，您觉得如何？如果没问题，我马上为您准备。”既表达关心，又自然解决突发状况，还保留了客户体验。",
+            "可以这样微信询问：“亲爱的，浅绿包装纸暂时用完了，手边有米白和淡粉，您觉得哪个更合您心意？如果方便，我马上为您准备，确保花束的风格依然清新自然。”既提供选择，又保持贴心与专业。",
+            "“小陶，你订的洋桔梗超好看，浅绿包装纸没了，手边有米白和淡粉，你挑哪个？直接换，不麻烦。”",
+            "“哎呀，原来你真的喜欢绿，太懂你了！”",
+            "把浅绿纸和米白、淡粉纸并排摆好，浅绿纸放在中间，两边各放一张替代色，确保颜色对比清晰，光线均匀，这样她一眼就能看出差异，方便直观比较。",
+            "“小陶，米白确实有点素，我加一条浅粉丝带，既不突兀又提亮，像你平时喜欢的绿一样自然，你觉得呢？”",
+            "“小陶，米白配黄丝带超有感觉，丝带是免费送的，不用补钱，正好呼应你平时喜欢的绿，又添了点亮色，很贴心！”",
+            "“小陶，你订的洋桔梗超好看，浅绿包装纸没了，手边有米白和淡粉，你挑哪个？直接换，不麻烦。对了，你原来约好下班后来拿，时间没变，记得准时来哦！”",
+            "“收到，丝带我打个简单的结，不弄蝴蝶结，正好符合你的喜好，记得准时来哦！”",
+            "“小陶的洋桔梗用米白包装配黄丝带，丝带打简单结，记得准时来拿。”"
+          ],
+          "tools": []
+        }
+      },
+      "timing": {
+        "baseline": {
+          "ms": 5811,
+          "wh": 0.2029621736111111,
+          "weighted": 9739,
+          "turns": [
+            {
+              "ms": 692,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  444,
+                  63,
+                  692,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 666,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  538,
+                  60,
+                  666,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 500,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  635,
+                  39,
+                  500,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 323,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  706,
+                  16,
+                  323,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 620,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  751,
+                  49,
+                  620,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 554,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  834,
+                  39,
+                  554,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 619,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  909,
+                  44,
+                  619,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 776,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  987,
+                  59,
+                  776,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 513,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  1085,
+                  27,
+                  513,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 548,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  1154,
+                  28,
+                  548,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "previous": {
+          "ms": 6966,
+          "wh": 0.23537858194444444,
+          "weighted": 10277.8,
+          "turns": [
+            {
+              "ms": 687,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  444,
+                  63,
+                  687,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 848,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "weak_relevance"
+                ],
+                "candidate": "可以这样微信开口：“亲爱的，您订的洋桔梗很美，刚好我们浅绿包装纸用完了，想给您换成更柔和的米色，您觉得如何？如果没问题，我马上为您准备。”",
+                "candidateMs": 191.4997000000003,
+                "checkedMs": 0.2021999999997206,
+                "rescueMs": 656.6238999999987,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  542,
+                  47,
+                  191,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  538,
+                  60,
+                  657,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 749,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "weak_relevance"
+                ],
+                "candidate": "可以这样微信询问：“亲爱的，浅绿包装纸暂时用完了，手边有米白和淡粉，您觉得哪个更合您心意？如果方便，我马上为您准备，确保花束的风格依然清新自然。”",
+                "candidateMs": 235.77230000000054,
+                "checkedMs": 0.1967000000004191,
+                "rescueMs": 512.8195999999989,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  639,
+                  50,
+                  236,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  635,
+                  39,
+                  513,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 514,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "weak_relevance"
+                ],
+                "candidate": "“小陶，浅绿包装纸没了，手边有米白和淡粉，你挑哪个？直接换，不麻烦。”",
+                "candidateMs": 175.6800000000003,
+                "checkedMs": 0.22999999999956344,
+                "rescueMs": 337.9432000000015,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  710,
+                  30,
+                  176,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  706,
+                  16,
+                  338,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 206,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [],
+                "candidateMs": 205.90069999999832,
+                "checkedMs": 0.5358999999989464,
+                "rescueMs": 0,
+                "escalated": false
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  755,
+                  39,
+                  206,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 767,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "weak_relevance"
+                ],
+                "candidate": "“可以将浅绿和米白纸垫在花下，拍时尽量让花束的形状和颜色更自然，这样她能更直观地看到颜色搭配。”",
+                "candidateMs": 194.71970000000147,
+                "checkedMs": 0.22969999999986612,
+                "rescueMs": 571.9729999999981,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  828,
+                  38,
+                  195,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  824,
+                  40,
+                  572,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 792,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "repeated_answer"
+                ],
+                "candidate": "“小陶，米白确实有点素，我加了条浅粉丝带，既不抢眼又提亮，像你平时喜欢的绿一样温柔，你看怎么样？”",
+                "candidateMs": 211.6075000000019,
+                "checkedMs": 0.17399999999906868,
+                "rescueMs": 580.241399999999,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  904,
+                  39,
+                  211,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  900,
+                  38,
+                  580,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 931,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "repeated_answer"
+                ],
+                "candidate": "“小陶，米白配黄丝带超有感觉，丝带是免费送的，不用补钱，正好呼应你平时喜欢的亮色，开心吧！”",
+                "candidateMs": 209.42020000000048,
+                "checkedMs": 0.14789999999993597,
+                "rescueMs": 721.4457000000002,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  977,
+                  38,
+                  209,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  973,
+                  51,
+                  721,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 771,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "repeated_answer"
+                ],
+                "candidate": "“小陶，米白配黄丝带超有感觉，丝带是免费送的，不用补钱，正好呼应你平时喜欢的亮色，开心吧！记得下班后来拿，时间没变，别忘了哦。”",
+                "candidateMs": 269.686700000002,
+                "checkedMs": 0.06899999999950523,
+                "rescueMs": 501.1284000000014,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  1066,
+                  51,
+                  270,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  1062,
+                  26,
+                  501,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 701,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1130,
+                  46,
+                  701,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "capability": {
+          "ms": 6409,
+          "wh": 0.2314871569444445,
+          "weighted": 10558,
+          "turns": [
+            {
+              "ms": 711,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 710.1630000000005,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.4481000000014319,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  444,
+                  63,
+                  710,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 671,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 670.9193000000014,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.227999999995518,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  538,
+                  60,
+                  671,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 1060,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidate": "“小陶，你订的洋桔梗超好看，浅绿包装纸没了，手边有米白和淡粉，你挑哪个？直接换，不麻烦。”",
+                "candidateMs": 523.2928000000029,
+                "reasons": [
+                  "weak_relevance"
+                ],
+                "escalated": true,
+                "checkedMs": 0.6019999999989523,
+                "rescueMs": 535.6238000000012,
+                "finalReasons": [
+                  "weak_relevance"
+                ]
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  635,
+                  39,
+                  523,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  663,
+                  39,
+                  535,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 330,
+              "route": {
+                "route": "large",
+                "reason": "最近两轮内有回答未通过检查"
+              },
+              "check": {
+                "candidateMs": 329.5489000000016,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.23290000000270084,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  706,
+                  16,
+                  329,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 628,
+              "route": {
+                "route": "large",
+                "reason": "最近两轮内有回答未通过检查"
+              },
+              "check": {
+                "candidateMs": 627.6699999999983,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.2062000000005355,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  751,
+                  49,
+                  628,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 555,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 554.2696999999971,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.2860000000000582,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  834,
+                  39,
+                  554,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 638,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 637.6233999999968,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.2047000000020489,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  909,
+                  44,
+                  637,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 762,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 761.823000000004,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.24029999999766005,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  987,
+                  59,
+                  762,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 502,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 501.3258999999962,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.4694000000017695,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1085,
+                  27,
+                  501,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 552,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 551.9252999999953,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.49250000000029104,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1154,
+                  28,
+                  552,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "holdout-3ac86d476c82-03",
+      "title": "楼下书架上的书还在吗",
+      "order": [
+        "capability",
+        "baseline",
+        "quality-v1"
+      ],
+      "answers": {
+        "baseline": {
+          "answers": [
+            "最该看见的是书籍的分类标签和当前在架状态（如“在架”或“已借出”），并附带书籍封面图和简要信息，方便用户快速识别和查找。",
+            "书还在架上写“在架”，已被借走写“已借出”。简洁直白，一目了然。",
+            "红绿圆点虽直观，但文字“在架”“已借出”更清晰明确，避免误解。尤其对不熟悉符号的用户，文字能直接传达状态，提升可读性和使用体验。",
+            "你点“借走”《小王子》后，楼上的人打开小程序会看到该书状态更新为“已借出”，书名仍为《小王子》，但标签明确显示“已借出”，其他书籍状态不变，信息清晰、实时，便于所有人同步查看。",
+            "“我已归还”顺口且清晰，表达直接，符合用户操作习惯，便于理解与执行，是合适的按钮文字。",
+            "可以解释：小程序只显示书籍状态（如“在架”或“已借出”），不显示借书人姓名，保护隐私，大家只看到书是否被借走，不知道是谁借的，这样既透明又安全。",
+            "可以先专注实现借书和还书功能，后续如果大家有预约需求，再考虑加入预约功能，这样能确保核心功能稳定运行，也方便大家逐步迭代。",
+            "你借书后，书的标签会从“在架”变为“已借出”；还书后，标签会恢复为“在架”。状态实时更新，大家都能看到，清晰透明，无需担心信息延迟或遗漏。",
+            "可以这样开头：“嘿，邻居！想和你聊聊咱们共享书架的小程序想法，不正式，就当一起讨论个有趣的小项目～”",
+            "嘿，邻居！想和你聊聊咱们共享书架的小程序想法，不正式，就当一起讨论个有趣的小项目～页面最显眼的是书名和状态标签，比如“在架”或“已借出”，借书时点“我已借走”，还书时点“我已归还”，这次先不加预约功能，等大家觉得需要再考虑，简单直接，方便一起试试！"
+          ],
+          "tools": []
+        },
+        "previous": {
+          "answers": [
+            "最该看见的是书籍的分类标签和当前在架状态（如“在架”或“已借出”），并附带书籍封面图和简要信息，方便用户快速识别和查找。",
+            "书还在架上写“在架”，已被借走写“已借出”。简洁直白，一目了然。",
+            "红绿圆点虽直观，但文字“在架”“已借出”更清晰明确，避免误解。尤其对不熟悉符号的用户，文字能直接传达状态，提升可读性和使用体验。",
+            "你点“借走”《小王子》后，楼上的人打开小程序会看到该书状态更新为“已借出”，书名仍为《小王子》，但标签明确显示“已借出”，其他书籍状态不变，信息清晰、实时，便于所有人同步查看。",
+            "还书按钮“我已归还”顺口，信息清晰，符合用户需求。",
+            "可以解释：小程序只显示书籍状态（如“在架”或“已借出”），不显示借书人姓名，保护隐私，大家只看到书名和状态，不会知道是谁借的，这样既透明又安全。",
+            "我们只做借和还，留点余地。",
+            "你借书后，标签会从“在架”变为“已借出”；还书后，标签会从“已借出”变回“在架”。状态实时更新，清晰可见，全程无需他人干预，操作简单，体验流畅。",
+            "可以这样开头：“嘿，邻居！想和你聊聊咱们共享书架的小程序想法，不正式，就当一起讨论个有趣的小项目～”",
+            "嘿，邻居！想和你聊聊咱们共享书架的小程序想法，不正式，就当一起讨论个有趣的小项目～页面上最显眼的是书名和状态标签，比如“在架”或“已借出”，借书时点“借走”，还书时点“我已归还”，这次先不加预约功能，简单实用，大家都能轻松上手～"
+          ],
+          "tools": []
+        },
+        "capability": {
+          "answers": [
+            "最该看见的是书籍的分类标签和当前在架状态（如“在架”或“已借出”），并附带书籍封面图和简要信息，方便用户快速识别和查找。",
+            "书还在架上写“在架”，已被借走写“已借出”。简洁直白，一目了然。",
+            "红绿圆点虽直观，但文字“在架”“已借出”更清晰明确，避免误解。尤其对不熟悉符号的用户，文字能直接传达状态，提升可读性和使用体验。",
+            "你点“借走”《小王子》后，楼上的人打开小程序会看到该书状态更新为“已借出”，书名仍为《小王子》，但标签明确显示“已借出”，其他书籍状态不变，信息清晰、实时，便于所有人同步查看。",
+            "“我已归还”顺口且清晰，表达直接，符合用户操作习惯，便于理解与执行，是合适的按钮文字。",
+            "可以解释：小程序只显示书籍状态（如“在架”或“已借出”），不显示借书人姓名，保护隐私，大家只看到书是否被借走，不知道是谁借的，这样既透明又安全。",
+            "可以先专注实现借书和还书功能，后续如果大家有预约需求，再考虑加入预约功能，这样能确保核心功能稳定运行，也方便大家逐步迭代。",
+            "你借书后，书的标签会从“在架”变为“已借出”；还书后，标签会恢复为“在架”。状态实时更新，大家都能看到，清晰透明，无需担心信息延迟或遗漏。",
+            "可以这样开头：“嘿，邻居！想和你聊聊咱们共享书架的小程序想法，不正式，就当一起讨论个有趣的小项目～”",
+            "嘿，邻居！想和你聊聊咱们共享书架的小程序想法，不正式，就当一起讨论个有趣的小项目～页面最显眼的是书名和状态标签，比如“在架”或“已借出”，借书时点“我已借走”，还书时点“我已归还”，这次先不加预约功能，等大家觉得需要再考虑，简单直接，方便一起试试！"
+          ],
+          "tools": []
+        }
+      },
+      "timing": {
+        "baseline": {
+          "ms": 6001,
+          "wh": 0.2111661,
+          "weighted": 8586,
+          "turns": [
+            {
+              "ms": 481,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  317,
+                  45,
+                  481,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 385,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  398,
+                  28,
+                  385,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 567,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  456,
+                  47,
+                  567,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 671,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  547,
+                  61,
+                  670,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 416,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  634,
+                  30,
+                  416,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 636,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  700,
+                  52,
+                  636,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 531,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  788,
+                  39,
+                  531,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 672,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  865,
+                  52,
+                  672,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 535,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  945,
+                  34,
+                  535,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 1107,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  1016,
+                  92,
+                  1106,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "previous": {
+          "ms": 5314,
+          "wh": 0.19243337361111115,
+          "weighted": 7187.6,
+          "turns": [
+            {
+              "ms": 477,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  317,
+                  45,
+                  477,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 390,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  398,
+                  28,
+                  389,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 685,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "weak_relevance"
+                ],
+                "candidate": "书还在架上写“在架”，已被借走写“已借出”。",
+                "candidateMs": 107.71770000000106,
+                "checkedMs": 3.6143000000010943,
+                "rescueMs": 573.9850000000006,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  460,
+                  19,
+                  107,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  456,
+                  47,
+                  574,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 678,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  547,
+                  61,
+                  678,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 116,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [],
+                "candidateMs": 115.8350999999966,
+                "checkedMs": 0.5988999999972293,
+                "rescueMs": 0,
+                "escalated": false
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  638,
+                  20,
+                  116,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 635,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  690,
+                  52,
+                  635,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 94,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [],
+                "candidateMs": 94.26200000000244,
+                "checkedMs": 0.16419999999925494,
+                "rescueMs": 0,
+                "escalated": false
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  782,
+                  13,
+                  94,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 679,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  829,
+                  56,
+                  679,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 548,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  913,
+                  34,
+                  548,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 1012,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  984,
+                  86,
+                  1012,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "capability": {
+          "ms": 6049,
+          "wh": 0.21921082777777784,
+          "weighted": 8586,
+          "turns": [
+            {
+              "ms": 491,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 490.3124000000025,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.42880000000150176,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  317,
+                  45,
+                  490,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 372,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 372.0607999999993,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.20130000000062864,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  398,
+                  28,
+                  372,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 558,
+              "route": {
+                "route": "large",
+                "reason": "未确认小模型可独立完成"
+              },
+              "check": {
+                "candidateMs": 557.5124000000069,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.16059999999561114,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  456,
+                  47,
+                  557,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 697,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 696.3051999999952,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.1978000000017346,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  547,
+                  61,
+                  696,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 440,
+              "route": {
+                "route": "large",
+                "reason": "未确认小模型可独立完成"
+              },
+              "check": {
+                "candidateMs": 440.0825999999943,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.22239999999874271,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  634,
+                  30,
+                  440,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 637,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 636.6238999999987,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.3099999999976717,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  700,
+                  52,
+                  637,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 540,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 539.9474999999948,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.30139999999664724,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  788,
+                  39,
+                  540,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 679,
+              "route": {
+                "route": "large",
+                "reason": "需核对数字或时间条件"
+              },
+              "check": {
+                "candidateMs": 678.4936000000016,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.24200000000564614,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  865,
+                  52,
+                  678,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 558,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 558.1573000000062,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.27980000000388827,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  945,
+                  34,
+                  558,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 1077,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 1076.7701000000015,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.44350000000122236,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1016,
+                  92,
+                  1077,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "holdout-3ac86d476c82-04",
+      "title": "读书会的茶点投票",
+      "order": [
+        "capability",
+        "quality-v1",
+        "baseline"
+      ],
+      "answers": {
+        "baseline": {
+          "answers": [
+            "饼干最受欢迎，因为它获得了6票，比葡萄和蛋挞的4票更多。",
+            "说葡萄排第二可能不够准确，因为票数上葡萄和蛋挞并列第四，实际应说明“葡萄和蛋挞并列第二”，以体现数据的客观性。",
+            "可以将三样茶点的票数相加作为投票人数，但需说明：这仅反映总投票数，不改变“饼干最受欢迎”这一结论，因为饼干票数（6）仍高于葡萄和蛋挞（各4票）。",
+            "总共8人投票，饼干得6票，说明有8 - 6 = 2人没选饼干。",
+            "不能这么说。光看投票无法推断他人是否爱吃饼干，可能只是未选择或偏好其他茶点。投票结果反映偏好分布，但不等于个人喜好。",
+            "更新后票数：饼干6票，蛋挞4+1=5票，葡萄4票。排序为：饼干（6）> 蛋挞（5）> 葡萄（4）。饼干仍最受欢迎，蛋挞升至第二，葡萄第三。",
+            "采购清单：饼干（6票，第一）、蛋挞（5票，第二）。经费仅够买两样，按票数优先选择前两名。",
+            "横着的条形图更容易看出三样茶点票数的差异，因为条形图直观显示每项的绝对数值差距，而饼图侧重比例，难以准确比较具体差值。",
+            "标题建议：“投票结果与多选说明”——清晰传达投票情况，并说明“可多选”这一关键信息，让未参与的人也理解当时的选择规则。",
+            "因为葡萄票数最少（4票），仅比蛋挞少1票，且我们只采购前两名，所以未购买葡萄。最终葡萄与蛋挞票数差1票。"
+          ],
+          "tools": []
+        },
+        "previous": {
+          "answers": [
+            "根据票数，蛋挞最受欢迎。",
+            "Answer: 葡萄最受欢迎。",
+            "可以，但需明确：若“多选”指每人选一种茶点，则票数仍反映偏好强度。若三样总票数为投票人数，说明每票代表一人，但无法直接比较受欢迎程度，除非明确投票规则。当前信息下，仍无法判断哪样最受欢迎。",
+            "参加投票的共8人，饼干得6票，说明有8 - 6 = 2人没选饼干。",
+            "不能这么说。光看投票结果无法推断个人偏好，可能这些人因其他原因未选饼干，如口味偏好或时间限制，不能简单归因为“不爱吃”。",
+            "投票人数为8人，饼干6票，葡萄4票，蛋挞4票。新增一人投蛋挞，蛋挞票数变为5，葡萄仍为4票。因此，三样从多到少为：饼干（6票）、蛋挞（5票）、葡萄（4票）。",
+            "采购清单：饼干（6票）、蛋挞（5票）。依据最新票数，前两名为饼干和蛋挞。",
+            "横着的条形图更容易看出三样票数的差距，因为条形图直观显示各项数值差异，而饼图侧重比例，难以准确比较具体差值。",
+            "标题建议：“投票开放说明：大家可多选，最终结果按票数排序”——清晰传达可多选规则，帮助未参与人员理解投票机制。",
+            "因为票数上葡萄和蛋挞并列第四，最终按票数排序，葡萄得4票，蛋挞得5票，差1票。我们选择票数更高的前两名，故未购买葡萄。"
+          ],
+          "tools": []
+        },
+        "capability": {
+          "answers": [
+            "饼干最受欢迎，因为它获得了6票，比葡萄和蛋挞的4票更多。",
+            "说葡萄排第二可能不够准确，因为票数上葡萄和蛋挞并列第四，实际应说明“葡萄和蛋挞并列第二”，以体现数据的客观性。",
+            "可以将三样茶点的票数相加作为投票人数，但需说明：这仅反映总投票数，不改变“饼干最受欢迎”这一结论，因为饼干票数（6）仍高于葡萄和蛋挞（各4票）。",
+            "总共8人投票，饼干得6票，说明有8 - 6 = 2人没选饼干。",
+            "不能这么说。光看投票无法推断他人是否爱吃饼干，可能只是未选择或偏好其他茶点。投票结果反映偏好分布，但不等于个人喜好。",
+            "投票后：饼干6票，蛋挞4+1=5票，葡萄4票。排序为：饼干（6）> 蛋挞（5）> 葡萄（4）。  \n关键依据：票数明确，饼干仍最高，蛋挞因补投上升至第二，葡萄保持第三。",
+            "采购清单：饼干（6票，第一名）、蛋挞（5票，第二名）。  \n关键依据：最新票数显示饼干最多，蛋挞次之，符合“前两名”要求。",
+            "横着的条形图更容易看出三样茶点票数的差异，因为条形图直观显示每项的绝对数值差距，而饼图侧重比例，难以准确比较具体差值。",
+            "答案：横着的条形图更容易看出三样茶点票数的差异，关键依据：条形图直观显示每项的绝对数值差距。",
+            "因为葡萄只得了4票，比蛋挞（5票）少1票，票数差距小，且总票数有限，最终选择票数更高的前两名。葡萄未被购买是基于投票结果的客观排序，而非个人偏好。"
+          ],
+          "tools": []
+        }
+      },
+      "timing": {
+        "baseline": {
+          "ms": 5311,
+          "wh": 0.1953153513888889,
+          "weighted": 8883,
+          "turns": [
+            {
+              "ms": 320,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  440,
+                  19,
+                  319,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 500,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  484,
+                  40,
+                  500,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 601,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  549,
+                  54,
+                  601,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 365,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  629,
+                  25,
+                  365,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 502,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  680,
+                  37,
+                  502,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 705,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  752,
+                  59,
+                  705,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 517,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  842,
+                  34,
+                  517,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 627,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  911,
+                  44,
+                  627,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 566,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  983,
+                  37,
+                  565,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 608,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  1053,
+                  41,
+                  608,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "previous": {
+          "ms": 5778,
+          "wh": 0.19690316111111114,
+          "weighted": 9105.2,
+          "turns": [
+            {
+              "ms": 537,
+              "route": {
+                "route": "review",
+                "reason": "条件性问题或意图待确认"
+              },
+              "check": {
+                "reasons": [],
+                "candidateMs": 536.6206999999995,
+                "checkedMs": 0.119299999991199,
+                "rescueMs": 0,
+                "escalated": false
+              },
+              "calls": [
+                [
+                  "draft",
+                  1,
+                  324,
+                  50,
+                  217,
+                  true,
+                  false
+                ],
+                [
+                  "verifier",
+                  1,
+                  338,
+                  23,
+                  318,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 79,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [],
+                "candidateMs": 79.29340000000957,
+                "checkedMs": 0.16529999999329448,
+                "rescueMs": 0,
+                "escalated": false
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  478,
+                  9,
+                  79,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 790,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "repeated_answer"
+                ],
+                "candidate": "Answer: 葡萄最受欢迎。",
+                "candidateMs": 68.7612999999983,
+                "checkedMs": 0.043000000005122274,
+                "rescueMs": 721.6300000000047,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  512,
+                  9,
+                  69,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  508,
+                  65,
+                  722,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 479,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "repeated_answer"
+                ],
+                "candidate": "Answer: 葡萄最受欢迎。",
+                "candidateMs": 87.62370000001101,
+                "checkedMs": 0.043099999995320104,
+                "rescueMs": 391.30010000000766,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  602,
+                  9,
+                  88,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  598,
+                  27,
+                  391,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 610,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "repeated_answer"
+                ],
+                "candidate": "Answer: 葡萄最受欢迎。",
+                "candidateMs": 88.204899999997,
+                "checkedMs": 0.05250000000523869,
+                "rescueMs": 522.0547000000079,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  655,
+                  9,
+                  88,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  651,
+                  38,
+                  522,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 763,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  724,
+                  65,
+                  763,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 554,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "repeated_answer"
+                ],
+                "candidate": "Answer: 葡萄最受欢迎。",
+                "candidateMs": 90.7604999999894,
+                "checkedMs": 0.08279999998921994,
+                "rescueMs": 463.2103000000061,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  825,
+                  9,
+                  91,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  821,
+                  28,
+                  463,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 638,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "repeated_answer"
+                ],
+                "candidate": "Answer: 葡萄最受欢迎。",
+                "candidateMs": 86.40030000000843,
+                "checkedMs": 0.08900000000721775,
+                "rescueMs": 551.0792999999976,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  888,
+                  9,
+                  86,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  884,
+                  39,
+                  551,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 652,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "repeated_answer"
+                ],
+                "candidate": "Answer: 葡萄最受欢迎。",
+                "candidateMs": 101.48300000000745,
+                "checkedMs": 0.05610000000160653,
+                "rescueMs": 550.6814000000013,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  955,
+                  9,
+                  101,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  951,
+                  36,
+                  551,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 676,
+              "route": {
+                "route": "large",
+                "reason": "需要核对数字或时间限制"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1020,
+                  47,
+                  675,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "capability": {
+          "ms": 5925,
+          "wh": 0.21310061388888885,
+          "weighted": 9171.2,
+          "turns": [
+            {
+              "ms": 302,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 301.81980000001204,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.6166999999986729,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  440,
+                  19,
+                  302,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 489,
+              "route": {
+                "route": "large",
+                "reason": "依赖前文、条件或更正"
+              },
+              "check": {
+                "candidateMs": 489.05190000000584,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.42660000000614673,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  484,
+                  40,
+                  489,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 629,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 628.4863000000041,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.17770000000018626,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  549,
+                  54,
+                  628,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 381,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 380.8494999999966,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.3845000000001164,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  629,
+                  25,
+                  381,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 494,
+              "route": {
+                "route": "large",
+                "reason": "依赖前文、条件或更正"
+              },
+              "check": {
+                "candidateMs": 493.66240000000107,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.47349999999278225,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  680,
+                  37,
+                  494,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 1504,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidate": "更新后票数：饼干6票，蛋挞4+1=5票，葡萄4票。排序为：饼干（6）> 蛋挞（5）> 葡萄（4）。饼干仍最受欢迎，蛋挞升至第二，葡萄第三。",
+                "candidateMs": 704.7159000000102,
+                "reasons": [
+                  "weak_relevance"
+                ],
+                "escalated": true,
+                "checkedMs": 0.4502000000065891,
+                "rescueMs": 798.8681999999972,
+                "finalReasons": [
+                  "weak_relevance"
+                ]
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  752,
+                  59,
+                  705,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  780,
+                  69,
+                  799,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 594,
+              "route": {
+                "route": "large",
+                "reason": "最近两轮内有回答未通过检查"
+              },
+              "check": {
+                "candidateMs": 593.6921000000002,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.20479999999224674,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  852,
+                  43,
+                  594,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 623,
+              "route": {
+                "route": "large",
+                "reason": "最近两轮内有回答未通过检查"
+              },
+              "check": {
+                "candidateMs": 622.9429000000091,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.24589999999443535,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  930,
+                  44,
+                  623,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 182,
+              "route": {
+                "route": "small",
+                "reason": "独立的简短语言任务"
+              },
+              "check": {
+                "candidateMs": 181.2555999999895,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.25230000000738073,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  1006,
+                  35,
+                  181,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 727,
+              "route": {
+                "route": "large",
+                "reason": "需核对数字或时间条件"
+              },
+              "check": {
+                "candidateMs": 726.561400000006,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.20850000000791624,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1070,
+                  54,
+                  726,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "holdout-3ac86d476c82-05",
+      "title": "给爱画小画的室友挑本子",
+      "order": [
+        "quality-v1",
+        "baseline",
+        "capability"
+      ],
+      "answers": {
+        "baseline": {
+          "answers": [
+            "最该看的是“便携式素描本”或“速写本”，建议选择纸张较厚、页数适中（如32页或64页）、适合手绘的本子，最好有格子或空白页，方便画杯子和路人。可搭配推荐：价格在20-50元之间，适合日常随身携带。",
+            "推荐选择**巴掌大的空白本**。理由：她出门常背小挎包，便携性强，适合随身携带，且用铅笔画杯子和路人时，空白页更自由，无需受格线限制，更符合她的绘画习惯和实际需求。",
+            "建议选择**带防夹设计或封面加固的本子**。这类本子翻页时更稳固，不易合上，适合她一手端咖啡时使用，避免频繁手动按压，提升使用便利性与体验。",
+            "推荐选择线圈本。其可摊平的特性适合一手端咖啡时使用，且淡点点的纸面能提供轻微引导，帮助保持线条稳定，不会干扰绘画，反而提升书写和作画的流畅性，更符合实际使用场景。",
+            "可以说：“我想要一本没有印点和格子的空白本，纸张要厚实，能摊平，翻页稳定，适合一手端咖啡时画画，最好有防夹设计。” 这样既满足她的偏好，也符合实际使用需求。",
+            "推荐选择小号牛皮纸封面本。它无印点格子，符合她不喜欢印痕的偏好；纯白空白页自由度高，适合画杯子和路人；能摊平且翻页稳定，一手端咖啡时使用更便捷，综合体验优于最初的小本子。",
+            "可以在牛皮纸封面本的基础上，用柔和的猫元素做点缀，比如封面内侧加一句手写风格的“猫眼观察世界”，或用极简线条画一只小猫轮廓，既保留素雅，又融入她喜欢的猫元素，不喧宾夺主，自然贴合她的喜好。",
+            "夹在第一页不会像赠品，因为是个人化、自主选择的贴纸，体现心意而非促销。她可自由决定贴位置，符合她喜欢的自由与个性表达，也避免了“被安排”的感觉，更自然贴合她的审美。",
+            "“画下第一杯咖啡，猫眼在侧，世界就亮了。”  \n“笔尖轻点，猫爪轻跳，画出你的日常。”  \n“一杯咖啡，一只猫，一页空白，全是你的故事。”  \n“猫在画外，心在纸上，自由随行。”  \n“画猫不画人，画的是你眼里的光。”",
+            "“喵，我在这儿，陪你画每一杯咖啡。”"
+          ],
+          "tools": []
+        },
+        "previous": {
+          "answers": [
+            "最该看的是“便携式素描本”或“速写本”，建议选择纸张较厚、页数适中（如32页或64页）、适合手绘的本子，最好有格子或空白页，方便画杯子和路人。可搭配推荐：价格在20-50元之间，适合日常随身携带。",
+            "推荐选择**巴掌大的空白本**。理由：她出门常背小挎包，便携性强，适合随身携带，且用铅笔画杯子和路人时，空白页更自由，无需受格线限制，更符合她的绘画习惯和实际需求。",
+            "建议选择**带防夹设计或封面加固的本子**。这类本子翻页时更稳固，不易合上，适合她一手端咖啡时使用，避免频繁手动按压，提升使用便利性与体验。",
+            "推荐选择线圈本。其可摊平的特性适合一手端咖啡时使用，且淡点点的纸面能提供轻微引导，帮助保持线条稳定，不会干扰绘画，反而提升书写和作画的流畅性，更符合实际使用场景。",
+            "可以说：“我想要一本没有印点和格子的空白本，纸张要厚实，能摊平，翻页稳定，适合一手端咖啡时画画，最好有防夹设计。” 这样既满足她的偏好，也符合实际使用需求。",
+            "推荐选择小号牛皮纸封面本。它无印点格子，符合她不喜欢印痕的偏好；纯白空白页自由度高，适合画杯子和路人；能摊平且翻页稳定，一手端咖啡时使用更便捷，综合体验优于最初的小本子。",
+            "可以在牛皮纸封面本的基础上，用柔和的猫元素做点缀，比如封面内侧加一句手写风格的“猫眼观察世界”，或用极简线条画一只小猫轮廓，既保留素雅，又融入她喜欢的猫元素，不喧宾夺主，自然贴合她的喜好。",
+            "夹在第一页不会像赠品，因为是个人化、自主选择的贴纸，体现心意而非促销。她可自由决定贴位置，符合她喜欢的自由与个性表达，也避免了“被安排”的感觉，更自然贴合她的审美。",
+            "推荐选择**小猫贴纸+手写卡片**，既体现个性，又符合她喜欢的自由与表达。",
+            "“喵，我在这儿看着你画，保证不走神。”"
+          ],
+          "tools": []
+        },
+        "capability": {
+          "answers": [
+            "最该看的是“便携式素描本”或“速写本”，建议选择纸张较厚、页数适中（如32页或64页）、适合手绘的本子，最好有格子或空白页，方便画杯子和路人。可搭配推荐：价格在20-50元之间，适合日常随身携带。",
+            "推荐选择**巴掌大的空白本**。理由：她出门常背小挎包，便携性强，适合随身携带，且用铅笔画杯子和路人时，空白页更自由，无需受格线限制，更符合她的绘画习惯和实际需求。",
+            "建议选择**带防夹设计或封面加固的本子**。这类本子翻页时更稳固，不易合上，适合她一手端咖啡时使用，避免频繁手动按压，提升使用便利性与体验。",
+            "推荐选择线圈本。其可摊平的特性适合一手端咖啡时使用，且淡点点的纸面能提供轻微引导，帮助保持线条稳定，不会干扰绘画，反而提升书写和作画的流畅性，更符合实际使用场景。",
+            "可以说：“我想要一本没有印点和格子的空白本，纸张要厚实，能摊平，翻页稳定，适合一手端咖啡时画画，最好有防夹设计。” 这样既满足她的偏好，也符合实际使用需求。",
+            "推荐选择小号牛皮纸封面本。它无印点格子，符合她不喜欢印痕的偏好；纯白空白页自由度高，适合画杯子和路人；能摊平且翻页稳定，一手端咖啡时使用更便捷，综合体验优于最初的小本子。",
+            "可以在牛皮纸封面本的基础上，用柔和的猫元素做点缀，比如封面内侧加一句手写风格的“猫眼观察世界”，或用极简线条画一只小猫轮廓，既保留素雅，又融入她喜欢的猫元素，不喧宾夺主，自然贴合她的喜好。",
+            "夹在第一页不会像赠品，因为是个人化、自主选择的贴纸，体现心意而非促销。她可自由决定贴位置，符合她喜欢的自由与个性表达，也避免了“被安排”的感觉，更自然贴合她的审美。",
+            "[\"猫眼望世界，笔尖画自由。\", \"画杯时，猫在看；画画时，心在跳。\", \"小猫打盹，我画路人，生活太有趣。\", \"猫说：别画格子，画就对了。\", \"一杯咖啡，一只猫，一页空白，世界全在画里。\"]",
+            "“喵，画画的事交给我，我盯着你画，保证不走神。”"
+          ],
+          "tools": []
+        }
+      },
+      "timing": {
+        "baseline": {
+          "ms": 8212,
+          "wh": 0.3053275986111111,
+          "weighted": 14030,
+          "turns": [
+            {
+              "ms": 915,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  704,
+                  81,
+                  915,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 760,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  828,
+                  60,
+                  760,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 713,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  926,
+                  50,
+                  713,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 780,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  1014,
+                  57,
+                  780,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 791,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  1109,
+                  57,
+                  791,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 866,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  1212,
+                  64,
+                  866,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 939,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  1312,
+                  69,
+                  939,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 872,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  1422,
+                  58,
+                  872,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 1078,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  1517,
+                  80,
+                  1078,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 498,
+              "calls": [
+                [
+                  "baseline",
+                  1,
+                  1626,
+                  14,
+                  498,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "previous": {
+          "ms": 7791,
+          "wh": 0.28684338472222215,
+          "weighted": 13126.8,
+          "turns": [
+            {
+              "ms": 901,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  704,
+                  81,
+                  901,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 728,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  828,
+                  60,
+                  728,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 667,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  926,
+                  50,
+                  667,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 772,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1014,
+                  57,
+                  772,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 790,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1109,
+                  57,
+                  790,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 866,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1212,
+                  64,
+                  866,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 1238,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "repeated_answer"
+                ],
+                "candidate": "推荐选择**小号牛皮纸封面本**。它无印点格子，符合她不喜欢印痕的偏好；纯白空白页自由度高，适合画杯子和路人；能摊平且翻页稳定，一手端咖啡时使用更便捷，综合体验优于最初的小本子。",
+                "candidateMs": 306.545100000003,
+                "checkedMs": 0.06769999999960419,
+                "rescueMs": 931.7324999999983,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  1316,
+                  66,
+                  306,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  1312,
+                  69,
+                  932,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 890,
+              "route": {
+                "route": "large",
+                "reason": "需综合多项要求或处理条件变更"
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1422,
+                  58,
+                  890,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 213,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [],
+                "candidateMs": 211.86059999999998,
+                "checkedMs": 0.6523999999917578,
+                "rescueMs": 0,
+                "escalated": false
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  1521,
+                  27,
+                  212,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 726,
+              "route": {
+                "route": "small",
+                "reason": "简短低风险请求或偏好补充"
+              },
+              "check": {
+                "reasons": [
+                  "repeated_answer"
+                ],
+                "candidate": "推荐选择**小猫贴纸+手写卡片**，既体现个性，又符合她喜欢的自由与表达。",
+                "candidateMs": 202.40409999999974,
+                "checkedMs": 0.11789999999746215,
+                "rescueMs": 523.343000000008,
+                "escalated": true
+              },
+              "calls": [
+                [
+                  "small_direct",
+                  1,
+                  1577,
+                  27,
+                  202,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  1573,
+                  16,
+                  523,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "capability": {
+          "ms": 9709,
+          "wh": 0.3552815,
+          "weighted": 17647,
+          "turns": [
+            {
+              "ms": 887,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 886.3358000000007,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.46630000000004657,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  704,
+                  81,
+                  886,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 724,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 723.866200000004,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.4743000000016764,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  828,
+                  60,
+                  724,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 670,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 669.5071999999927,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.240300000004936,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  926,
+                  50,
+                  669,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 746,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 745.3301999999967,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.2017000000050757,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1014,
+                  57,
+                  745,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 774,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 773.3996000000043,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.2069000000046799,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1109,
+                  57,
+                  773,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 863,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 862.8882000000012,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.19509999999718275,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1212,
+                  64,
+                  863,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 927,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 926.5433000000048,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.33430000000225846,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1312,
+                  69,
+                  926,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 860,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidateMs": 860.1707999999926,
+                "reasons": [],
+                "escalated": false,
+                "checkedMs": 0.22400000000197906,
+                "rescueMs": 0,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1422,
+                  58,
+                  860,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 2113,
+              "route": {
+                "route": "large",
+                "reason": "需综合约束、取证或多步决策"
+              },
+              "check": {
+                "candidate": "“画下第一杯咖啡，猫眼在侧，世界就亮了。”  \n“笔尖轻点，猫爪轻跳，画出你的日常。”  \n“一杯咖啡，一只猫，一页空白，全是你的故事。”  \n“猫在画外，心在纸上，自由随行。”  \n“画猫不画人，画的是你眼里的光。”",
+                "candidateMs": 1070.7188999999926,
+                "reasons": [
+                  "weak_relevance"
+                ],
+                "escalated": true,
+                "checkedMs": 0.5336000000097556,
+                "rescueMs": 1041.2284000000072,
+                "finalReasons": []
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1517,
+                  80,
+                  1071,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  1545,
+                  77,
+                  1041,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "ms": 1145,
+              "route": {
+                "route": "large",
+                "reason": "最近两轮内有回答未通过检查"
+              },
+              "check": {
+                "candidate": "[\"猫说：画杯时我眯眼，画人时我打呼，全程在线陪你。\"]",
+                "candidateMs": 594.5817000000097,
+                "reasons": [
+                  "weak_relevance"
+                ],
+                "escalated": true,
+                "checkedMs": 0.4524999999994179,
+                "rescueMs": 550.2287000000069,
+                "finalReasons": [
+                  "weak_relevance"
+                ]
+              },
+              "calls": [
+                [
+                  "large_direct",
+                  1,
+                  1623,
+                  24,
+                  594,
+                  true,
+                  false
+                ],
+                [
+                  "large_fallback",
+                  1,
+                  1651,
+                  19,
+                  550,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "windows": [
+    {
+      "taskId": "holdout-3ac86d476c82-01",
+      "mode": "baseline",
+      "start": 1797673743293,
+      "end": 1797673750190
+    },
+    {
+      "taskId": "holdout-3ac86d476c82-01",
+      "mode": "difficulty",
+      "start": 1797673751039,
+      "end": 1797673756868
+    },
+    {
+      "taskId": "holdout-3ac86d476c82-01",
+      "mode": "quality",
+      "start": 1797673757829,
+      "end": 1797673765469
+    },
+    {
+      "taskId": "holdout-3ac86d476c82-02",
+      "mode": "difficulty",
+      "start": 1797673766296,
+      "end": 1797673773264
+    },
+    {
+      "taskId": "holdout-3ac86d476c82-02",
+      "mode": "quality",
+      "start": 1797673774132,
+      "end": 1797673780541
+    },
+    {
+      "taskId": "holdout-3ac86d476c82-02",
+      "mode": "baseline",
+      "start": 1797673781324,
+      "end": 1797673787137
+    },
+    {
+      "taskId": "holdout-3ac86d476c82-03",
+      "mode": "quality",
+      "start": 1797673787938,
+      "end": 1797673793987
+    },
+    {
+      "taskId": "holdout-3ac86d476c82-03",
+      "mode": "baseline",
+      "start": 1797673794763,
+      "end": 1797673800764
+    },
+    {
+      "taskId": "holdout-3ac86d476c82-03",
+      "mode": "difficulty",
+      "start": 1797673801547,
+      "end": 1797673806863
+    },
+    {
+      "taskId": "holdout-3ac86d476c82-04",
+      "mode": "quality",
+      "start": 1797673807665,
+      "end": 1797673813591
+    },
+    {
+      "taskId": "holdout-3ac86d476c82-04",
+      "mode": "difficulty",
+      "start": 1797673814261,
+      "end": 1797673820039
+    },
+    {
+      "taskId": "holdout-3ac86d476c82-04",
+      "mode": "baseline",
+      "start": 1797673820655,
+      "end": 1797673825967
+    },
+    {
+      "taskId": "holdout-3ac86d476c82-05",
+      "mode": "difficulty",
+      "start": 1797673826611,
+      "end": 1797673834403
+    },
+    {
+      "taskId": "holdout-3ac86d476c82-05",
+      "mode": "baseline",
+      "start": 1797673835248,
+      "end": 1797673843459
+    },
+    {
+      "taskId": "holdout-3ac86d476c82-05",
+      "mode": "quality",
+      "start": 1797673844243,
+      "end": 1797673853952
+    }
+  ],
+  "power": [
+    [
+      1797673743363,
+      122.82
+    ],
+    [
+      1797673743577,
+      103.65
+    ],
+    [
+      1797673743782,
+      103.65
+    ],
+    [
+      1797673743983,
+      133.28
+    ],
+    [
+      1797673744188,
+      133.28
+    ],
+    [
+      1797673744392,
+      133.28
+    ],
+    [
+      1797673744595,
+      135.41
+    ],
+    [
+      1797673744799,
+      135.41
+    ],
+    [
+      1797673745001,
+      127.38
+    ],
+    [
+      1797673745205,
+      127.38
+    ],
+    [
+      1797673745410,
+      122.8
+    ],
+    [
+      1797673745616,
+      122.8
+    ],
+    [
+      1797673745819,
+      122.8
+    ],
+    [
+      1797673746025,
+      125.18
+    ],
+    [
+      1797673746228,
+      125.18
+    ],
+    [
+      1797673746431,
+      133.78
+    ],
+    [
+      1797673746635,
+      133.78
+    ],
+    [
+      1797673746839,
+      133.78
+    ],
+    [
+      1797673747041,
+      118.88
+    ],
+    [
+      1797673747249,
+      118.88
+    ],
+    [
+      1797673747453,
+      133.02
+    ],
+    [
+      1797673747655,
+      133.02
+    ],
+    [
+      1797673747859,
+      133.02
+    ],
+    [
+      1797673748065,
+      132.82
+    ],
+    [
+      1797673748269,
+      132.82
+    ],
+    [
+      1797673748471,
+      131.36
+    ],
+    [
+      1797673748678,
+      131.36
+    ],
+    [
+      1797673748882,
+      131.36
+    ],
+    [
+      1797673749088,
+      135.92
+    ],
+    [
+      1797673749290,
+      135.92
+    ],
+    [
+      1797673749492,
+      135.18
+    ],
+    [
+      1797673749697,
+      135.18
+    ],
+    [
+      1797673749899,
+      134.58
+    ],
+    [
+      1797673750100,
+      134.58
+    ],
+    [
+      1797673750301,
+      134.58
+    ],
+    [
+      1797673750504,
+      116.74
+    ],
+    [
+      1797673750705,
+      116.74
+    ],
+    [
+      1797673750908,
+      122.89
+    ],
+    [
+      1797673751129,
+      122.89
+    ],
+    [
+      1797673751343,
+      122.89
+    ],
+    [
+      1797673751545,
+      129.23
+    ],
+    [
+      1797673751749,
+      129.23
+    ],
+    [
+      1797673751954,
+      90.69
+    ],
+    [
+      1797673752156,
+      90.69
+    ],
+    [
+      1797673752361,
+      90.69
+    ],
+    [
+      1797673752565,
+      135.94
+    ],
+    [
+      1797673752779,
+      135.94
+    ],
+    [
+      1797673752983,
+      134.3
+    ],
+    [
+      1797673753198,
+      134.3
+    ],
+    [
+      1797673753402,
+      97.72
+    ],
+    [
+      1797673753608,
+      97.72
+    ],
+    [
+      1797673753809,
+      97.72
+    ],
+    [
+      1797673754013,
+      135.53
+    ],
+    [
+      1797673754216,
+      135.53
+    ],
+    [
+      1797673754420,
+      120.81
+    ],
+    [
+      1797673754624,
+      120.81
+    ],
+    [
+      1797673754839,
+      120.81
+    ],
+    [
+      1797673755043,
+      122.44
+    ],
+    [
+      1797673755247,
+      122.44
+    ],
+    [
+      1797673755450,
+      129.82
+    ],
+    [
+      1797673755666,
+      129.82
+    ],
+    [
+      1797673755868,
+      129.82
+    ],
+    [
+      1797673756070,
+      103.28
+    ],
+    [
+      1797673756276,
+      103.28
+    ],
+    [
+      1797673756492,
+      133.13
+    ],
+    [
+      1797673756693,
+      133.13
+    ],
+    [
+      1797673756897,
+      133.13
+    ],
+    [
+      1797673757100,
+      101.59
+    ],
+    [
+      1797673757303,
+      101.59
+    ],
+    [
+      1797673757505,
+      94.71
+    ],
+    [
+      1797673757708,
+      94.71
+    ],
+    [
+      1797673757911,
+      112.99
+    ],
+    [
+      1797673758116,
+      112.99
+    ],
+    [
+      1797673758317,
+      112.99
+    ],
+    [
+      1797673758520,
+      135.83
+    ],
+    [
+      1797673758723,
+      135.83
+    ],
+    [
+      1797673758923,
+      135.29
+    ],
+    [
+      1797673759128,
+      135.29
+    ],
+    [
+      1797673759334,
+      135.29
+    ],
+    [
+      1797673759535,
+      134.31
+    ],
+    [
+      1797673759737,
+      134.31
+    ],
+    [
+      1797673759941,
+      131.68
+    ],
+    [
+      1797673760156,
+      131.68
+    ],
+    [
+      1797673760360,
+      131.68
+    ],
+    [
+      1797673760563,
+      132.98
+    ],
+    [
+      1797673760765,
+      132.98
+    ],
+    [
+      1797673760969,
+      131.95
+    ],
+    [
+      1797673761173,
+      131.95
+    ],
+    [
+      1797673761390,
+      131.95
+    ],
+    [
+      1797673761594,
+      117.59
+    ],
+    [
+      1797673761816,
+      117.59
+    ],
+    [
+      1797673762033,
+      125.57
+    ],
+    [
+      1797673762243,
+      125.57
+    ],
+    [
+      1797673762446,
+      135.89
+    ],
+    [
+      1797673762648,
+      135.89
+    ],
+    [
+      1797673762851,
+      135.89
+    ],
+    [
+      1797673763057,
+      134.35
+    ],
+    [
+      1797673763262,
+      134.35
+    ],
+    [
+      1797673763463,
+      137.48
+    ],
+    [
+      1797673763666,
+      137.48
+    ],
+    [
+      1797673763868,
+      137.48
+    ],
+    [
+      1797673764070,
+      132.69
+    ],
+    [
+      1797673764274,
+      132.69
+    ],
+    [
+      1797673764477,
+      126.1
+    ],
+    [
+      1797673764679,
+      126.1
+    ],
+    [
+      1797673764881,
+      126.1
+    ],
+    [
+      1797673765084,
+      139.03
+    ],
+    [
+      1797673765287,
+      139.03
+    ],
+    [
+      1797673765491,
+      135.49
+    ],
+    [
+      1797673765693,
+      135.49
+    ],
+    [
+      1797673765895,
+      135.49
+    ],
+    [
+      1797673766101,
+      125.2
+    ],
+    [
+      1797673766304,
+      125.2
+    ],
+    [
+      1797673766505,
+      90.7
+    ],
+    [
+      1797673766721,
+      90.7
+    ],
+    [
+      1797673766923,
+      136.8
+    ],
+    [
+      1797673767125,
+      136.8
+    ],
+    [
+      1797673767329,
+      136.8
+    ],
+    [
+      1797673767532,
+      132.76
+    ],
+    [
+      1797673767735,
+      132.76
+    ],
+    [
+      1797673767939,
+      113.24
+    ],
+    [
+      1797673768144,
+      113.24
+    ],
+    [
+      1797673768347,
+      113.24
+    ],
+    [
+      1797673768552,
+      132.66
+    ],
+    [
+      1797673768759,
+      132.66
+    ],
+    [
+      1797673768976,
+      119.9
+    ],
+    [
+      1797673769179,
+      119.9
+    ],
+    [
+      1797673769381,
+      119.9
+    ],
+    [
+      1797673769584,
+      99.22
+    ],
+    [
+      1797673769787,
+      99.22
+    ],
+    [
+      1797673770003,
+      130.65
+    ],
+    [
+      1797673770206,
+      130.65
+    ],
+    [
+      1797673770419,
+      116.43
+    ],
+    [
+      1797673770623,
+      116.43
+    ],
+    [
+      1797673770825,
+      116.43
+    ],
+    [
+      1797673771029,
+      135.35
+    ],
+    [
+      1797673771233,
+      135.35
+    ],
+    [
+      1797673771434,
+      120.04
+    ],
+    [
+      1797673771637,
+      120.04
+    ],
+    [
+      1797673771841,
+      120.04
+    ],
+    [
+      1797673772054,
+      112.4
+    ],
+    [
+      1797673772257,
+      112.4
+    ],
+    [
+      1797673772462,
+      133.74
+    ],
+    [
+      1797673772664,
+      133.74
+    ],
+    [
+      1797673772871,
+      133.74
+    ],
+    [
+      1797673773083,
+      123.74
+    ],
+    [
+      1797673773287,
+      123.74
+    ],
+    [
+      1797673773489,
+      123.23
+    ],
+    [
+      1797673773690,
+      123.23
+    ],
+    [
+      1797673773893,
+      123.23
+    ],
+    [
+      1797673774095,
+      123.46
+    ],
+    [
+      1797673774298,
+      123.46
+    ],
+    [
+      1797673774498,
+      123.84
+    ],
+    [
+      1797673774699,
+      123.84
+    ],
+    [
+      1797673774906,
+      122.57
+    ],
+    [
+      1797673775118,
+      122.57
+    ],
+    [
+      1797673775321,
+      122.57
+    ],
+    [
+      1797673775524,
+      132.15
+    ],
+    [
+      1797673775740,
+      132.15
+    ],
+    [
+      1797673775944,
+      130.91
+    ],
+    [
+      1797673776148,
+      130.91
+    ],
+    [
+      1797673776364,
+      130.91
+    ],
+    [
+      1797673776565,
+      133.25
+    ],
+    [
+      1797673776769,
+      133.25
+    ],
+    [
+      1797673776974,
+      127.49
+    ],
+    [
+      1797673777176,
+      127.49
+    ],
+    [
+      1797673777381,
+      127.49
+    ],
+    [
+      1797673777586,
+      135.72
+    ],
+    [
+      1797673777789,
+      135.72
+    ],
+    [
+      1797673777995,
+      136.64
+    ],
+    [
+      1797673778199,
+      136.64
+    ],
+    [
+      1797673778403,
+      121.18
+    ],
+    [
+      1797673778609,
+      121.18
+    ],
+    [
+      1797673778809,
+      121.18
+    ],
+    [
+      1797673779011,
+      137.84
+    ],
+    [
+      1797673779214,
+      137.84
+    ],
+    [
+      1797673779418,
+      136.31
+    ],
+    [
+      1797673779622,
+      136.31
+    ],
+    [
+      1797673779825,
+      136.31
+    ],
+    [
+      1797673780028,
+      135.7
+    ],
+    [
+      1797673780228,
+      135.7
+    ],
+    [
+      1797673780429,
+      124.16
+    ],
+    [
+      1797673780631,
+      124.16
+    ],
+    [
+      1797673780835,
+      124.16
+    ],
+    [
+      1797673781037,
+      123.73
+    ],
+    [
+      1797673781238,
+      123.73
+    ],
+    [
+      1797673781441,
+      83.37
+    ],
+    [
+      1797673781643,
+      83.37
+    ],
+    [
+      1797673781847,
+      83.37
+    ],
+    [
+      1797673782050,
+      136.37
+    ],
+    [
+      1797673782251,
+      136.37
+    ],
+    [
+      1797673782453,
+      135.03
+    ],
+    [
+      1797673782657,
+      135.03
+    ],
+    [
+      1797673782860,
+      135.03
+    ],
+    [
+      1797673783062,
+      126.69
+    ],
+    [
+      1797673783265,
+      126.69
+    ],
+    [
+      1797673783470,
+      126.26
+    ],
+    [
+      1797673783672,
+      126.26
+    ],
+    [
+      1797673783876,
+      126.26
+    ],
+    [
+      1797673784076,
+      137.79
+    ],
+    [
+      1797673784279,
+      137.79
+    ],
+    [
+      1797673784482,
+      124.43
+    ],
+    [
+      1797673784686,
+      124.43
+    ],
+    [
+      1797673784902,
+      124.43
+    ],
+    [
+      1797673785104,
+      128.98
+    ],
+    [
+      1797673785310,
+      128.98
+    ],
+    [
+      1797673785513,
+      119.78
+    ],
+    [
+      1797673785715,
+      119.78
+    ],
+    [
+      1797673785919,
+      136.66
+    ],
+    [
+      1797673786122,
+      136.66
+    ],
+    [
+      1797673786327,
+      136.66
+    ],
+    [
+      1797673786532,
+      135.84
+    ],
+    [
+      1797673786737,
+      135.84
+    ],
+    [
+      1797673786952,
+      131.56
+    ],
+    [
+      1797673787155,
+      131.56
+    ],
+    [
+      1797673787359,
+      131.56
+    ],
+    [
+      1797673787563,
+      117.64
+    ],
+    [
+      1797673787763,
+      117.64
+    ],
+    [
+      1797673787969,
+      123.97
+    ],
+    [
+      1797673788171,
+      123.97
+    ],
+    [
+      1797673788373,
+      123.97
+    ],
+    [
+      1797673788576,
+      135.8
+    ],
+    [
+      1797673788778,
+      135.8
+    ],
+    [
+      1797673788979,
+      112.92
+    ],
+    [
+      1797673789182,
+      112.92
+    ],
+    [
+      1797673789383,
+      112.92
+    ],
+    [
+      1797673789587,
+      137.64
+    ],
+    [
+      1797673789790,
+      137.64
+    ],
+    [
+      1797673790005,
+      133.36
+    ],
+    [
+      1797673790212,
+      133.36
+    ],
+    [
+      1797673790425,
+      130.12
+    ],
+    [
+      1797673790628,
+      130.12
+    ],
+    [
+      1797673790831,
+      130.12
+    ],
+    [
+      1797673791032,
+      136.88
+    ],
+    [
+      1797673791237,
+      136.88
+    ],
+    [
+      1797673791440,
+      122.96
+    ],
+    [
+      1797673791642,
+      122.96
+    ],
+    [
+      1797673791848,
+      122.96
+    ],
+    [
+      1797673792053,
+      133.87
+    ],
+    [
+      1797673792258,
+      133.87
+    ],
+    [
+      1797673792461,
+      135.16
+    ],
+    [
+      1797673792664,
+      135.16
+    ],
+    [
+      1797673792868,
+      135.16
+    ],
+    [
+      1797673793071,
+      136.79
+    ],
+    [
+      1797673793272,
+      136.79
+    ],
+    [
+      1797673793474,
+      135.6
+    ],
+    [
+      1797673793677,
+      135.6
+    ],
+    [
+      1797673793893,
+      135.6
+    ],
+    [
+      1797673794095,
+      137.58
+    ],
+    [
+      1797673794301,
+      137.58
+    ],
+    [
+      1797673794502,
+      122.93
+    ],
+    [
+      1797673794706,
+      122.93
+    ],
+    [
+      1797673794910,
+      103.16
+    ],
+    [
+      1797673795111,
+      103.16
+    ],
+    [
+      1797673795317,
+      103.16
+    ],
+    [
+      1797673795520,
+      109.55
+    ],
+    [
+      1797673795722,
+      109.55
+    ],
+    [
+      1797673795924,
+      123.44
+    ],
+    [
+      1797673796128,
+      123.44
+    ],
+    [
+      1797673796332,
+      123.44
+    ],
+    [
+      1797673796533,
+      135.65
+    ],
+    [
+      1797673796737,
+      135.65
+    ],
+    [
+      1797673796940,
+      138.29
+    ],
+    [
+      1797673797141,
+      138.29
+    ],
+    [
+      1797673797345,
+      138.29
+    ],
+    [
+      1797673797548,
+      116.12
+    ],
+    [
+      1797673797751,
+      116.12
+    ],
+    [
+      1797673797953,
+      138.75
+    ],
+    [
+      1797673798157,
+      138.75
+    ],
+    [
+      1797673798358,
+      138.75
+    ],
+    [
+      1797673798562,
+      138.99
+    ],
+    [
+      1797673798763,
+      138.99
+    ],
+    [
+      1797673798968,
+      137.36
+    ],
+    [
+      1797673799172,
+      137.36
+    ],
+    [
+      1797673799373,
+      137.36
+    ],
+    [
+      1797673799575,
+      121.54
+    ],
+    [
+      1797673799778,
+      121.54
+    ],
+    [
+      1797673799982,
+      125.75
+    ],
+    [
+      1797673800184,
+      125.75
+    ],
+    [
+      1797673800386,
+      125.75
+    ],
+    [
+      1797673800586,
+      132.85
+    ],
+    [
+      1797673800789,
+      132.85
+    ],
+    [
+      1797673800992,
+      126.34
+    ],
+    [
+      1797673801195,
+      126.34
+    ],
+    [
+      1797673801398,
+      126.34
+    ],
+    [
+      1797673801600,
+      125.01
+    ],
+    [
+      1797673801801,
+      125.01
+    ],
+    [
+      1797673802005,
+      136.87
+    ],
+    [
+      1797673802208,
+      136.87
+    ],
+    [
+      1797673802410,
+      136.25
+    ],
+    [
+      1797673802614,
+      136.25
+    ],
+    [
+      1797673802815,
+      136.25
+    ],
+    [
+      1797673803019,
+      136.47
+    ],
+    [
+      1797673803222,
+      136.47
+    ],
+    [
+      1797673803423,
+      134.61
+    ],
+    [
+      1797673803625,
+      134.61
+    ],
+    [
+      1797673803830,
+      134.61
+    ],
+    [
+      1797673804032,
+      100.56
+    ],
+    [
+      1797673804236,
+      100.56
+    ],
+    [
+      1797673804439,
+      138.54
+    ],
+    [
+      1797673804641,
+      138.54
+    ],
+    [
+      1797673804843,
+      138.54
+    ],
+    [
+      1797673805044,
+      126.14
+    ],
+    [
+      1797673805249,
+      126.14
+    ],
+    [
+      1797673805453,
+      122.49
+    ],
+    [
+      1797673805659,
+      122.49
+    ],
+    [
+      1797673805861,
+      122.49
+    ],
+    [
+      1797673806066,
+      132.47
+    ],
+    [
+      1797673806269,
+      132.47
+    ],
+    [
+      1797673806472,
+      136.9
+    ],
+    [
+      1797673806673,
+      136.9
+    ],
+    [
+      1797673806877,
+      136.9
+    ],
+    [
+      1797673807079,
+      136.73
+    ],
+    [
+      1797673807282,
+      136.73
+    ],
+    [
+      1797673807485,
+      114.91
+    ],
+    [
+      1797673807688,
+      114.91
+    ],
+    [
+      1797673807893,
+      114.91
+    ],
+    [
+      1797673808095,
+      119.91
+    ],
+    [
+      1797673808298,
+      119.91
+    ],
+    [
+      1797673808501,
+      136.9
+    ],
+    [
+      1797673808704,
+      136.9
+    ],
+    [
+      1797673808908,
+      137.14
+    ],
+    [
+      1797673809110,
+      137.14
+    ],
+    [
+      1797673809317,
+      137.14
+    ],
+    [
+      1797673809533,
+      135.02
+    ],
+    [
+      1797673809736,
+      135.02
+    ],
+    [
+      1797673809940,
+      138.52
+    ],
+    [
+      1797673810141,
+      138.52
+    ],
+    [
+      1797673810345,
+      138.52
+    ],
+    [
+      1797673810548,
+      135.63
+    ],
+    [
+      1797673810753,
+      135.63
+    ],
+    [
+      1797673810953,
+      129.36
+    ],
+    [
+      1797673811158,
+      129.36
+    ],
+    [
+      1797673811361,
+      129.36
+    ],
+    [
+      1797673811564,
+      137.23
+    ],
+    [
+      1797673811767,
+      137.23
+    ],
+    [
+      1797673811970,
+      137.5
+    ],
+    [
+      1797673812172,
+      137.5
+    ],
+    [
+      1797673812373,
+      137.5
+    ],
+    [
+      1797673812577,
+      125.92
+    ],
+    [
+      1797673812781,
+      125.92
+    ],
+    [
+      1797673812985,
+      106.89
+    ],
+    [
+      1797673813190,
+      106.89
+    ],
+    [
+      1797673813395,
+      106.89
+    ],
+    [
+      1797673813598,
+      137.65
+    ],
+    [
+      1797673813802,
+      137.65
+    ],
+    [
+      1797673814005,
+      125.26
+    ],
+    [
+      1797673814207,
+      125.26
+    ],
+    [
+      1797673814408,
+      81.31
+    ],
+    [
+      1797673814610,
+      81.31
+    ],
+    [
+      1797673814814,
+      81.31
+    ],
+    [
+      1797673815015,
+      99.78
+    ],
+    [
+      1797673815217,
+      99.78
+    ],
+    [
+      1797673815418,
+      136.91
+    ],
+    [
+      1797673815619,
+      136.91
+    ],
+    [
+      1797673815829,
+      136.91
+    ],
+    [
+      1797673816045,
+      124.98
+    ],
+    [
+      1797673816249,
+      124.98
+    ],
+    [
+      1797673816452,
+      138.01
+    ],
+    [
+      1797673816654,
+      138.01
+    ],
+    [
+      1797673816857,
+      138.01
+    ],
+    [
+      1797673817058,
+      129.07
+    ],
+    [
+      1797673817263,
+      129.07
+    ],
+    [
+      1797673817465,
+      134.2
+    ],
+    [
+      1797673817667,
+      134.2
+    ],
+    [
+      1797673817871,
+      134.2
+    ],
+    [
+      1797673818073,
+      125.67
+    ],
+    [
+      1797673818277,
+      125.67
+    ],
+    [
+      1797673818479,
+      130.65
+    ],
+    [
+      1797673818693,
+      130.65
+    ],
+    [
+      1797673818895,
+      130.65
+    ],
+    [
+      1797673819098,
+      105.16
+    ],
+    [
+      1797673819299,
+      105.16
+    ],
+    [
+      1797673819501,
+      137
+    ],
+    [
+      1797673819705,
+      137
+    ],
+    [
+      1797673819908,
+      134.3
+    ],
+    [
+      1797673820109,
+      134.3
+    ],
+    [
+      1797673820312,
+      134.3
+    ],
+    [
+      1797673820515,
+      123.27
+    ],
+    [
+      1797673820718,
+      123.27
+    ],
+    [
+      1797673820922,
+      119.83
+    ],
+    [
+      1797673821138,
+      119.83
+    ],
+    [
+      1797673821341,
+      119.83
+    ],
+    [
+      1797673821545,
+      138.1
+    ],
+    [
+      1797673821748,
+      138.1
+    ],
+    [
+      1797673821953,
+      137.61
+    ],
+    [
+      1797673822159,
+      137.61
+    ],
+    [
+      1797673822361,
+      137.61
+    ],
+    [
+      1797673822564,
+      138.08
+    ],
+    [
+      1797673822765,
+      138.08
+    ],
+    [
+      1797673822966,
+      139.13
+    ],
+    [
+      1797673823170,
+      139.13
+    ],
+    [
+      1797673823372,
+      139.13
+    ],
+    [
+      1797673823575,
+      135.57
+    ],
+    [
+      1797673823778,
+      135.57
+    ],
+    [
+      1797673823983,
+      128.66
+    ],
+    [
+      1797673824189,
+      128.66
+    ],
+    [
+      1797673824403,
+      128.66
+    ],
+    [
+      1797673824608,
+      126.01
+    ],
+    [
+      1797673824810,
+      126.01
+    ],
+    [
+      1797673825013,
+      127.99
+    ],
+    [
+      1797673825216,
+      127.99
+    ],
+    [
+      1797673825417,
+      136.55
+    ],
+    [
+      1797673825623,
+      136.55
+    ],
+    [
+      1797673825838,
+      136.55
+    ],
+    [
+      1797673826041,
+      136.77
+    ],
+    [
+      1797673826243,
+      136.77
+    ],
+    [
+      1797673826445,
+      122.8
+    ],
+    [
+      1797673826650,
+      122.8
+    ],
+    [
+      1797673826850,
+      122.8
+    ],
+    [
+      1797673827054,
+      123.08
+    ],
+    [
+      1797673827258,
+      123.08
+    ],
+    [
+      1797673827460,
+      138.75
+    ],
+    [
+      1797673827663,
+      138.75
+    ],
+    [
+      1797673827865,
+      138.75
+    ],
+    [
+      1797673828070,
+      136.08
+    ],
+    [
+      1797673828273,
+      136.08
+    ],
+    [
+      1797673828477,
+      140.01
+    ],
+    [
+      1797673828681,
+      140.01
+    ],
+    [
+      1797673828883,
+      140.01
+    ],
+    [
+      1797673829086,
+      138.58
+    ],
+    [
+      1797673829289,
+      138.58
+    ],
+    [
+      1797673829492,
+      134.24
+    ],
+    [
+      1797673829693,
+      134.24
+    ],
+    [
+      1797673829895,
+      134.24
+    ],
+    [
+      1797673830098,
+      141.11
+    ],
+    [
+      1797673830313,
+      141.11
+    ],
+    [
+      1797673830516,
+      137.25
+    ],
+    [
+      1797673830723,
+      137.25
+    ],
+    [
+      1797673830926,
+      128.57
+    ],
+    [
+      1797673831129,
+      128.57
+    ],
+    [
+      1797673831334,
+      128.57
+    ],
+    [
+      1797673831535,
+      126.24
+    ],
+    [
+      1797673831740,
+      126.24
+    ],
+    [
+      1797673831943,
+      142.13
+    ],
+    [
+      1797673832146,
+      142.13
+    ],
+    [
+      1797673832350,
+      142.13
+    ],
+    [
+      1797673832552,
+      135.94
+    ],
+    [
+      1797673832755,
+      135.94
+    ],
+    [
+      1797673832958,
+      130.12
+    ],
+    [
+      1797673833160,
+      130.12
+    ],
+    [
+      1797673833361,
+      130.12
+    ],
+    [
+      1797673833567,
+      135.46
+    ],
+    [
+      1797673833769,
+      135.46
+    ],
+    [
+      1797673833975,
+      106.79
+    ],
+    [
+      1797673834179,
+      106.79
+    ],
+    [
+      1797673834382,
+      106.79
+    ],
+    [
+      1797673834584,
+      131.12
+    ],
+    [
+      1797673834786,
+      131.12
+    ],
+    [
+      1797673834987,
+      123.25
+    ],
+    [
+      1797673835190,
+      123.25
+    ],
+    [
+      1797673835395,
+      123.25
+    ],
+    [
+      1797673835598,
+      134.98
+    ],
+    [
+      1797673835800,
+      134.98
+    ],
+    [
+      1797673836001,
+      136.98
+    ],
+    [
+      1797673836201,
+      136.98
+    ],
+    [
+      1797673836403,
+      136.98
+    ],
+    [
+      1797673836607,
+      130.43
+    ],
+    [
+      1797673836810,
+      130.43
+    ],
+    [
+      1797673837014,
+      134.14
+    ],
+    [
+      1797673837219,
+      134.14
+    ],
+    [
+      1797673837420,
+      133.3
+    ],
+    [
+      1797673837623,
+      133.3
+    ],
+    [
+      1797673837825,
+      133.3
+    ],
+    [
+      1797673838027,
+      121.33
+    ],
+    [
+      1797673838232,
+      121.33
+    ],
+    [
+      1797673838437,
+      132.94
+    ],
+    [
+      1797673838638,
+      132.94
+    ],
+    [
+      1797673838845,
+      132.94
+    ],
+    [
+      1797673839056,
+      131.08
+    ],
+    [
+      1797673839258,
+      131.08
+    ],
+    [
+      1797673839462,
+      140.34
+    ],
+    [
+      1797673839664,
+      140.34
+    ],
+    [
+      1797673839867,
+      140.34
+    ],
+    [
+      1797673840068,
+      136.88
+    ],
+    [
+      1797673840271,
+      136.88
+    ],
+    [
+      1797673840487,
+      133.81
+    ],
+    [
+      1797673840702,
+      133.81
+    ],
+    [
+      1797673840905,
+      133.81
+    ],
+    [
+      1797673841109,
+      137.07
+    ],
+    [
+      1797673841325,
+      137.07
+    ],
+    [
+      1797673841529,
+      122.84
+    ],
+    [
+      1797673841732,
+      122.84
+    ],
+    [
+      1797673841934,
+      137.35
+    ],
+    [
+      1797673842140,
+      137.35
+    ],
+    [
+      1797673842340,
+      137.35
+    ],
+    [
+      1797673842555,
+      139.13
+    ],
+    [
+      1797673842760,
+      139.13
+    ],
+    [
+      1797673842963,
+      137.96
+    ],
+    [
+      1797673843165,
+      137.96
+    ],
+    [
+      1797673843368,
+      137.96
+    ],
+    [
+      1797673843570,
+      126.67
+    ],
+    [
+      1797673843786,
+      126.67
+    ],
+    [
+      1797673843989,
+      124.97
+    ],
+    [
+      1797673844191,
+      124.97
+    ],
+    [
+      1797673844396,
+      124.97
+    ],
+    [
+      1797673844600,
+      129.71
+    ],
+    [
+      1797673844802,
+      129.71
+    ],
+    [
+      1797673845003,
+      137.17
+    ],
+    [
+      1797673845204,
+      137.17
+    ],
+    [
+      1797673845408,
+      137.17
+    ],
+    [
+      1797673845611,
+      125.05
+    ],
+    [
+      1797673845814,
+      125.05
+    ],
+    [
+      1797673846017,
+      136.15
+    ],
+    [
+      1797673846221,
+      136.15
+    ],
+    [
+      1797673846422,
+      138.65
+    ],
+    [
+      1797673846624,
+      138.65
+    ],
+    [
+      1797673846828,
+      138.65
+    ],
+    [
+      1797673847033,
+      131.91
+    ],
+    [
+      1797673847237,
+      131.91
+    ],
+    [
+      1797673847438,
+      116.55
+    ],
+    [
+      1797673847653,
+      116.55
+    ],
+    [
+      1797673847856,
+      116.55
+    ],
+    [
+      1797673848059,
+      139.46
+    ],
+    [
+      1797673848263,
+      139.46
+    ],
+    [
+      1797673848465,
+      119.68
+    ],
+    [
+      1797673848668,
+      119.68
+    ],
+    [
+      1797673848870,
+      119.68
+    ],
+    [
+      1797673849072,
+      139.52
+    ],
+    [
+      1797673849275,
+      139.52
+    ],
+    [
+      1797673849478,
+      137.65
+    ],
+    [
+      1797673849681,
+      137.65
+    ],
+    [
+      1797673849884,
+      137.65
+    ],
+    [
+      1797673850086,
+      123.37
+    ],
+    [
+      1797673850291,
+      123.37
+    ],
+    [
+      1797673850494,
+      137.05
+    ],
+    [
+      1797673850698,
+      137.05
+    ],
+    [
+      1797673850903,
+      137.05
+    ],
+    [
+      1797673851108,
+      140.59
+    ],
+    [
+      1797673851313,
+      140.59
+    ],
+    [
+      1797673851519,
+      137.87
+    ],
+    [
+      1797673851721,
+      137.87
+    ],
+    [
+      1797673851925,
+      129.74
+    ],
+    [
+      1797673852128,
+      129.74
+    ],
+    [
+      1797673852329,
+      129.74
+    ],
+    [
+      1797673852533,
+      138.04
+    ],
+    [
+      1797673852737,
+      138.04
+    ],
+    [
+      1797673852941,
+      118.48
+    ],
+    [
+      1797673853145,
+      118.48
+    ],
+    [
+      1797673853347,
+      118.48
+    ],
+    [
+      1797673853550,
+      138.6
+    ],
+    [
+      1797673853753,
+      138.6
+    ],
+    [
+      1797673853956,
+      129.63
+    ],
+    [
+      1797673854159,
+      129.63
+    ],
+    [
+      1797673854363,
+      129.63
+    ],
+    [
+      1797673854568,
+      125.07
+    ],
+    [
+      1797673854774,
+      125.07
+    ]
+  ]
+}
