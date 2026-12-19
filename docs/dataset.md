@@ -2,6 +2,8 @@
 
 [简体中文](zh/dataset.md) · [Project home](../README.md)
 
+The 30 public holdout tasks also serve as [Core 30](../public/benchmark/README.md) regression cases. That protocol supplies a fixed catalog and adds one minimal contrast per task. The retrieval experiment below retains its own scoring.
+
 The [dataset](../src/lib/assessment/cases.ts) contains **42 shopping tasks with ten turns each**. English is the default. A Chinese edition uses the same task IDs, prices and annotated requirements. Shoppers add, replace or drop requirements as they narrow a search. Each turn records the full set of active requirements so the grader can check what the shopper wants at that point.
 
 A coding assistant wrote and annotated the scenarios individually. The messages follow a fixed script regardless of the assistant’s replies. No customer conversations were collected, and the annotations have yet to receive independent double review. Use these tasks to compare systems on the same scenarios. Estimating success on customer traffic requires a separate study.

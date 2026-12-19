@@ -1,0 +1,2 @@
+public/benchmark/*.jsonl text eol=lf
+public/benchmark/*.json text eol=lf

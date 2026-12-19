@@ -1,9 +1,11 @@
-<p align="center"><img src="docs/cover.svg" width="100%" alt="SpecAgent Lab compares a large model answering every turn with a small model drafting and a large model reviewing selected turns."></p>
+# SpecAgent Lab · Multi-turn benchmark
 
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
   &nbsp; / &nbsp;
   <a href="#quick-start">Quick start</a> ·
+  <a href="public/benchmark/README.md">Core 30 data & protocol</a> ·
+  <a href="docs/core-30.md">Recorded model comparison</a> ·
   <a href="docs/product-requirement.md">Evaluation decisions</a> ·
   <a href="docs/legacy.md">Evaluation protocol</a> ·
   <a href="docs/zh/p0-live-workflow.md">Live comparison and reproduction (中文)</a> ·
@@ -13,11 +15,29 @@
   <a href="src/lib/agents/draft-verifier-agent.ts">Routing code</a>
 </p>
 
+## Can a model revise one decision without losing the rest of the brief?
+
+An engineer needs a lightweight laptop with long battery life. They drop the coding requirement because they can work remotely. On turn ten, the connection fails. Can the assistant restore the requirement and stay under budget? Change just **coding** to **commuting**. The correct laptop changes.
+
+SpecAgent Lab maps **102 bilingual tasks** to eight skills. **Core 30** turns the public shopping holdout into a regression suite with ten annotated turns and one minimal contrast per task. The same user history and catalog go to both models. Every decision can be checked against the eligible products.
+
+![Browse the skill tree and click a coverage cell to inspect individual tasks.](docs/coverage.png)
+
+| Workspace | What to inspect |
+| --- | --- |
+| [Coverage & gold](http://localhost:3000/suite) | Trace a skill to the original task, active conditions, acceptance checks and contrast. Search for `holdout-01` to try the laptop example. |
+| [Model profiles](http://localhost:3000/suite?view=profiles) | Compare recorded Qwen3 0.6B and 4B responses, direct checks, paired intervals and quality, latency and cost trade-offs. |
+| [Failure review](http://localhost:3000/suite?view=failures) | Inspect clusters, previous requirements and per-turn evidence. Export failed IDs for replay. |
+| [Judge Lab](http://localhost:3000/suite?view=judge) | Collect independent blind labels, exchange ballots and inspect disagreements and Cohen’s κ. |
+| [Release check](http://localhost:3000/suite?view=release) | Compare two models or import another run. Review fixes, regressions and the criteria for a pilot. |
+
+**Scope.** The coverage map includes planning and tool use. Core 30 measures catalog decisions with a fixed user history. Use the workflow runner below to study tools, open answers, draft review and fallback overhead. The [dataset card](public/benchmark/README.md) explains how to reproduce both language editions.
+
 ## 🧠 When does a draft need a larger model’s review?
 
 A family planning a trip to Japan sets a budget on turn four. On turn six, they ask to schedule the bullet train ride during their child's nap. On turn ten, they ask what to cut first if prices rise. Can an assistant that sees only recent messages still account for both the budget and the nap?
 
-SpecAgent Lab gives two workflows the same questions to compare answer quality, waiting time and cost. The library has **102 tasks in English and Chinese, each with 10 turns**. The 60 workflow tasks cover travel planning, customer support, product requirements, data analysis and product advice. A separate set of 42 shopping tasks tests search and product selection.
+The library includes 60 workflow tasks across travel, support, product requirements, data analysis and product advice, plus 42 shopping tasks for search and selection. Core 30 is a subset of those 42.
 
 ![The task library groups shopping tasks by capability and real-world scenarios by domain.](docs/task-library.png)
 
@@ -46,6 +66,15 @@ Use Node.js 24 and pnpm 10.33.0. [Lab Sim](src/lib/agents/lab-sim.ts) simulates 
 corepack pnpm install --frozen-lockfile
 corepack pnpm dev
 ```
+
+Open [Benchmark](http://localhost:3000/suite) for the bundled model runs. To rescore the English answers offline or export the versioned data, run these commands in a second terminal.
+
+```sh
+corepack pnpm suite --score public/benchmark/qwen-en.json --report .specagent-lab/report-en.json
+corepack pnpm suite --locale en --export .specagent-lab/core
+```
+
+### Try the agent workflow
 
 Open the [Japan trip](http://localhost:3000/benchmark?task=travel-japan-family-rail), select both **Single agent** and **Draft and verify**, then choose **Run batch**.
 

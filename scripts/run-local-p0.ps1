@@ -8,6 +8,10 @@ param(
   [switch]$DifficultyRouting,
   [switch]$CompareRouting,
   [switch]$CompareCapability,
+  [switch]$CoreSuite,
+  [ValidateSet('en','zh')][string]$SuiteLocale = 'zh',
+  [string]$SuiteOutput,
+  [string]$ProbeIds,
   [string]$Holdout,
   [switch]$Persist,
   [switch]$WarmupOnly
@@ -22,6 +26,14 @@ $specs = @(
   @{ Name = 'Qwen3-4B-Instruct-2507-Q4_K_M'; Port = 18082; Context = 8192; Digest = '3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597' }
   @{ Name = 'Qwen3-1.7B-Q8_0'; Port = 18083; Context = 10240; Digest = '061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a' }
 )
+if ($CoreSuite) {
+  if ($CompareCapability -or $DifficultyRouting -or $CompareRouting -or $Holdout -or $Persist -or $Reverse -or $PSBoundParameters.ContainsKey('Tasks')) {
+    throw 'Use -CoreSuite separately from the workflow runner.'
+  }
+  $specs = $specs[0..1]
+} elseif ($SuiteOutput -or $ProbeIds -or $PSBoundParameters.ContainsKey('SuiteLocale')) {
+  throw 'Use -CoreSuite for the benchmark suite.'
+}
 $root = (Resolve-Path -LiteralPath $ModelDir).Path
 $server = Join-Path $root 'engine\llama-server.exe'
 if ((Get-FileHash -LiteralPath $server -Algorithm SHA256).Hash -ne 'b714cd757417b45d1a1f000fdf5846e8a6db426705e8de958c96209d78ceb743') {
@@ -75,7 +87,13 @@ try {
     }
     Write-Output "Ready $name"
   }
-  if (!$WarmupOnly) {
+  if ($CoreSuite -and !$WarmupOnly) {
+    $options = @('--locale', $SuiteLocale)
+    if ($SuiteOutput) { $options += @('--output', $SuiteOutput) }
+    if ($ProbeIds) { $options += @('--ids', $ProbeIds) }
+    node --import tsx scripts/run-suite.ts @options
+    if ($LASTEXITCODE -ne 0) { throw 'Core benchmark run failed. Check local endpoints and any saved runtime failures.' }
+  } elseif (!$WarmupOnly) {
     $options = @('--gpu-power', '--tool-policy', $ToolPolicy)
     if ($Holdout) { $options += @('--holdout', $Holdout) } else { $options += @('--tasks', $Tasks) }
     if ($Reverse) { $options += '--reverse' }

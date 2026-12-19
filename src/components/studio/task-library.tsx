@@ -363,6 +363,10 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
                 `，每题至少 ${minTurns} 轮。可以对比两种智能体工作流，也可以按商品目录核验选品。`,
               )}
             </p>
+              <Link className="ev-link mt-3 inline-flex items-center gap-1" href="/suite" prefetch={false}>
+                {tr("Explore coverage and compare models", "进入评测中心，查看能力覆盖与模型对照")}
+                <ArrowUpRight size={15} aria-hidden />
+              </Link>
           </div>
           <button
             className="ev-scout"

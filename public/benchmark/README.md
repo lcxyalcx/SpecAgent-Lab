@@ -1,0 +1,64 @@
+# Core 30 dataset card and protocol
+
+[简体中文](README.zh-CN.md) · [Project home](../../README.md) · [Recorded comparison](../../docs/core-30.md)
+
+Dataset `core-30-v1` uses protocol `sku-replay-v1`. Can a model keep a changing brief straight, choose any item that meets every requirement, and abstain when the catalog has no solution?
+
+## Scope and provenance
+
+The [index](tasks-en.jsonl) tags 102 bilingual ten-turn tasks. For 60 open scenarios and 12 catalog development tasks the tags describe intended coverage. The other 30 tasks come from the public `holdout` split of the [shopping collection](../../src/lib/assessment/cases.ts). This release keeps their IDs for regression testing. Collect fresh scenarios and freeze policies before assessing generalization to unseen tasks.
+
+The project supplies synthetic briefs, catalog data and annotated requirements. The added interventions were written with AI assistance and checked programmatically. Independent human validation of the references is pending. Eight categories cover laptops, headphones, software, air purifiers, sports watches, strollers, mattresses and robot vacuums. The dataset contains no production user logs. English and Chinese share goals and products, so their observations are dependent.
+
+The [skill tree](../../src/lib/suite/coverage.ts) groups eight skills under dialogue, execution, evidence and decisions. Coverage counts unique tasks including contrasts. Profiles count main turns. History and updates both cover turns with prior context. Instruction following and grounding cover every main turn. Quantitative reasoning flags a tag-compatible item at or above the budget. Abstention flags empty sets. These slices overlap and cannot identify independent causes. Tool use and planning have no Core 30 scores.
+
+Of 300 main turns, 19 have no match. Each task has one [authored intervention](../../src/lib/suite/dataset.ts) following turn ten. It changes the budget or adds, removes or replaces one requirement. Seventeen pairs go from a solution to none, six go the other way and seven change the eligible products. No pair shares an acceptable answer. The extra message also changes context length, which limits causal interpretation.
+
+## Files and scoring
+
+| File | Contents |
+| --- | --- |
+| [Inputs](inputs-en.jsonl) | ID, two messages and decoding parameters per request. Remove `id` and add the model name for inference. |
+| [Answer keys](gold-en.jsonl) | Active constraints, all acceptable SKUs, acceptance checks and skills keyed by ID. A contrast has `turn=10` for its anchor and one more user instruction. |
+| [Manifest](manifest-en.jsonl) | Versions, language, count and SHA-256 of the compact JSON array of ordered input and gold row pairs. |
+| [Measurements](qwen-en.json) | Model names, UTC start, full dataset fingerprint, raw answers, elapsed milliseconds and token counts. The UI and CLI recompute grades from local references, rejecting unknown or duplicate IDs and embedded grades. The fingerprint checks data compatibility. Model and timing provenance still depend on the producer. |
+
+For each turn both models receive the same chronological user prefix and all SKUs, prices and localized tags in the category. Requests exclude assistant outputs, future messages, skill labels and references. There is one generation per model with no retrieval, retry, routing or fallback. The [grader](../../src/lib/suite/protocol.ts) accepts any single exact SKU that costs at most the active budget and satisfies all active tags. After trimming outer whitespace, uppercase `NONE` is the only valid answer for an empty set. Request failures count as failures and block release. A model mismatch or malformed usage response stops collection.
+
+Report main pass rate over 300 turns. Report the fraction passing both turn ten and its contrast separately. Direct checks exclude runtime failures. False refusals use solvable turns as denominator. False recommendations count known catalog selections on unsolvable turns. Unknown IDs and invalid formats are tracked separately. Budget and tag compliance use known selections. A wrong answer valid on the preceding turn suggests stale information. Failure clusters group primary error and type of change while retaining all secondary evidence.
+
+## Reproduction
+
+Use Node.js 24 and pnpm 10.33.0 at the repository root. Run `corepack pnpm install --frozen-lockfile` once. These commands require no models or keys. For Chinese use `zh` and `qwen-zh.json`.
+
+```sh
+corepack pnpm suite --locale en --export .specagent-lab/core
+corepack pnpm suite --score public/benchmark/qwen-en.json --report .specagent-lab/report.json
+corepack pnpm dev
+```
+
+[Benchmark](http://localhost:3000/suite) loads the recording for the interface language. Browser verification uses localhost or HTTPS. Imports accept up to 5 MB. Follow the [example run](qwen-en.json) with both `small` and `large` readings for every ID. Record positive `ms` from just before the local HTTP request through JSON parsing. Use `null` for unknown token counts. For request failures supply `runtime: true`, an empty answer and both token counts null. Bump the protocol or dataset version and regenerate the manifest when changing decoding, prompts, scoring or tasks.
+
+**Live inference.** On Windows with Vulkan, place `Qwen3-0.6B-Q8_0.gguf` from [Qwen](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF) and `Qwen3-4B-Instruct-2507-Q4_K_M.gguf` from [Unsloth](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) in the model directory. Extract [llama.cpp b13494](https://github.com/ggml-org/llama.cpp/releases/tag/b13494) Windows Vulkan x64 under `engine` there. The [launcher](../../scripts/run-local-p0.ps1) verifies hashes, warms both servers, disables thinking and prompt caching and stops its own processes. The order alternates by probe. Temperature is zero, seed 42, output cap 32 tokens. Quantization, hardware and inference implementation may change outputs and timings.
+
+```powershell
+powershell -File scripts/run-local-p0.ps1 -CoreSuite -ModelDir D:\models -SuiteLocale en -SuiteOutput .specagent-lab/new.json
+powershell -File scripts/run-local-p0.ps1 -CoreSuite -ModelDir D:\models -SuiteLocale en -ProbeIds failed.json -SuiteOutput .specagent-lab/retry.json
+```
+
+Alternatively, supply two local chat completion servers. Aliases must match the model IDs returned. Add `--ids failed.json` to use a nonempty string array of IDs from Failure review. Subsets are diagnostic only. Keep hardware and pricing assumptions consistent across versions.
+
+```sh
+corepack pnpm suite --locale en --small-port 18081 --large-port 18082 --small-model Qwen3-0.6B-Q8_0 --large-model Qwen3-4B-Instruct-2507-Q4_K_M --output .specagent-lab/new.json
+corepack pnpm suite --score .specagent-lab/new.json --baseline public/benchmark/qwen-en.json --candidate small --reference small --report .specagent-lab/diff.json
+```
+
+## Review and release
+
+[Judge Lab](http://localhost:3000/suite?view=judge) starts empty. Use separate browser profiles and distinct aliases for two reviewers on the same run. Review shuffled A/B responses, lock each vote and optionally reveal identities and references afterward. Identical answers receive the same verdict. Critical failures require evidence. Votes stay in the browser. Export JSON and import both sets together. Check aliases, answers and notes for privacy before sharing. UI masking provides no identity verification or tamper protection.
+
+Agreement covers overlapping submitted pairs, counting both model answers even when identical. Pairs with runtime failures are skipped. Compare against a peer or deterministic grades using a confusion matrix, raw agreement, Cohen’s κ and detection of critical failures. κ is undefined without overlap or when expected agreement equals one. Human judgments remain separate.
+
+[Analysis](../../src/lib/suite/analysis.ts) uses 2,000 fixed-seed bootstrap draws of whole paired tasks, reporting the 2.5th and 97.5th percentiles of candidate minus baseline on main turns. Relative cost is `(input tokens + 4 × output tokens) × weight` with 0.2 for small and 1 for large. These are scenario weights. The Pareto frontier maximizes pass rate and minimizes mean latency and relative cost. Switching to large after turns 3, 5 or 7 reuses measurements. Switching and rescue overhead are unmeasured.
+
+Default comparison is small vs large in one run, or small vs small with a separate baseline. Require matching language, dataset fingerprint and versions, all 330 pairs and complete metering. A pilot also requires the lower 95% pass-rate difference bound at least zero, no loss in jointly correct contrasts, no new false recommendations across all probes and lower mean latency and relative cost. These project criteria generate an offline recommendation only.

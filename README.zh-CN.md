@@ -1,9 +1,11 @@
-<p align="center"><img src="docs/zh/cover.svg" width="100%" alt="SpecAgent Lab 大小模型协同评测。对照大模型逐轮作答与小模型起草、大模型按需校验两种工作流。"></p>
+# SpecAgent Lab · 多轮能力评测
 
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong>
   &nbsp; / &nbsp;
   <a href="#quick-start">快速上手</a> ·
+  <a href="public/benchmark/README.zh-CN.md">核心集与评测协议</a> ·
+  <a href="docs/zh/core-30.md">真实模型对照报告</a> ·
   <a href="docs/zh/product-requirement.md">评测与决策</a> ·
   <a href="docs/zh/legacy.md">评测方法</a> ·
   <a href="docs/zh/p0-live-workflow.md">真实模型对照与复现</a> ·
@@ -13,11 +15,29 @@
   <a href="src/lib/agents/draft-verifier-agent.ts">模型调用逻辑</a>
 </p>
 
+## 用户只改了一个条件，模型能选对另一款商品吗？
+
+一位外派工程师需要轻便、长续航的笔记本。因为能远程连接工作站，他撤销了编程需求。第十轮，他说现场没网，要求恢复之前取消的条件。模型能记起这项要求，同时守住预算吗？再把「编程」换成「通勤」，正确的商品也会随之改变。
+
+SpecAgent Lab 用八项能力标记 **102 道双语任务**。其中 **30 道核心题**来自已公开的购物留出集，每题有十轮金标和一道最小对照。大小模型看到相同的用户历史和商品目录，每个选择都能逐条核验。
+
+![点击能力覆盖矩阵中的单元格，查看对应题目与验收点](docs/zh-coverage.png)
+
+| 评测中心 | 可以验证什么 |
+| --- | --- |
+| [覆盖与金标](http://localhost:3000/suite) | 从能力定位题目，核对生效条件、可接受答案和最小对照。搜索 `holdout-01` 即可查看上面的笔记本案例。 |
+| [能力画像](http://localhost:3000/suite?view=profiles) | 查看 Qwen3 0.6B 和 4B 的真实回答、逐项验收率、配对统计区间与质量、延迟、成本之间的取舍。 |
+| [失败归因](http://localhost:3000/suite?view=failures) | 按错误类型与条件变化聚类，核对前后两轮证据，导出失败编号重跑。 |
+| [Judge Lab 盲评](http://localhost:3000/suite?view=judge) | 独立完成人工盲评，交换标注，查看分歧样本、混淆矩阵和 Cohen’s κ。 |
+| [版本准入](http://localhost:3000/suite?view=release) | 对比两个模型或导入其他版本，查看修复、退化和试点条件。 |
+
+能力覆盖矩阵包含规划和工具调用。核心集只给固定用户历史下的选品决策判分。开放式回答、工具、草稿校验与兜底开销由下方的工作流评测记录。复现方法见[数据集说明与评测协议](public/benchmark/README.zh-CN.md)。
+
 ## 🧠 小模型先写，什么时候需要大模型校验？
 
 一家三口计划去日本旅行。家长在第 4 轮定下总预算，第 6 轮又提出想让孩子在新干线上睡午觉。到了第 10 轮，家长问涨价时先砍掉哪一项。只看最近的消息，助手还能兼顾预算和孩子的作息吗？
 
-SpecAgent Lab 用同一组追问对照两种回答方式，观察模型分工如何影响回答质量、等待时间和费用。**102 道任务均有中英文版本，每题 10 轮**。其中 60 道用来对照工作流，覆盖旅行规划、客户服务、产品需求、数据分析和商品推荐。另外 42 道购物题单独检查检索和选品。
+题库中有 60 道工作流任务，覆盖旅行规划、客户服务、产品需求、数据分析和商品推荐。另有 42 道购物题用于检查检索和选品，核心 30 题包含在这 42 题中。
 
 ![任务库界面，按购物能力和应用场景选择任务](docs/zh-task-library.png)
 
@@ -46,6 +66,15 @@ SpecAgent Lab 用同一组追问对照两种回答方式，观察模型分工如
 corepack pnpm install --frozen-lockfile
 corepack pnpm dev
 ```
+
+打开[评测中心](http://localhost:3000/suite)，切换到中文即可查看内置的中文实测。另开一个终端运行以下命令，可以离线复算并导出版本化题集。
+
+```sh
+corepack pnpm suite --score public/benchmark/qwen-zh.json --report .specagent-lab/report-zh.json
+corepack pnpm suite --locale zh --export .specagent-lab/core
+```
+
+### 体验智能体工作流
 
 打开[日本亲子行程](http://localhost:3000/benchmark?task=travel-japan-family-rail)，在右上角切换到「中文」。选中「单代理」和「草稿加校验」，点击「开始批量测试」。
 

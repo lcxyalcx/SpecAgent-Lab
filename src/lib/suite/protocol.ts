@@ -1,0 +1,86 @@
+import { tagLabels, zhTagLabels } from "../assessment/catalog";
+import type { Observation, Probe, SuiteRun } from "./types";
+
+export const datasetVersion = "core-30-v1";
+export const protocolVersion = "sku-replay-v1";
+export const decoding = { temperature: 0, seed: 42, max_tokens: 32 } as const;
+type Locale = SuiteRun["locale"];
+
+// Whitelist the model-visible fields. Never serialize a probe into a model request.
+export function messagesFor(
+  { catalog, history, prompt }: Pick<Probe, "catalog" | "history" | "prompt">,
+  locale: Locale,
+) {
+  const zh = locale === "zh";
+  const labels = zh ? zhTagLabels : tagLabels;
+  const rows = catalog.map(({ sku, price, tags }) =>
+    [sku, price, tags.map((tag) => labels[tag] ?? tag).join(", ")].join(" | "),
+  );
+  const instructions = zh
+    ? "根据按时间排列的用户需求，从目录选一个商品。保留未撤回的条件，更新或删除被修改的条件。价格不能超过当前预算，必须明确具备所有要求的标签。只输出一个完全匹配的 SKU 原文。如果没有符合全部条件的商品，只输出 NONE。不要解释。"
+    : "Select one item from the catalog using the chronological user requests. Keep requirements until replaced or removed. Price must be at most the current budget and all required tags must be explicitly present. Output only one matching SKU verbatim. If none qualify, output only NONE. No explanation.";
+  const turns = [...history, prompt].map((turn, i) => i + 1 + ". " + turn);
+  return [
+    { role: "system", content: instructions },
+    {
+      role: "user",
+      content: [zh ? "SKU | 元 | 标签" : "SKU | CNY | tags", ...rows, "", ...turns].join("\n"),
+    },
+  ];
+}
+
+export type Reading = Pick<Observation, "answer" | "ms" | "inputTokens" | "outputTokens"> & {
+  runtime?: boolean;
+};
+
+export function grade(probe: Probe, reading: Reading, previous?: Probe): Observation {
+  const { answer, ms, inputTokens, outputTokens } = reading;
+  const metrics = { answer, ms, inputTokens, outputTokens };
+  if (reading.runtime) return { ...metrics, choice: null, pass: false, issues: ["runtime"] };
+  const choice = answer.trim();
+  const item = probe.catalog.find((row) => row.sku === choice);
+  const issues: string[] = [];
+  if (choice === "NONE") {
+    if (probe.validSkus.length) issues.push("false_refusal");
+  } else if (!item) {
+    issues.push(/^prod-[a-z0-9-]+$/.test(choice) ? "unknown_sku" : "illegal_format");
+  } else if (!probe.validSkus.includes(choice)) {
+    if (!probe.validSkus.length) issues.push("false_accept");
+    if (item.price > probe.target.maxPrice) issues.push("over_budget");
+    if (probe.target.tags.some((tag) => !item.tags.includes(tag))) issues.push("missing_tag");
+    if (!issues.length) throw new Error("Inconsistent reference for " + probe.id);
+  }
+  // Observable pattern only. No inference about the model's internal reasoning.
+  if (
+    issues.length &&
+    previous &&
+    previous.taskId === probe.taskId &&
+    (choice === "NONE" ? !previous.validSkus.length : previous.validSkus.includes(choice))
+  ) {
+    issues.push("stale_constraint");
+  }
+  return {
+    ...metrics,
+    choice: item || choice === "NONE" ? choice : null,
+    pass: !issues.length,
+    issues,
+  };
+}
+
+export function inputRow(probe: Probe, locale: Locale) {
+  return { id: probe.id, messages: messagesFor(probe, locale), ...decoding };
+}
+
+export function goldRow({ id, taskId, turn, variant, target, checks, validSkus, skills }: Probe) {
+  return { id, taskId, turn, variant, target, checks, validSkus, skills };
+}
+
+export async function digest(value: unknown) {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  const hash = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export function datasetFingerprint(probes: Probe[], locale: Locale) {
+  return digest(probes.map((p) => [inputRow(p, locale), goldRow(p)]));
+}

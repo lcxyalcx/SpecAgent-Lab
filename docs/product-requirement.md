@@ -2,6 +2,8 @@
 
 [简体中文](zh/product-requirement.md) · [Project home](../README.md) · [Next experiments](roadmap.md)
 
+Start with [Core 30](../public/benchmark/README.md) for a fixed-history model comparison. Its [decision record](core-30.md) connects task labels and per-turn acceptance checks to failures and pilot criteria. Use the workflow comparison below for multi-agent interactions.
+
 A product owner defines the change. An engineer runs the same tasks on both sides. A reviewer checks the differences against the original evidence. Each evaluation should leave a record of the setup, paired outcomes, counterexamples that matter to the decision and tasks to rerun.
 
 ## Choose the question and metric

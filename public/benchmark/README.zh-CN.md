@@ -1,0 +1,61 @@
+# Core 30 数据集说明与评测协议
+
+[English](README.md) · [项目首页](../../README.zh-CN.md) · [实验报告](../../docs/zh/core-30.md)
+
+版本为 `core-30-v1` 和 `sku-replay-v1`。这套公开回归题测量一个具体问题。用户连续调整选购要求时，模型能否利用完整历史，从给定目录选出任一满足条件的商品，或在无解时明确拒绝推荐？
+
+## 数据边界
+
+- [能力索引](tasks-zh.jsonl)覆盖 102 道双语十轮题。60 道开放场景和 12 道目录开发题的标签描述设计意图。其余 30 道来自[商品题库](../../src/lib/assessment/cases.ts)的公开 `holdout` 分组，构成核心集。原始 ID 保留用于追溯。若要判断未见任务上的泛化，应另收新题并在推理前冻结规则。
+- 题目、目录与条件标注均来自项目内的合成场景。新增对照由 AI 辅助编写，已做规则交叉核验，未开展独立人工金标审定。八个品类为笔记本电脑、耳机、软件、空气净化器、运动手表、婴儿车、床垫和扫地机。没有用户生产日志。中英文共享目标和商品，两个版本的观测有关联。
+- [能力树](../../src/lib/suite/coverage.ts)按对话状态、任务执行、信息利用、决策能力分组。能力覆盖矩阵按不同题目计数，包含对照。画像按主序列回合计数。记忆和约束更新覆盖有历史的回合，指令遵循和证据约束覆盖整套主序列，数值推理要求存在标签匹配且价格达到或超过上限的商品，无解回合标注不确定性处理。多个切片重叠，同一成功率无法拆出独立原因。工具调用和规划在核心集里没有分数。
+- 300 轮主测包括 19 轮无解。另有 30 个[单条件干预](../../src/lib/suite/dataset.ts)，分别在第十轮后追加一条更新，只调整预算、新增、撤销或替换一个要求。17 对由有解变无解，6 对反向变化，7 对改为其他商品。前后答案集合互斥。追加消息也增加了上下文长度，适合诊断条件变化，无法单独识别长度影响。
+
+## 文件与评分
+
+| 文件 | 内容 |
+| --- | --- |
+| [模型输入](inputs-zh.jsonl) | 每行一个 `id`、两条 `messages` 和解码参数。调用时移除 ID，加上模型名。 |
+| [金标](gold-zh.jsonl) | 同一 ID 的生效条件、可接受 SKU 全集、验收点和能力。`variant=contrast` 的 `turn=10` 指锚点，输入多一条编辑指令。 |
+| [清单](manifest-zh.jsonl) | 版本、语言、数量和 SHA-256。按固定顺序对每个输入与对应金标组成的二元组数组做紧凑 JSON 序列化后计算。 |
+| [实测记录](qwen-zh.json) | 模型名、UTC 时间、全量数据指纹、两侧原始文本、耗时和 token。浏览器和 CLI 只接受已知 ID 并重新判分，拒绝重复样本及外部传入的分数。指纹用于检查数据一致性，模型和耗时仍依赖记录方。 |
+
+每个回合重放截至当前的用户消息，提供该品类的全部 SKU、价格和本地化标签。两模型输入相同，不含前次回答、未来消息、能力标签或金标。只生成一次，无检索、重试、路由或自动补救。[判分器](../../src/lib/suite/protocol.ts)枚举价格不高于上限且覆盖全部标签的商品。去掉首尾空白后，必须精确返回集合内的一个 SKU。仅在集合为空时接受大写 `NONE`。超时或请求错误标为运行失败，计入失败且阻断准入。身份或计量响应结构异常会中止采集。
+
+主指标是 300 轮通过率。对照单列第十轮和改题都答对的比例。逐项验收排除运行失败。误拒以有解回合为分母，误荐以无解回合为分母且只统计选中目录商品的情形。格式错误和目录外 SKU 单列。预算、标签合规以目录内选择为分母。当前答错但符合上一轮金标仅提示旧条件残留。系统按首要错误与条件变化分组，保留所有次要问题和证据。
+
+## 复现
+
+在仓库根目录使用 Node.js 24 和 pnpm 10.33.0。首次执行 `corepack pnpm install --frozen-lockfile`。以下命令无需模型和密钥。英文版改用 `en` 和 `qwen-en.json`。
+
+```sh
+corepack pnpm suite --locale zh --export .specagent-lab/core
+corepack pnpm suite --score public/benchmark/qwen-zh.json --report .specagent-lab/report.json
+corepack pnpm dev
+```
+
+[评测中心](http://localhost:3000/suite)按界面语言选择实测。浏览器校验使用 localhost 或 HTTPS。导入文件上限 5 MB。可复制[实测格式](qwen-zh.json)接入其他配对记录，每个 ID 必须包含 `small` 和 `large`。正数 `ms` 从本机 HTTP 请求前计至解析 JSON 完成，计量未知填 `null`。请求失败用 `runtime: true`、空答案、两项 token 均为 `null`。修改解码、提示、评分或题目后应更新协议或数据版本并重建清单。
+
+**重新推理。** Windows Vulkan 环境将 [Qwen3 0.6B](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF) 的 `Qwen3-0.6B-Q8_0.gguf` 和 [Qwen3 4B Instruct 2507](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) 的 `Qwen3-4B-Instruct-2507-Q4_K_M.gguf` 放在模型目录，解压 [llama.cpp b13494](https://github.com/ggml-org/llama.cpp/releases/tag/b13494) Windows Vulkan x64 到其 `engine` 子目录。[启动器](../../scripts/run-local-p0.ps1)校验哈希、预热、关闭思考与提示缓存，最后关闭本次进程。按回合交替先后，温度 0、种子 42、最多 32 个输出 token。模型量化、硬件和推理实现会影响输出与延迟。
+
+```powershell
+powershell -File scripts/run-local-p0.ps1 -CoreSuite -ModelDir D:\models -SuiteLocale zh -SuiteOutput .specagent-lab/new.json
+powershell -File scripts/run-local-p0.ps1 -CoreSuite -ModelDir D:\models -ProbeIds failed.json -SuiteOutput .specagent-lab/retry.json
+```
+
+也可使用本机已有的两个兼容聊天补全接口。别名须与服务实际返回的模型一致。`--ids failed.json` 可指定从失败归因页导出的非空 ID 字符串数组。子集只用于诊断。导入新旧版本时，同一模型角色在两次实验中应使用同一计价口径和硬件环境。
+
+```sh
+corepack pnpm suite --locale zh --small-port 18081 --large-port 18082 --small-model Qwen3-0.6B-Q8_0 --large-model Qwen3-4B-Instruct-2507-Q4_K_M --output .specagent-lab/new.json
+corepack pnpm suite --score .specagent-lab/new.json --baseline public/benchmark/qwen-zh.json --candidate small --reference small --report .specagent-lab/diff.json
+```
+
+## 人工审查与准入
+
+[Judge Lab](http://localhost:3000/suite?view=judge) 默认无标注。两位评审使用独立浏览器配置和不同代号，选择相同评测。逐条核对匿名 A/B，提交后才能揭示该题模型与金标。相同回答沿用同一判定，严重错误需写证据。记录锁定在本地浏览器，导出 JSON 后在一处汇总。文件含代号、回答和备注，分享前检查隐私。界面盲化无法提供身份认证或防篡改保证。
+
+一致性仅计算双方已评的共同样本。每对按两份模型回答统计，含重复文本，跳过运行失败对。对比对象可为另一评审或确定性判分器。展示混淆矩阵、直接一致率、Cohen’s κ 和严重错误检出。没有共同样本或期望一致率等于 1 时 κ 无定义。人工结论独立保留。
+
+[分析方法](../../src/lib/suite/analysis.ts)按完整任务配对抽样 2,000 次，固定种子，取 2.5% 与 97.5% 分位数。主序列差值为候选减基线。相对成本为 `(输入 token + 4 × 输出 token) × 权重`，小模型 0.2、大模型 1，仅供情景分析。Pareto 前沿同时最大化通过率、最小化平均耗时与相对成本。第 3、5、7 轮后切大模型的策略复用已有观测，未测切换和兜底开销。
+
+默认同批对比小模型和大模型。指定另一批基线后默认对比两批小模型。要求语言、数据指纹与协议一致，双方 330 个样本齐全且计量完整。建议试点还需通过率差的 95% 区间下界至少为零、对照双过数不降、所有样本无新增无解误荐，平均时延和相对成本同时降低。门槛为本项目的离线建议，不会触发部署。
