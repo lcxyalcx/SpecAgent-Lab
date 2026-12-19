@@ -55,6 +55,8 @@ corepack pnpm suite --score .specagent-lab/new.json --baseline public/benchmark/
 
 ## Review and release
 
+For the [five-model leaderboard](https://spec-agent-lab.vercel.app/leaderboard), see the [recordings, inference settings and ranking rules](../../docs/leaderboard.md).
+
 [Judge Lab](http://localhost:3000/suite?view=judge) starts empty. Use separate browser profiles and distinct aliases for two reviewers on the same run. Review shuffled A/B responses, lock each vote and optionally reveal identities and references afterward. Identical answers receive the same verdict. Critical failures require evidence. Votes stay in the browser. Export JSON and import both sets together. Check aliases, answers and notes for privacy before sharing. UI masking provides no identity verification or tamper protection.
 
 Agreement covers overlapping submitted pairs, counting both model answers even when identical. Pairs with runtime failures are skipped. Compare against a peer or deterministic grades using a confusion matrix, raw agreement, Cohen’s κ and detection of critical failures. κ is undefined without overlap or when expected agreement equals one. Human judgments remain separate.

@@ -9,6 +9,8 @@ param(
   [switch]$CompareRouting,
   [switch]$CompareCapability,
   [switch]$CoreSuite,
+  # Collect Qwen3 1.7B as the smaller model, keeping 4B as the anchor.
+  [switch]$Medium,
   [ValidateSet('en','zh')][string]$SuiteLocale = 'zh',
   [string]$SuiteOutput,
   [string]$ProbeIds,
@@ -30,8 +32,8 @@ if ($CoreSuite) {
   if ($CompareCapability -or $DifficultyRouting -or $CompareRouting -or $Holdout -or $Persist -or $Reverse -or $PSBoundParameters.ContainsKey('Tasks')) {
     throw 'Use -CoreSuite separately from the workflow runner.'
   }
-  $specs = $specs[0..1]
-} elseif ($SuiteOutput -or $ProbeIds -or $PSBoundParameters.ContainsKey('SuiteLocale')) {
+  $specs = if ($Medium) { $specs[2,1] } else { $specs[0,1] }
+} elseif ($Medium -or $SuiteOutput -or $ProbeIds -or $PSBoundParameters.ContainsKey('SuiteLocale')) {
   throw 'Use -CoreSuite for the benchmark suite.'
 }
 $root = (Resolve-Path -LiteralPath $ModelDir).Path
@@ -88,7 +90,11 @@ try {
     Write-Output "Ready $name"
   }
   if ($CoreSuite -and !$WarmupOnly) {
-    $options = @('--locale', $SuiteLocale)
+    $options = @(
+      '--locale', $SuiteLocale,
+      '--small-model', $specs[0].Name, '--small-port', $specs[0].Port,
+      '--large-model', $specs[1].Name, '--large-port', $specs[1].Port
+    )
     if ($SuiteOutput) { $options += @('--output', $SuiteOutput) }
     if ($ProbeIds) { $options += @('--ids', $ProbeIds) }
     node --import tsx scripts/run-suite.ts @options

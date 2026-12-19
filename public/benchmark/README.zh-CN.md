@@ -52,6 +52,8 @@ corepack pnpm suite --score .specagent-lab/new.json --baseline public/benchmark/
 
 ## 人工审查与准入
 
+[五模型榜单](https://spec-agent-lab.vercel.app/leaderboard)另附[实测记录、推理配置和排名方法](../../docs/zh/leaderboard.md)。
+
 [Judge Lab](http://localhost:3000/suite?view=judge) 默认无标注。两位评审使用独立浏览器配置和不同代号，选择相同评测。逐条核对匿名 A/B，提交后才能揭示该题模型与金标。相同回答沿用同一判定，严重错误需写证据。记录锁定在本地浏览器，导出 JSON 后在一处汇总。文件含代号、回答和备注，分享前检查隐私。界面盲化无法提供身份认证或防篡改保证。
 
 一致性仅计算双方已评的共同样本。每对按两份模型回答统计，含重复文本，跳过运行失败对。对比对象可为另一评审或确定性判分器。展示混淆矩阵、直接一致率、Cohen’s κ 和严重错误检出。没有共同样本或期望一致率等于 1 时 κ 无定义。人工结论独立保留。

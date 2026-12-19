@@ -25,6 +25,7 @@ import {
   BookOpen,
   Plus,
   ScanSearch,
+  Trophy,
   TriangleAlert,
 } from "lucide-react";
 
@@ -201,11 +202,14 @@ function Sidebar({ section, close }: { section: Section; close?: () => void }) {
       <nav className="ev-nav" aria-label={tr("Workspace", "工作区")}>
         <span>{tr("Workspace", "工作区")}</span>
         {item("dataset")}
-          <Link href="/suite" prefetch={false} onClick={close}>
-            <ChartNoAxesCombined size={17} />{tr("Benchmark", "评测中心")}
-          </Link>
+        <Link href="/leaderboard" prefetch={false} onClick={close}>
+          <Trophy size={17} />{tr("Leaderboard", "模型榜单")}
+        </Link>
+        <Link href="/suite" prefetch={false} onClick={close}>
+          <ChartNoAxesCombined size={17} />{tr("Benchmark", "评测中心")}
+        </Link>
         <span>{tr("Workflow evaluation", "工作流评测")}</span>
-          {getLegacyLinks(locale).filter(link => link.href !== "/suite").map(({ href, label }) => {
+        {getLegacyLinks(locale).filter(link => !["/suite", "/leaderboard"].includes(link.href)).map(({ href, label }) => {
           const Icon = icons[href as keyof typeof icons] ?? BookOpen;
           return (
             <Link href={href} key={href} prefetch={false} onClick={close}>

@@ -2,6 +2,30 @@
   display: grid;
   gap: clamp(28px, 3vw, 48px);
 }
+.ev-library .ev-news {
+  display: flex;
+  gap: 18px;
+  align-items: baseline;
+  border-block: 1px solid var(--line);
+  padding: 15px 0;
+  margin-block: -9px;
+}
+.ev-library .ev-news h2 {
+  font: italic 600 21px/1.2 Georgia, serif;
+  color: var(--link);
+}
+.ev-news time {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ev-news a { font-size: 14px; }
+.ev-news a svg { display: inline; margin-left: 6px; color: var(--link); }
+.ev-news a:hover { color: var(--link); text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 700px) {
+  .ev-library .ev-news { flex-wrap: wrap; gap: 7px 12px; }
+  .ev-library .ev-news a { flex-basis: 100%; }
+}
 .ev-library .ev-intro h1 {
   margin: 0 0 10px;
   line-height: 1.35;

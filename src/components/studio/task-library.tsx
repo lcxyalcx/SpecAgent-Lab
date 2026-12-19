@@ -380,6 +380,14 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
             <i aria-hidden="true" />
           </button>
         </section>
+        <section className="ev-news" aria-labelledby="news-heading">
+          <h2 id="news-heading">News</h2>
+          <time dateTime="2026-12-19">2026.12.19</time>
+          <Link href="/leaderboard" prefetch={false}>
+            {tr("The Core 30 leaderboard now compares five models on the same English and Chinese tasks.", "Core 30 模型榜单上线，可对比五款模型在相同中英文任务上的表现。")}
+            <ArrowUpRight size={16} aria-hidden />
+          </Link>
+        </section>
         <section className="ev-scenarios" aria-label={tr("Workflow evaluation", "工作流评测")}>
           <div className="ev-shelf">
             <h2>{tr("Workflow evaluation", "工作流评测")}</h2>
