@@ -1,10 +1,112 @@
-# Core 30 leaderboards
+# SpecAgent Lab leaderboards
 
 [简体中文](zh/leaderboard.md) · [Single models](https://spec-agent-lab.vercel.app/leaderboard) · [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) · [Dataset card](../public/benchmark/README.md)
 
+## Frontier 32 · Cross-store orders
+
+[English singles](https://spec-agent-lab.vercel.app/leaderboard?run=frontier&tasks=en) · [English teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams&run=frontier&tasks=en) · [Chinese singles](https://spec-agent-lab.vercel.app/leaderboard?run=frontier&tasks=zh) · [Chinese teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams&run=frontier&tasks=zh)
+
+December 20, 2026. Terra and Astra each answered all 150 Challenge 30 decisions correctly in each language as individual models. We fixed new tasks, references and weights before making fresh calls for every entry. All tasks are retained. The results below cover the new batch only. The board keeps each language and entry type separate, with previous releases available in the run selector.
+
+**Sol led the single-model board and Luna → Sol led the team board in both languages.** The top two single models split 15 decisions in Chinese and 12 in English. Each lead was 1.56 points. In English Sol and Astra both answered 119/128 decisions correctly. Their weighted turn 4 and 7 differences canceled exactly. Sol passed 29 pairs and Astra passed 28, accounting for the 50/32 point gap. All four first-versus-second intervals include zero.
+
+### Did the new tasks separate the earlier leaders?
+
+We compared the same two models throughout. A split means exactly one final answer was correct. Each row counts individual decisions, including the edits. The last column applies the new scoring weights. In the team comparison, Luna answers first for both entries.
+
+| Board | Previous splits /150 | New splits /128 | Astra only | Terra only | Astra − Terra (pts), 95% interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| English singles | 0 | 17 | 14 | 3 | +10.00 [1.56, 18.44] |
+| English teams | 2 | 25 | 14 | 11 | +2.19 [−6.25, 11.25] |
+| Chinese singles | 0 | 21 | 14 | 7 | +7.81 [−1.88, 17.81] |
+| Chinese teams | 2 | 22 | 15 | 7 | +10.00 [−1.25, 20.94] |
+
+The following counts break down the new splits by catalog size. Each column contains 32 decisions from eight tasks. The catalog sizes count possible kits before filtering.
+
+| Board | 27 | 64 | 256 | 625 |
+| --- | ---: | ---: | ---: | ---: |
+| English singles | 1 | 3 | 6 | 7 |
+| English teams | 2 | 4 | 10 | 9 |
+| Chinese singles | 1 | 2 | 9 | 9 |
+| Chinese teams | 4 | 5 | 6 | 7 |
+
+### Current leaders and uncertainty
+
+| Board | First | Second | First only | Second only | Lead (pts), 95% interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| English singles | Sol | Astra | 6 | 6 | 1.56 [−6.56, 9.69] |
+| English teams | Luna → Sol | Luna → Astra | 14 | 7 | 5.31 [−3.13, 14.06] |
+| Chinese singles | Sol | Astra | 8 | 7 | 1.56 [−6.88, 10.63] |
+| Chinese teams | Luna → Sol | Luna → Astra | 10 | 9 | 0.94 [−7.81, 10.31] |
+
+A larger number of splits helps identify different failure cases. It does not guarantee a consistent lead. Intervals including zero warrant particular caution.
+
+### Full results
+
+#### English
+
+| Entry | Rank | Score | T4 /32 | T7 /32 | Joint /32 | Raw /128 | Cut finals | Mean ms | P95 ms | USD/1k |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sol | 1 | **90.94** | 28 | 30 | 29 | 119 | 0 | 3734 | 7694 | 2.610 |
+| Astra | 2 | **89.38** | 31 | 28 | 28 | 119 | 0 | 4050 | 7254 | 7.246 |
+| Terra | 3 | **79.38** | 25 | 28 | 24 | 108 | 0 | 6762 | 12063 | 2.441 |
+| Luna | 4 | **50.94** | 18 | 19 | 14 | 78 | 6 | 8768 | 12518 | 0.540 |
+| Luna → Sol | 1 | **85.00** | 25 | 29 | 27 | 113 | 0 | 11782 | 19292 | 2.563 |
+| Luna → Astra | 2 | **79.69** | 19 | 29 | 26 | 106 | 0 | 12015 | 19794 | 6.084 |
+| Luna → Terra | 3 | **77.50** | 17 | 28 | 26 | 103 | 0 | 13671 | 22968 | 2.384 |
+
+#### Chinese
+
+| Entry | Rank | Score | T4 /32 | T7 /32 | Joint /32 | Raw /128 | Cut finals | Mean ms | P95 ms | USD/1k |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sol | 1 | **91.56** | 29 | 30 | 29 | 120 | 0 | 4156 | 8317 | 2.903 |
+| Astra | 2 | **90.00** | 30 | 31 | 27 | 119 | 0 | 4580 | 8788 | 8.099 |
+| Terra | 3 | **82.19** | 27 | 28 | 25 | 112 | 1 | 6413 | 12646 | 2.857 |
+| Luna | 4 | **43.44** | 17 | 15 | 12 | 69 | 21 | 10140 | 13939 | 0.595 |
+| Luna → Sol | 1 | **90.94** | 24 | 31 | 30 | 117 | 0 | 13023 | 20571 | 2.775 |
+| Luna → Astra | 2 | **90.00** | 24 | 30 | 30 | 116 | 0 | 13562 | 21759 | 7.208 |
+| Luna → Terra | 3 | **80.00** | 22 | 29 | 25 | 108 | 0 | 15077 | 25410 | 2.813 |
+
+### Teams compared with their second model alone
+
+| Tasks | Team | Escalations /128 | Score Δ | Mean time Δ | Cost Δ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| EN | Luna → Sol | 99 | −5.94 | +215.5% | −1.8% |
+| EN | Luna → Astra | 97 | −9.69 | +196.6% | −16.0% |
+| EN | Luna → Terra | 98 | −1.88 | +102.2% | −2.3% |
+| ZH | Luna → Sol | 99 | −0.63 | +213.4% | −4.4% |
+| ZH | Luna → Astra | 102 | 0.00 | +196.1% | −11.0% |
+| ZH | Luna → Terra | 99 | −2.19 | +135.1% | −1.6% |
+
+The new batch retains 2,386 calls across 1,792 decisions at an estimated USD 6.54. The collector made 2,397 request attempts. The 11 additional attempts had no recorded token usage, so actual charges may differ. Of 116 truncated calls, the second model replaced 88 drafts. The other 28 were final answers and failed. No final answer from the top two entries on any board was truncated.
+
+All six team comparisons across the two languages show lower estimated cost and higher mean latency. In Chinese, Luna → Sol called the second model sequentially in 99 of 128 decisions. The team saved 4.4% in cost while mean time rose from 4.16 to 13.02 seconds.
+
+### One disagreement in detail
+
+In the Chinese follow-up for `frontier-25-contrast` the buyer excludes store Z. Of 625 kits, 74 qualify. Both finalists deliver in three days. Terra returned `DEAD` for ¥405. Astra returned `ADAB` for ¥393. Store X charges 220 − 44 + 24 = 200 and Y charges 201 − 33 + 25 = 193. The second priority, lower price, determines the winner. Of Terra’s 16 failed Chinese decisions, 15 chose a feasible kit that lost under the stated priorities. One answer was truncated.
+
+### Interpreting the scores
+
+- Each of 32 tasks has ten user requests and one follow-up edit. At turns 4, 7, 10 and the edit we replay the full user history without earlier model replies. Each configuration makes 128 decisions per language. Four catalog sizes give 27, 64, 256 or 625 possible combinations before filtering, with eight tasks each spanning the same category contexts.
+- Pick one option per group. If a store's subtotal reaches its threshold apply its discount once, then charge one fee per used store. Load is additive and delivery takes as long as the slowest item. Later requests add incompatible options, change store-count limits, require and then release a store, and restore earlier deadlines and load limits. Compare feasible kits by the requested price and delivery priority. Break remaining ties alphabetically. Return only the option letters in group order, or `NONE` if infeasible.
+- Eight final edits each change one of budget, priority, maximum load or a store exclusion. All edits change the answer. Four budgets fall by one yuan and rule out all kits. Four rise by one yuan and restore feasibility. The other 24 switch between feasible kits. An [independent verifier](../tests/frontier-gold.test.ts) checked 62,208 candidate combinations across both languages using the visible prompts.
+- Score = 20 × turn 4 pass rate + 30 × turn 7 pass rate + 50 × joint pass rate. Each rate is a fraction of 32 tasks. Joint pass requires both turn 10 and the subsequent edit to pass. Raw accuracy weights all 128 decisions equally. Custom weights affect scoring only. Select **Compare top two** to inspect results by catalog size, individual disagreements and the reference arithmetic.
+- Models, routing and prices follow the earlier GPT-6 run below. Each team makes its own Luna call. In the first five turns, a legal combination code is kept. `NONE`, unknown options and other invalid output trigger a fresh answer from the second model. From turn six onward the second model always reanswers independently. Routing checks option letters only and has no access to feasibility or answer keys. We grade the final answer and count all calls including replaced drafts. Wall time includes network, routing and sequential calls.
+- The `bundle-low-v1` profile uses Chat Completions, low reasoning effort, a 1,536-token completion limit including reasoning and up to 24 concurrent decisions, rotating dispatch order. Earlier runs used a 512-token limit and different concurrency and time windows. Changes across runs cannot be attributed solely to task complexity. Costs use [standard rates](https://developers.openai.com/api/docs/pricing) before cache discounts and exclude any interrupted work outside retained records.
+- Intervals use 2,000 paired bootstrap draws over 32 whole tasks, keeping the four decisions together. They describe task sampling uncertainty. They do not adjust for selecting the top entries after scoring or measure repeated-inference variance. Each configuration ran once. English and Chinese share offers, constraints and references. All category settings share a synthetic optimization structure. Independent human review is pending.
+
+### Reproduction
+
+[Dataset and recordings](../public/benchmark/README.md) · [Generator](../src/lib/suite/frontier.ts) · [Rankings](../src/lib/suite/leaderboard.ts) · [Paired report](../scripts/report-frontier.ts)
+
+Use `corepack pnpm suite:frontier-export` to rebuild inputs and references offline. Use `corepack pnpm suite:frontier-report` to verify both recordings, reconstruct both boards and obtain disagreement IDs, diagnostic counts and comparisons against the second model alone. Add `--locale en` or `--locale zh` to select one language.
+
+**Paid collection** with `corepack pnpm suite:frontier` requires Node.js 24.5 or newer. Use the hidden prompt or a process-scoped `OPENAI_API_KEY`. Collection resumes under `.specagent-lab/frontier` with an estimated USD 18.50 guard per process. A full restart only recovers usage already written to disk. Run `corepack pnpm suite:frontier-report --directory .specagent-lab/frontier` to verify local results.
+
 ## Weighted rankings · Core 30 and Challenge 30
 
-[Standard](https://spec-agent-lab.vercel.app/leaderboard?tasks=en) · [Advanced first](https://spec-agent-lab.vercel.app/leaderboard?tasks=en&weights=challenge) · [Core only](https://spec-agent-lab.vercel.app/leaderboard?tasks=en&weights=core) · [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams&tasks=en)
+[Standard](https://spec-agent-lab.vercel.app/leaderboard?run=challenge&tasks=en) · [Advanced first](https://spec-agent-lab.vercel.app/leaderboard?run=challenge&tasks=en&weights=challenge) · [Core only](https://spec-agent-lab.vercel.app/leaderboard?run=challenge&tasks=en&weights=core) · [Model teams](https://spec-agent-lab.vercel.app/leaderboard?run=challenge&board=teams&tasks=en)
 
 Updated December 20, 2026. Only four of the original 300 English turns separated teams on correctness. Two teams had identical pass and fail patterns. We kept the recordings and added a separate set of volume orders. We fixed the weights before collecting Challenge answers. All entries use the same prompts, answer keys and weights.
 

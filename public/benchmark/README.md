@@ -1,14 +1,32 @@
-# Core 30 dataset card and protocol
+# SpecAgent Lab dataset cards and protocols
 
 [简体中文](README.zh-CN.md) · [Project home](../../README.md) · [Recorded comparison](../../docs/core-30.md)
 
+## Frontier 32 · Cross-store orders
+
+The [single-model](https://spec-agent-lab.vercel.app/leaderboard) and [model team](https://spec-agent-lab.vercel.app/leaderboard?board=teams) boards open on `frontier-32-v1`. This independent run uses `bundle-low-v1`, low reasoning effort and a completion limit of 1,536 tokens including reasoning. Earlier boards remain under the run selector.
+
+Each of 32 synthetic orders has ten user turns and a single subsequent edit. The buyer picks one option per group across three stores. A store-level discount applies once when its subtotal reaches the threshold, then its fee applies once. Total load, slowest delivery, store limits and incompatible items interact. Price or speed takes priority as specified, with the other objective second and ascending combination code last. Output the letters in group order, or `NONE` when infeasible.
+
+| Language | Model-visible requests | Gold answers | Recorded calls |
+| --- | --- | --- | --- |
+| English | [Prompts](frontier-inputs-en.jsonl) | [Gold](frontier-gold-en.jsonl) | [Runs](frontier-en.json) |
+| Chinese | [Prompts](frontier-inputs-zh.jsonl) | [Gold](frontier-gold-zh.jsonl) | [Runs](frontier-zh.json) |
+
+- Four catalog sizes contain 27, 64, 256 or 625 possible kits before filtering, with eight tasks each. Categories frame the orders. They share a mathematical structure and do not test specialist knowledge. English and Chinese use the same underlying offers.
+- The default score gives 20% to turn four, 30% to turn seven and 50% to passing both turn ten and its follow-up edit. The 128-decision raw rate counts every decision equally. Timing and cost cover every call, including replaced drafts. [Ranking method and paired results](../../docs/leaderboard.md).
+- A [fixed generator](../../src/lib/suite/frontier.ts) uses catalog constraints to select instances and force an answer change. Its [independent verifier](../../tests/frontier-gold.test.ts) reads the visible requests and checks every possible kit. Human review is pending. Once published, these are regression tasks.
+- Run `corepack pnpm suite:frontier-export` to regenerate prompts and references. Run `corepack pnpm suite:frontier-report` to check dataset fingerprints and regrade both languages offline.
+
+## Core 30 · Single-item orders
+
 Dataset `core-30-v1` tests whether a model can track a changing brief, choose any item that meets every requirement, and abstain when the catalog has no solution.
 
-The [single-model and model team leaderboards](../../docs/leaderboard.md) use a separate inference profile, `sku-low-v2`. The [English](current-en.json) and [Chinese](current-zh.json) recordings include every retained call, including replaced answers. Run `corepack pnpm suite:rankings` to verify and score both files offline. The task inputs and answer keys are shared with the original `sku-replay-v1` protocol described below. The two inference profiles are ranked separately.
+The [GPT-6 run on Core 30](../../docs/leaderboard.md) uses a separate inference profile, `sku-low-v2`. The [English](current-en.json) and [Chinese](current-zh.json) recordings include every retained call, including replaced answers. Run `corepack pnpm suite:rankings` to verify and score both files offline. The task inputs and answer keys are shared with the original `sku-replay-v1` protocol described below. The two inference profiles are ranked separately.
 
 ## Challenge 30 and weighted rankings
 
-The [default board](https://spec-agent-lab.vercel.app/leaderboard) gives 20% to the original 300 Core turns, 50% to 90 new volume orders at turns 3, 5 and 8, and 30% to 30 new turn-ten pairs. Both decisions in each pair must pass. Earlier Core contrasts remain diagnostic. Adjust weights in the browser or select [Core only](https://spec-agent-lab.vercel.app/leaderboard?weights=core). See the [method and comparison](../../docs/leaderboard.md) for eligibility, cost, intervals and limitations.
+The [previous leaderboard](https://spec-agent-lab.vercel.app/leaderboard?run=challenge) gives 20% to the original 300 Core turns, 50% to 90 new volume orders at turns 3, 5 and 8, and 30% to 30 new turn-ten pairs. Both decisions in each pair must pass. Earlier Core contrasts remain diagnostic. Adjust weights in the browser or select [Core only](https://spec-agent-lab.vercel.app/leaderboard?weights=core). See the [method and comparison](../../docs/leaderboard.md) for eligibility, cost, intervals and limitations.
 
 The separate release `challenge-30-v1` uses `checkout-low-v1`. Each task has ten user turns and an additional single change. The [generator](../../src/lib/suite/challenge.ts) fixes 8–10 offers, stock, shipping times, fees, coupons and feature constraints per task. Select the unique best affordable offer under the current priorities or return `NONE`. The two languages share synthetic data and use the same procurement template. References are checked by an independent program. Human review is pending.
 

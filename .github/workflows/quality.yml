@@ -22,7 +22,7 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm run lint
       - run: pnpm test
-      - name: Rebuild both Core 30 releases and score recorded answers offline
+      - name: Rebuild all bilingual releases and score recorded answers offline
         run: |
           for lang in zh en; do
             pnpm suite --locale "$lang" --export public/benchmark
@@ -30,6 +30,8 @@ jobs:
           done
           pnpm suite:challenge-export
           pnpm suite:weighted
+          pnpm suite:frontier-export
+          pnpm suite:frontier-report
           git diff --exit-code -- public/benchmark
       - run: pnpm run eval --split dev
       - run: pnpm run eval --split holdout

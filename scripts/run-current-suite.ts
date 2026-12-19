@@ -20,20 +20,21 @@ async function waitForApi() {
 
 async function main() {
   const args = process.argv.slice(2).filter((arg) => arg !== "--");
-  if (args.some((arg) => arg !== "--challenge")) throw new Error("Invalid collection option");
-  const budget = new CollectionBudget(args.includes("--challenge") ? "challenge" : "current");
+  const [mode] = args;
+  if (args.length > 1 || (mode !== undefined && mode !== "--challenge" && mode !== "--frontier"))
+    throw new Error("Invalid collection option");
+  const budget = new CollectionBudget(
+    mode === "--frontier" ? "frontier" : mode === "--challenge" ? "challenge" : "current",
+  );
   const key = await credential();
   for (let retry = 0; ; retry++) {
     try {
       await measureCurrent(key, budget, retry ? waitForApi : undefined);
       return;
     } catch (error) {
-      if (
-        retry >= 8 ||
-        !(error instanceof Error) ||
-        !/^(Transport failed|HTTP 429|HTTP 5)/.test(error.message)
-      )
-        throw error;
+      if (retry >= 8 || !(error instanceof Error)) throw error;
+      const timeout = budget.suite === "frontier" && error.message.startsWith("HTTP 408");
+      if (!timeout && !/^(Transport failed|HTTP 429|HTTP 5)/.test(error.message)) throw error;
       console.log("Waiting to resume interrupted collection from disk");
       await pause(Math.min(60000, 10000 * (retry + 1)));
     }
