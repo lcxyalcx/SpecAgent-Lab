@@ -12,6 +12,35 @@ import {
 
 const SILICONFLOW_BASE_URL = "https://api.siliconflow.cn/v1";
 
+// Only the server environment can configure loopback destinations. Keep the
+// public request schema limited to remote providers and Lab Sim.
+function getLocalModelPorts(): Map<string, number> | null {
+  const raw = process.env.SPECAGENT_LOCAL_PORTS;
+  if (!raw) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+
+  const ports = new Map<string, number>();
+  for (const [id, port] of Object.entries(parsed)) {
+    if (
+      !/^[\w][\w./:+-]{0,199}$/.test(id) ||
+      Object.hasOwn(Object.prototype, id) ||
+      !Number.isInteger(port) ||
+      port < 1 ||
+      port > 65535
+    ) {
+      return null;
+    }
+    ports.set(id, port);
+  }
+  return ports.size ? ports : null;
+}
+
 function resolveProviderConfig(input?: ApiProviderConfigInput) {
   if (input == null) return null;
   const parsed = apiProviderConfigSchema.safeParse(input);
@@ -33,6 +62,7 @@ export function getAiProvider(input?: ApiProviderConfigInput): AiProvider {
   if (
     configured === "openai" ||
     configured === "siliconflow" ||
+    configured === "local" ||
     configured === "lab_sim"
   ) {
     return configured;
@@ -56,6 +86,8 @@ export function hasAiProviderCredentials(input?: ApiProviderConfigInput): boolea
 
   const provider = getAiProvider(input);
 
+  if (provider === "local") return getLocalModelPorts() !== null;
+
   if (provider === "lab_sim") {
     return true;
   }
@@ -72,7 +104,9 @@ export function getDefaultAgentModels(input?: ApiProviderConfigInput) {
 }
 
 export function getModelOptions(input?: ApiProviderConfigInput) {
-  return getModelOptionsForProvider(getAiProvider(input));
+  const provider = getAiProvider(input);
+  if (provider === "local") return [...(getLocalModelPorts()?.keys() ?? [])];
+  return getModelOptionsForProvider(provider);
 }
 
 export function getLanguageModel(modelId: string, input?: ApiProviderConfigInput) {
@@ -83,6 +117,25 @@ export function getLanguageModel(modelId: string, input?: ApiProviderConfigInput
     throw new Error(
       "Lab Sim uses the built-in deterministic runtime and does not expose a remote language model.",
     );
+  }
+
+  if (provider === "local") {
+    const ports = getLocalModelPorts();
+    if (!ports) throw new Error("Missing or invalid SPECAGENT_LOCAL_PORTS.");
+    const port = ports.get(modelId);
+    if (!port) throw new Error("Unsupported local model.");
+
+    return createOpenAI({
+      name: "local",
+      baseURL: `http://127.0.0.1:${port}/v1`,
+      // Prevent the SDK from falling back to OPENAI_API_KEY.
+      apiKey: "local",
+      fetch: (url, init) => {
+        const headers = new Headers(init?.headers);
+        headers.delete("authorization");
+        return fetch(url, { ...init, headers, redirect: "error" });
+      },
+    }).chat(modelId);
   }
 
   if (!hasAiProviderCredentials(input)) throw new Error("Missing provider credentials.");

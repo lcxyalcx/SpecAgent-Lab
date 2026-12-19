@@ -1,5 +1,5 @@
 import { toolOutcome } from "@/lib/agents/tool-outcome";
-import { generateObject, generateText, stepCountIs } from "ai";
+import { generateObject, stepCountIs } from "ai";
 import { z } from "zod";
 
 import {
@@ -13,10 +13,16 @@ import {
   type ConversationMessage,
   countUserTurns,
   type AgentTurnTrace,
+  type ModelCallTrace,
   normalizeConversation,
   updateWorkingMemory,
 } from "@/lib/agents/conversation";
 import { runLabSimDraftVerifierAgent } from "@/lib/agents/lab-sim";
+import {
+  AGENT_OUTPUT_LIMITS,
+  measureAgentText,
+  measureGeneration,
+} from "@/lib/agents/model-meter";
 import type { ApiProviderConfigInput } from "@/lib/ai/config";
 import { getAiProvider, getLanguageModel } from "@/lib/ai/provider";
 import { specAgentTools } from "@/lib/tools";
@@ -39,9 +45,6 @@ const MODEL_PRICING_USD_PER_1M_TOKENS: Record<
 
 const DEFAULT_MODEL_PRICING = { input: 1, output: 4 };
 const MAX_AGENT_STEPS = 6;
-const MAX_DRAFT_OUTPUT_TOKENS = 160;
-const MAX_VERIFIER_REVIEW_TOKENS = 64;
-const MAX_VERIFIER_OUTPUT_TOKENS = 260;
 const WORKING_MEMORY_RECENT_WINDOW = 1;
 
 const draftOutputSchema = z.object({
@@ -61,7 +64,9 @@ const draftSchemaHint = `{"draftAnswer":"string","draftPlan":["string"],"expecte
 const verifierSchemaHint = `{"decision":"accept|revise|reject","reason":"string","confidenceScore":0.0}`;
 
 export type DraftVerifierAgentInput = {
- locale?: import("@/lib/locale").Locale;
+  locale?: import("@/lib/locale").Locale;
+  toolPolicy?: "required" | "advisory";
+  requireReview?: boolean;
   systemPrompt: string;
   userPrompt: string;
   conversation?: ConversationMessage[];
@@ -111,6 +116,7 @@ export async function runDraftVerifierAgent(
   }
 
   const startedAt = new Date();
+  const modelCalls: ModelCallTrace[] = [];
   const toolCalls = new Map<string, RunToolCallRecord>();
   const activeTools = input.enabledTools.filter(isEnabledToolName);
   const conversation = normalizeConversation({
@@ -135,26 +141,46 @@ export async function runDraftVerifierAgent(
   let reason = "Verifier did not complete.";
   let confidenceScore = 0;
   let finalAnswer = "";
-  let totalInputTokens = 0;
-  let totalOutputTokens = 0;
-  let estimatedCostUsd = 0;
   let verifierEscalated = false;
   const fallbacks: string[] = [];
   let nextWorkingMemory = input.workingMemory?.trim() ?? "";
 
+  // Existing UI metrics may estimate missing tokens. Keep those estimates
+  // separate from the provider-only counts in modelCalls.
+  function summarizeUsage() {
+    let totalInputTokens = 0;
+    let totalOutputTokens = 0;
+    let estimatedCostUsd = 0;
+    for (const call of modelCalls) {
+      const draft = call.role === "draft";
+      const prompt = draft
+        ? draftPromptState.prompt
+        : `${fullHistoryPrompt.prompt}\n${draftAnswer}`;
+      const answer = draft ? draftAnswer : call.role === "verifier" ? reason : finalAnswer;
+      const usage = normalizeUsage({
+        inputTokens: call.inputTokens,
+        outputTokens: call.outputTokens,
+        fallbackInputText: call.success ? `${input.systemPrompt}\n${prompt}` : "",
+        fallbackOutputText: call.success ? answer : "",
+      });
+      totalInputTokens += usage.inputTokens;
+      totalOutputTokens += usage.outputTokens;
+      estimatedCostUsd += estimateCostUsd(call.requestedModel, usage);
+    }
+    return { totalInputTokens, totalOutputTokens, estimatedCostUsd };
+  }
+
   try {
     const draftStartedAt = Date.now();
-    let normalizedDraftUsage = {
-      inputTokens: 0,
-      outputTokens: 0,
-    };
-
     try {
       const draftResult = await generateStructuredObject({
+        modelCalls,
+        role: "draft",
+        requestedModel: input.draftModel,
         model: getLanguageModel(input.draftModel, input.providerConfig),
         system: buildDraftSystemPrompt(input.systemPrompt),
-        prompt: buildDraftPrompt(draftPromptState.prompt, activeTools),
-        maxOutputTokens: MAX_DRAFT_OUTPUT_TOKENS,
+        prompt: buildDraftPrompt(draftPromptState.prompt, activeTools, input.toolPolicy),
+        maxOutputTokens: AGENT_OUTPUT_LIMITS.draft,
         schema: draftOutputSchema,
         schemaName: "draft_agent_result",
         schemaDescription:
@@ -167,22 +193,16 @@ export async function runDraftVerifierAgent(
       draftPlan = draftResult.object.draftPlan;
       expectedToolCalls = draftResult.object.expectedToolCalls;
       draftConfidenceScore = draftResult.object.confidenceScore;
-      normalizedDraftUsage = normalizeUsage({
-        inputTokens: draftResult.usage.inputTokens,
-        outputTokens: draftResult.usage.outputTokens,
-        fallbackInputText: `${input.systemPrompt}\n${draftPromptState.prompt}`,
-        fallbackOutputText: JSON.stringify(draftResult.object),
-      });
     } catch {
       fallbacks.push("draft_text");
-      const fallbackDraft = await generateText({
+      const fallbackDraft = await measureAgentText(modelCalls, "draft", input.draftModel, {
         model: getLanguageModel(input.draftModel, input.providerConfig),
         system: [
-          buildDraftSystemPrompt(input.systemPrompt),
+          input.systemPrompt,
           "Return only the user-facing answer. Do not output JSON, markdown fences, or meta commentary.",
         ].join("\n\n"),
-        prompt: buildDraftPrompt(draftPromptState.prompt, activeTools),
-        maxOutputTokens: MAX_DRAFT_OUTPUT_TOKENS,
+        prompt: draftPromptState.prompt,
+        maxOutputTokens: AGENT_OUTPUT_LIMITS.draft,
       });
 
       draftAnswer = fallbackDraft.text.trim();
@@ -191,22 +211,13 @@ export async function runDraftVerifierAgent(
       ];
       expectedToolCalls = [];
       draftConfidenceScore = 0.5;
-      normalizedDraftUsage = normalizeUsage({
-        inputTokens: fallbackDraft.totalUsage.inputTokens,
-        outputTokens: fallbackDraft.totalUsage.outputTokens,
-        fallbackInputText: `${input.systemPrompt}\n${draftPromptState.prompt}`,
-        fallbackOutputText: fallbackDraft.text,
-      });
     }
 
     if (!draftAnswer.trim()) throw new Error("Empty draft response.");
     draftLatencyMs = Date.now() - draftStartedAt;
-    totalInputTokens += normalizedDraftUsage.inputTokens;
-    totalOutputTokens += normalizedDraftUsage.outputTokens;
-    estimatedCostUsd += estimateCostUsd(input.draftModel, normalizedDraftUsage);
 
     if (
-      shouldSkipVerifier({
+      !input.requireReview && shouldSkipVerifier({
         confidenceScore: draftConfidenceScore,
         draftAnswer,
         expectedToolCalls,
@@ -228,7 +239,9 @@ export async function runDraftVerifierAgent(
       const finishedAt = new Date();
       const totalLatencyMs = finishedAt.getTime() - startedAt.getTime();
       const context = draftPromptState.context;
+      const { totalInputTokens, totalOutputTokens, estimatedCostUsd } = summarizeUsage();
       const turnTrace: AgentTurnTrace = {
+        modelCalls,
         turnNumber: context.turnNumber,
         userPrompt: currentUserPrompt,
         assistantResponse: finalAnswer,
@@ -309,47 +322,46 @@ export async function runDraftVerifierAgent(
 
     const verifierStartedAt = Date.now();
     verifierEscalated = true;
-    try {
-      const verifierReview = await generateStructuredObject({
-        model: getLanguageModel(input.verifierModel, input.providerConfig),
-        system: buildVerifierSystemPrompt(input.systemPrompt),
-        prompt: buildVerifierReviewPrompt({
-          userPrompt: fullHistoryPrompt.prompt,
-          draftAnswer,
-          draftPlan,
-          expectedToolCalls,
-        }),
-        maxOutputTokens: MAX_VERIFIER_REVIEW_TOKENS,
-        schema: verifierReviewSchema,
-        schemaName: "verifier_review_result",
-        schemaDescription:
-          "Verifier decision for a speculative-style draft-verifier workflow. This is not token-level speculative decoding.",
-        jsonShapeHint: verifierSchemaHint,
-      });
-
-      if ("fallback" in verifierReview) fallbacks.push("review_json");
-      decision = verifierReview.object.decision;
-      reason = verifierReview.object.reason;
-      confidenceScore = verifierReview.object.confidenceScore;
-
-      const normalizedVerifierReviewUsage = normalizeUsage({
-        inputTokens: verifierReview.usage.inputTokens,
-        outputTokens: verifierReview.usage.outputTokens,
-        fallbackInputText: `${input.systemPrompt}\n${fullHistoryPrompt.prompt}\n${draftAnswer}`,
-        fallbackOutputText: JSON.stringify(verifierReview.object),
-      });
-      totalInputTokens += normalizedVerifierReviewUsage.inputTokens;
-      totalOutputTokens += normalizedVerifierReviewUsage.outputTokens;
-      estimatedCostUsd += estimateCostUsd(
-        input.verifierModel,
-        normalizedVerifierReviewUsage,
-      );
-    } catch {
-      fallbacks.push("review_rewrite");
+    if (expectedToolCalls.length > 0 && activeTools.length > 0) {
+      // The draft and the review have no tool access. A planned tool call
+      // needs the tool-enabled generation even for a high-confidence draft.
       decision = "revise";
-      reason =
-        "Verifier could not return a structured review, so the workflow fell back to a full rewrite.";
-      confidenceScore = 0.25;
+      reason = input.toolPolicy === "advisory"
+        ? "The tool suggestions and draft are unverified. Check the latest request against the actual conversation. Decide independently if any tool would supply missing evidence. Discard unsupported claims."
+        : "The draft requires tool results. Use the relevant enabled tools before answering.";
+    } else {
+      try {
+        const verifierReview = await generateStructuredObject({
+          modelCalls,
+          role: "verifier",
+          requestedModel: input.verifierModel,
+          model: getLanguageModel(input.verifierModel, input.providerConfig),
+          system: buildVerifierSystemPrompt(input.systemPrompt),
+          prompt: buildVerifierReviewPrompt({
+            userPrompt: fullHistoryPrompt.prompt,
+            draftAnswer,
+            draftPlan,
+            expectedToolCalls,
+          }),
+          maxOutputTokens: AGENT_OUTPUT_LIMITS.review,
+          schema: verifierReviewSchema,
+          schemaName: "verifier_review_result",
+          schemaDescription:
+            "Verifier decision for a speculative-style draft-verifier workflow. This is not token-level speculative decoding.",
+          jsonShapeHint: verifierSchemaHint,
+        });
+
+        if ("fallback" in verifierReview) fallbacks.push("review_json");
+        decision = verifierReview.object.decision;
+        reason = verifierReview.object.reason;
+        confidenceScore = verifierReview.object.confidenceScore;
+      } catch {
+        fallbacks.push("review_rewrite");
+        decision = "revise";
+        reason =
+          "Verifier could not return a structured review, so the workflow fell back to a full rewrite.";
+        confidenceScore = 0.25;
+      }
     }
 
     if (decision === "accept") {
@@ -362,7 +374,7 @@ export async function runDraftVerifierAgent(
         assistantResponse: finalAnswer,
       });
     } else {
-      const revisionResult = await generateText({
+      const revisionResult = await measureAgentText(modelCalls, "rewrite", input.verifierModel, {
         model: getLanguageModel(input.verifierModel, input.providerConfig),
         system: buildVerifierSystemPrompt(input.systemPrompt),
         prompt: buildVerifierRevisionPrompt({
@@ -373,7 +385,7 @@ export async function runDraftVerifierAgent(
           decision,
           reason,
         }),
-        maxOutputTokens: MAX_VERIFIER_OUTPUT_TOKENS,
+        maxOutputTokens: AGENT_OUTPUT_LIMITS.answer,
         tools: specAgentTools,
         activeTools,
         stopWhen: stepCountIs(MAX_AGENT_STEPS),
@@ -400,18 +412,6 @@ export async function runDraftVerifierAgent(
       finalAnswer = revisionResult.text;
       if (!finalAnswer.trim()) throw new Error("Empty verifier response.");
 
-      const normalizedRevisionUsage = normalizeUsage({
-        inputTokens: revisionResult.totalUsage.inputTokens,
-        outputTokens: revisionResult.totalUsage.outputTokens,
-        fallbackInputText: `${input.systemPrompt}\n${fullHistoryPrompt.prompt}\n${draftAnswer}\n${reason}`,
-        fallbackOutputText: revisionResult.text,
-      });
-      totalInputTokens += normalizedRevisionUsage.inputTokens;
-      totalOutputTokens += normalizedRevisionUsage.outputTokens;
-      estimatedCostUsd += estimateCostUsd(
-        input.verifierModel,
-        normalizedRevisionUsage,
-      );
       nextWorkingMemory = updateWorkingMemory({
         previousWorkingMemory: input.workingMemory,
         turnNumber: draftPromptState.context.turnNumber,
@@ -427,7 +427,9 @@ export async function runDraftVerifierAgent(
       ...draftPromptState.context,
       workingMemory: nextWorkingMemory || null,
     };
+    const { totalInputTokens, totalOutputTokens, estimatedCostUsd } = summarizeUsage();
     const turnTrace: AgentTurnTrace = {
+      modelCalls,
       turnNumber: context.turnNumber,
       userPrompt: currentUserPrompt,
       assistantResponse: finalAnswer,
@@ -504,11 +506,15 @@ export async function runDraftVerifierAgent(
   } catch (error) {
     const finishedAt = new Date();
     const totalLatencyMs = finishedAt.getTime() - startedAt.getTime();
+    if (verifierEscalated) verifierLatencyMs = totalLatencyMs - draftLatencyMs;
+    else draftLatencyMs = totalLatencyMs;
     const context = {
       ...draftPromptState.context,
       workingMemory: input.workingMemory?.trim() || null,
     };
+    const { totalInputTokens, totalOutputTokens, estimatedCostUsd } = summarizeUsage();
     const turnTrace: AgentTurnTrace = {
+      modelCalls,
       turnNumber: context.turnNumber,
       userPrompt: currentUserPrompt,
       assistantResponse: finalAnswer,
@@ -592,6 +598,9 @@ function buildDraftSystemPrompt(systemPrompt: string) {
 }
 
 async function generateStructuredObject<TOutput>({
+  modelCalls,
+  role,
+  requestedModel,
   model,
   system,
   prompt,
@@ -601,6 +610,9 @@ async function generateStructuredObject<TOutput>({
   schemaDescription,
   jsonShapeHint,
 }: {
+  modelCalls: ModelCallTrace[];
+  role: "draft" | "verifier";
+  requestedModel: string;
   model: ReturnType<typeof getLanguageModel>;
   system: string;
   prompt: string;
@@ -610,24 +622,28 @@ async function generateStructuredObject<TOutput>({
   schemaDescription: string;
   jsonShapeHint: string;
 }) {
+  const jsonSystem = [
+    system,
+    "Return only valid JSON with no markdown, code fences, or extra narration.",
+    `JSON shape: ${jsonShapeHint}`,
+  ].join("\n\n");
   try {
-    return await generateObject({
-      model,
-      system,
-      prompt,
-      maxOutputTokens,
-      schema,
-      schemaName,
-      schemaDescription,
-    });
+    return await measureGeneration(modelCalls, role, requestedModel, () =>
+      generateObject({
+        model,
+        system: jsonSystem,
+        prompt,
+        maxRetries: 0,
+        maxOutputTokens,
+        schema,
+        schemaName,
+        schemaDescription,
+      }),
+    );
   } catch {
-    const fallback = await generateText({
+    const fallback = await measureAgentText(modelCalls, role, requestedModel, {
       model,
-      system: [
-        system,
-        "Return only valid JSON with no markdown, code fences, or extra narration.",
-        `JSON shape: ${jsonShapeHint}`,
-      ].join("\n\n"),
+      system: jsonSystem,
       prompt,
       maxOutputTokens,
     });
@@ -640,10 +656,6 @@ async function generateStructuredObject<TOutput>({
     return {
       fallback: true,
       object: parsed.data,
-      usage: {
-        inputTokens: fallback.totalUsage.inputTokens,
-        outputTokens: fallback.totalUsage.outputTokens,
-      },
     };
   }
 }
@@ -662,11 +674,12 @@ function extractJsonObject(text: string): unknown {
   return JSON.parse(candidate.slice(start, end + 1));
 }
 
-function buildDraftPrompt(userPrompt: string, activeTools: EnabledToolName[]) {
+function buildDraftPrompt(userPrompt: string, activeTools: EnabledToolName[], policy: DraftVerifierAgentInput["toolPolicy"]) {
   return [
     userPrompt,
-    `Enabled tools: ${activeTools.length > 0 ? activeTools.join(", ") : "none"}`,
-    "Return a direct, user-ready draft answer. Keep the internal plan terse.",
+    policy === "advisory"
+      ? `Optional tools: ${activeTools.join(", ") || "none"}. Give a concise answer covering key constraints. Put one concrete action in draftPlan. Default expectedToolCalls to []. Only request a tool when the answer requires a calculation or external information absent from the conversation. Never copy the list of tools.`
+      : `Enabled tools: ${activeTools.join(", ") || "none"}\n\nGive a concise answer covering all key constraints. Use a one-item draftPlan. List needed tool names in expectedToolCalls or use [] if none.`,
     "Prefer a strong answer that can be accepted as-is when the request is low risk and does not require tools.",
     "Return confidenceScore from 0 to 1 for how safe it is to ship the draft without a second pass.",
   ].join("\n\n");
@@ -692,7 +705,7 @@ function buildVerifierReviewPrompt(input: {
     `Draft answer: ${input.draftAnswer}`,
     `Draft plan: ${input.draftPlan.join(" | ")}`,
     `Expected tool calls: ${input.expectedToolCalls.join(", ") || "none"}`,
-    "Decide whether to accept, revise, or reject the draft.",
+    "Choose one decision (accept, revise, reject). Keep the reason under 12 words.",
     "Accept if the draft is already strong enough to ship as the final answer. Do not require perfection.",
     "Revise if the draft is useful but needs correction or tool-backed completion.",
     "Reject if the draft is materially flawed and should not shape the final answer.",
@@ -731,8 +744,8 @@ function normalizeUsage({
   fallbackInputText = "",
   fallbackOutputText = "",
 }: {
-  inputTokens?: number;
-  outputTokens?: number;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
   fallbackInputText?: string;
   fallbackOutputText?: string;
 }) {

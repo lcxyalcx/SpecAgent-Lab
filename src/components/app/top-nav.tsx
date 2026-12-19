@@ -38,8 +38,8 @@ export function TopNav() {
             <Link
               key={href}
               href={href}
-              aria-current={path.split("/")[1] === href.split("/")[1] ? "page" : undefined}
-              className={`shrink-0 rounded-md px-2 py-2 hover:bg-slate-100 ${path.split("/")[1] === href.split("/")[1] ? "bg-orange-50 text-orange-900" : ""}`}
+              aria-current={path === href ? "page" : undefined}
+              className={`shrink-0 rounded-md px-2 py-2 hover:bg-orange-50 ${path === href ? "bg-orange-50 text-orange-900" : ""}`}
             >
               {label}
             </Link>

@@ -1,23 +1,36 @@
-# What the evaluation workspace needs to answer
+# From an evaluation question to a release decision
 
-[简体中文](zh/product-requirement.md) · [Project home](../README.md)
+[简体中文](zh/product-requirement.md) · [Project home](../README.md) · [Next experiments](roadmap.md)
 
-A shopper replaces a requirement halfway through a conversation. Did the assistant misunderstand the request, did search omit a good option, or did the assistant pick a poor result? Each cause suggests a different product change. The workspace keeps the evidence for all three.
+A product owner defines the change. An engineer runs the same tasks on both sides. A reviewer checks the differences against the original evidence. Each evaluation should leave a record of the setup, paired outcomes, counterexamples that matter to the decision and tasks to rerun.
 
-## Decisions and acceptance criteria
+## Choose the question and metric
 
-| Decision | What the reviewer can verify |
+| Question | Design | Evidence | Decision |
+| --- | --- | --- | --- |
+| Can a smaller drafter reduce waiting time while preserving quality? | Choose from 60 workflow tasks. Use the same large model to answer directly and verify. Hold tasks, language and judge fixed. | Paired score differences, conversation and turn latency, reviews, rewrites, tool errors and cost. | After the workflow check, inspect the [six release targets](legacy.md#product-acceptance-targets). |
+| Does stricter retrieval improve product selection? | Choose from 42 shopping tasks. Change retrieval with the model fixed, or change models with retrieval fixed. | All-turn pass rate, fixes, regressions, new false recommendations, query errors and reviewer disagreements. | Investigate new false recommendations first. Confirm fixes on fresh scenarios. |
+
+Workflow quality uses a continuous score. Shopping requires every turn to pass. Interpret these metrics separately. English and Chinese share task IDs and have independent runs and scores.
+
+## Review one experiment
+
+| Stage | What to check |
 | --- | --- |
-| Which capability should we test? | Browse by behavior or domain. Preview all ten turns, check the split and run the selected IDs. |
-| Did a change help? | Compare two retrieval strategies with the model fixed, or two models with retrieval fixed. The run form shows the scope and maximum call count before submission. |
-| Is the improvement worth shipping? | Inspect paired outcomes, new false recommendations, uncertainty and the denominator behind each rate. |
-| What broke first? | Open a failed turn and compare the annotated requirements, submitted query, returned items, eligible products and answer. |
-| Can we trust explanation scores? | Hide the group and score during review. Compare independent ratings, inspect disagreements and count false accepts. |
+| Select | Preview the ten prompts. Start with a small development set. Keep tasks used for tuning as regression cases. |
+| Run | Confirm IDs, language, model roles, turns and call estimates. Check pricing before live calls. Preserve the original batch and retry failed tasks separately. |
+| Check comparability | Reconcile the plan with recorded runs. Look for missing or duplicate results, failed turns, judge fallbacks and tool errors. Inspect single workflows separately and use pairs to measure change. |
+| Diagnose | Filter for lower scores or slower responses and open the relevant turn. In shopping, compare the first query error with the first failed answer. Check passing conversations for hidden query errors too. |
+| Review | Rate the shopping explanation across the whole conversation before revealing groups or scores. After leaving blind review, inspect the confusion matrix. Start with cases where a human gave 0 and the judge gave 2. |
+| Decide and retest | Record the decision, task IDs and turns, largest risk and missing evidence. Move the filtered workflow tasks into a new batch, check the settings and retain links to both reports. |
 
-## Boundaries
+**Try a case.** Open shopping sample `holdout-12` with Fast and strict retrieval. The user drops the marathon requirement on turn four. The query retains the tag, but the first missed match occurs on turn five. After a change, check that the query updates, retrieval returns eligible products and the answer cites a supported choice. The [experiment report](experiment-report.md) describes this local simulation.
 
-The shopping suite fixes the ten user messages and the catalog snapshot. Every agent follows the same plan, search and answer sequence. This measures query construction and evidence use. Autonomous tool selection, purchases and customer satisfaction require separate studies.
+## Evidence and operating limits
 
-English and Chinese use matching task IDs with distinct prompts, run versions and reviews. Switching languages while reading a saved experiment preserves the recorded conversation. The [scenario suite](legacy.md) has its own workflows and scoring.
+- **Local regression** checks task isolation, execution, scoring consistency and known failures. Lab Sim estimates workflow timing and cost. Shopping uses scripted user messages and a fixed catalog to measure retrieval and selection.
+- **Live validation** needs paired tasks, a single language, one independent judge and repeated measurements. Release decisions also need billed costs, context token counts and independent human ratings. Shopping explanation ratings use a different scale from workflow scores.
+- **History** includes workflow batch links and shopping links such as `/?experiment=ID#overview`. Links depend on the original storage. Retests resolve IDs in the current task library. Check answers, tool outputs and review notes before sharing traces.
+- **Shared deployment** still needs identity and data isolation, spending limits, a durable queue and recovery after interruption. The current workspace is designed for offline evaluations in a trusted environment.
 
-[Dataset](dataset.md) · [Scoring](metric-design.md) · [Results](experiment-report.md) · [Next experiments](roadmap.md)
+[Workflow protocol](legacy.md) · [Shopping dataset](dataset.md) · [Scoring](metric-design.md) · [Regression tests](../tests)

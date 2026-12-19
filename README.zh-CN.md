@@ -4,7 +4,12 @@
   <a href="README.md">English</a> · <strong>简体中文</strong>
   &nbsp; / &nbsp;
   <a href="#quick-start">快速上手</a> ·
+  <a href="docs/zh/product-requirement.md">评测与决策</a> ·
   <a href="docs/zh/legacy.md">评测方法</a> ·
+  <a href="docs/zh/p0-live-workflow.md">真实模型对照与复现</a> ·
+  <a href="docs/zh/difficulty-routing.md">难度路由实验</a> ·
+  <a href="docs/zh/quality-routing.md">质检路由三组对照</a> ·
+  <a href="docs/zh/capability-routing.md">生成前判断与新题评测</a> ·
   <a href="src/lib/agents/draft-verifier-agent.ts">模型调用逻辑</a>
 </p>
 
@@ -27,7 +32,7 @@ SpecAgent Lab 用同一组追问对照两种回答方式，观察模型分工如
 
 **何时跳过校验？** [在线流程](src/lib/agents/draft-verifier-agent.ts)首轮一定送审。从第 2 轮起，如果小模型自评置信度至少为 0.88、预计无需工具，且草稿去掉首尾空白后至少有 120 个字符，系统就直接返回草稿。
 
-**送审后会怎样？** 大模型对照完整对话检查草稿。若选择采纳，就原样返回。若大模型要求修改或拒绝草稿，系统会再调用它生成答复，这一步可以使用工具。跳过校验和校验后采纳都会标记为「草稿已采纳」，可通过 `verifierEscalated` 区分。
+**送审后会怎样？** 草稿预计要调用工具且已启用工具时，大模型直接进入可使用工具的改写步骤。其余草稿由大模型对照完整对话检查，采纳则原样返回，需要修改或拒绝时再生成最终答复。跳过校验和校验后采纳都会标记为「草稿已采纳」，可通过 `verifierEscalated` 区分。
 
 **下一轮能记住什么？** 系统从本轮请求和最终答复中摘录片段，连同用过的工具名一起写入工作记忆。记忆最多保留 320 个字符，较早的预算约束可能被挤掉。回看[日本行程题](src/lib/benchmark/tasks.zh.ts)时，可以检查最后的取舍是否仍符合最初的预算。
 
@@ -45,6 +50,8 @@ corepack pnpm dev
 打开[日本亲子行程](http://localhost:3000/benchmark?task=travel-japan-family-rail)，在右上角切换到「中文」。选中「单代理」和「草稿加校验」，点击「开始批量测试」。
 
 ![批量测试设置界面，选择日本亲子行程和两种工作流](docs/zh-batch-setup.png)
+
+保留「保存运行记录」，完成后选择「查看批次报告」。在[评测结果](http://localhost:3000/dashboard)中筛选得分下降或耗时增加的题目，点击轮次核对校验决定和工具证据。选「复测」可把筛选出的题目带回批量测试，核对配置后再运行。
 
 <details>
 <summary>在命令行运行单题或全部工作流任务</summary>

@@ -116,6 +116,7 @@ export type PersistRunRecordInput = {
 let fileStoreWriteQueue: Promise<void> = Promise.resolve();
 
 function getFileStoreDir() {
+  if (process.env.SPECAGENT_RUN_DIR) return process.env.SPECAGENT_RUN_DIR;
   return process.env.VERCEL === "1"
     ? "/tmp/specagent-lab"
     : path.join(process.cwd(), ".specagent-lab");
@@ -349,6 +350,7 @@ function toNullableDate(value: string | null) {
 export function toDashboardRunRow(run: FileStoredRun) {
   return {
     input: run.input,
+    output: run.output,
     status: run.status,
     storage: "file" as const,
     id: run.id,
@@ -363,6 +365,7 @@ export function toDashboardRunRow(run: FileStoredRun) {
     },
     benchmarkTask: run.benchmarkTask
       ? {
+          slug: run.benchmarkTask.slug,
           category: run.benchmarkTask.category,
           difficulty: run.benchmarkTask.difficulty,
         }

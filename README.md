@@ -4,7 +4,12 @@
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
   &nbsp; / &nbsp;
   <a href="#quick-start">Quick start</a> ·
+  <a href="docs/product-requirement.md">Evaluation decisions</a> ·
   <a href="docs/legacy.md">Evaluation protocol</a> ·
+  <a href="docs/zh/p0-live-workflow.md">Live comparison and reproduction (中文)</a> ·
+  <a href="docs/zh/difficulty-routing.md">Difficulty routing (中文)</a> ·
+  <a href="docs/zh/quality-routing.md">Quality-gated routing (中文)</a> ·
+  <a href="docs/zh/capability-routing.md">Capability routing on held-out tasks (中文)</a> ·
   <a href="src/lib/agents/draft-verifier-agent.ts">Routing code</a>
 </p>
 
@@ -27,7 +32,7 @@ The [runner](src/lib/benchmark/runner.ts) reveals the same user messages to both
 
 **When can the draft skip review?** The [live workflow](src/lib/agents/draft-verifier-agent.ts) always reviews the first turn. From the second turn on, a draft can skip review if the small model reports confidence of at least 0.88, expects no tool calls and produces at least 120 characters after trimming whitespace.
 
-**What happens during review?** The large model checks the draft against the full conversation. It can accept the draft as written. A request to revise or a rejection triggers a separate generation step where the large model can use tools. Both skipped reviews and approvals count as accepted drafts. The `verifierEscalated` flag tells them apart.
+**What happens during review?** When the draft requests tools and tools are enabled, the large model goes directly to a tool-enabled rewrite. Otherwise, it checks the draft against the full conversation and can accept it as written or generate a revision. Both skipped reviews and approvals count as accepted drafts. The `verifierEscalated` flag tells them apart.
 
 **What carries over?** The runner keeps excerpts from the request and final reply along with the names of any tools used. Working memory holds up to 320 characters, so earlier details can drop out. In the [Japan trip](src/lib/benchmark/tasks.ts), check whether the last suggestion still fits the budget the family set on turn four.
 
@@ -45,6 +50,8 @@ corepack pnpm dev
 Open the [Japan trip](http://localhost:3000/benchmark?task=travel-japan-family-rail), select both **Single agent** and **Draft and verify**, then choose **Run batch**.
 
 ![Batch testing setup with the Japan rail trip and both workflows selected.](docs/batch-setup.png)
+
+Leave **Save run history** on and choose **View batch report** when the run finishes. In [Results](http://localhost:3000/dashboard), filter for lower scores or slower replies. Open a turn to check the verifier’s decision and tool evidence. Choose **Retest** to bring those tasks back to the setup page and review the settings before running again.
 
 <details>
 <summary>Run one task or the full workflow set from the command line</summary>

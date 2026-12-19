@@ -1,23 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
-  CheckCircle2,
-  CircleDollarSign,
+  Download,
   FlaskConical,
-  Gauge,
-  GitBranch,
-  Layers,
+  Link2,
   LoaderCircle,
-  ShieldCheck,
-  Sparkles,
-  Timer,
   TriangleAlert,
 } from "lucide-react";
 
 import styles from "./benchmark-runner.module.css";
+import { QualityCheck } from "./quality-check";
+import { workflowNames } from "@/lib/dashboard/routing";
+import {
+  buildTraceReport, linkedSelection, planWorkload, routeBreakdown,
+  type BatchResponse as BenchmarkRunResponse, type TaskSelection,
+} from "./batch-plan";
 import { useLocale } from "@/components/locale";
 import { translate, type Locale } from "@/lib/locale";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -32,7 +32,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -51,7 +50,7 @@ import {
   getBenchmarkTasks,
   type BenchmarkTaskDefinition,
 } from "@/lib/benchmark/tasks";
-import { summarizeBenchmarkVerification } from "@/lib/benchmark/verification";
+import { modelRoleConflicts, summarizeBenchmarkVerification } from "@/lib/benchmark/verification";
 import { useLocalApiConfig } from "@/hooks/use-local-api-config";
 import {
   getDefaultModelsForProvider,
@@ -59,24 +58,16 @@ import {
   getProviderLabel,
   type AiProvider,
 } from "@/lib/ai/catalog";
-import type { BenchmarkRunnerResult } from "@/lib/benchmark/runner";
-
-type BenchmarkMode = "baseline" | "draft_verifier";
-
-type BenchmarkModelFormState = {
-  baseline: string;
-  draft: string;
-  verifier: string;
-  judge: string;
-};
-
-type BenchmarkRunResponse = BenchmarkRunnerResult;
+import type {
+  BenchmarkMode,
+  BenchmarkModelProfile as BenchmarkModelFormState,
+} from "@/lib/benchmark/runner";
 
 const compactCurrency = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
   minimumFractionDigits: 3,
-  maximumFractionDigits: 3,
+  maximumFractionDigits: 6,
 });
 
 const chineseCounts = {
@@ -86,21 +77,34 @@ const chineseCounts = {
   turn: "轮对话",
   tool: "个工具",
   "tool call": "次工具调用",
+  "judge call": "次裁判调用",
   "judge fallback": "次裁判回退",
 };
 
-function getModeCards(locale: Locale) {
+function getModeCards(locale: Locale, routed: boolean, qualityGate: boolean, capabilityRouting: boolean) {
   const t = translate(locale);
+  const names = workflowNames(t, routed ? "difficulty" : undefined, qualityGate, capabilityRouting);
   return [
     {
       value: "baseline" as const,
-      title: t("Single agent", "单代理"),
-      description: t("One model handles every turn.", "由同一个模型完成所有轮次。"),
+      title: names.baseline,
+      description: routed
+        ? t("The large model answers every turn.", "每轮都由大模型直接回答。")
+        : t("One model handles every turn.", "由同一个模型完成所有轮次。"),
     },
     {
       value: "draft_verifier" as const,
-      title: t("Draft and verify", "草稿加校验"),
-      description: t(
+      title: names.draft_verifier,
+      description: capabilityRouting ? t(
+        "Choose the initial model before each answer. Check either model’s answer and recheck any large-model retry.",
+        "生成前判断小模型能否胜任。大小模型首答都要质检，大模型重答后再复检。",
+      ) : qualityGate ? t(
+        "Route by difficulty, then check small-model answers. The large model retries flagged turns.",
+        "先按难度分配，再检查小模型回答。发现问题时，由大模型重答。",
+      ) : routed ? t(
+        "The small model handles simple turns, the large one handles complex turns and uncertain drafts get a review.",
+        "简单轮次由小模型直答，复杂轮次由大模型直答，不确定时再校验草稿。",
+      ) : t(
         "A second model reviews drafts when needed.",
         "先起草回答，必要时交给校验模型复核。",
       ),
@@ -183,52 +187,43 @@ function normalizeModelFormState(
   };
 }
 
-type TaskSelection = {
-  category: string;
-  tag: string;
-  ids: string[];
-  pack?: string;
-  warning?: "task" | "category";
-};
-
-function initialSelection(taskId?: string, category?: string): TaskSelection {
-  const empty = { category: "", tag: "", ids: [] };
-  if (taskId !== undefined) {
-    const task = getBenchmarkTasks().find((item) => item.id === taskId);
-    return task
-      ? { ...empty, category: task.category, ids: [task.id] }
-      : { ...empty, warning: "task" };
-  }
-  if (category !== undefined) {
-    const group = getBenchmarkCategories().find((item) => item.id === category);
-    return group
-      ? { ...empty, category: group.id, ids: group.tasks.map((task) => task.id) }
-      : { ...empty, warning: "category" };
-  }
-  return { ...empty, ids: defaultExperimentPack.taskIds, pack: defaultExperimentPack.id };
-}
-
 type BenchmarkRunnerProps = {
   defaultProvider: AiProvider;
   initialTask?: string;
+  initialTasks?: string;
   initialCategory?: string;
 };
 
 export function BenchmarkRunner({
   defaultProvider,
   initialTask,
+  initialTasks,
   initialCategory,
 }: BenchmarkRunnerProps) {
   const { locale, t } = useLocale();
   const benchmarkTaskLibrary = getBenchmarkTasks(locale);
   const benchmarkCategories = getBenchmarkCategories(locale);
-  const modeCards = getModeCards(locale);
   const experimentPacks = getExperimentPacks(locale);
   function countLabel(count: number, label: keyof typeof chineseCounts) {
     return t(`${count} ${label}${count === 1 ? "" : "s"}`, `${count} ${chineseCounts[label]}`);
   }
-  const [selection, setSelection] = useState(() => initialSelection(initialTask, initialCategory));
+  const linkedTasks = useMemo(
+    () => linkedSelection(initialTask, initialCategory, initialTasks),
+    [initialTask, initialCategory, initialTasks],
+  );
+  const [selection, setSelection] = useState<TaskSelection>(() => linkedTasks ?? {
+    category: "",
+    tag: "",
+    ids: defaultExperimentPack.taskIds,
+    pack: defaultExperimentPack.id,
+  });
   const [selectedModes, setSelectedModes] = useState<BenchmarkMode[]>(defaultExperimentPack.modes);
+  const [routed, setRouted] = useState(false);
+  const [strategy, setStrategy] = useState<"difficulty" | "quality" | "capability">("difficulty");
+  const qualityGate = routed && strategy !== "difficulty";
+  const capabilityRouting = routed && strategy === "capability";
+  const routingPolicy = routed ? "difficulty" : undefined;
+  const modeCards = getModeCards(locale, routed, qualityGate, capabilityRouting);
   const [result, setResult] = useState<BenchmarkRunResponse | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -243,10 +238,10 @@ export function BenchmarkRunner({
     () => getModelOptionsForProvider(activeProvider),
     [activeProvider],
   );
-  const modelFormState = useMemo(
-    () => normalizeModelFormState(rawModelFormState, activeProvider),
-    [rawModelFormState, activeProvider],
-  );
+  const modelFormState = useMemo(() => {
+    const normalized = normalizeModelFormState(rawModelFormState, activeProvider);
+    return routed ? { ...normalized, verifier: normalized.baseline } : normalized;
+  }, [rawModelFormState, activeProvider, routed]);
 
   const group = benchmarkCategories.find((item) => item.id === selection.category);
   const tasks = group?.tasks ?? benchmarkTaskLibrary;
@@ -261,13 +256,27 @@ export function BenchmarkRunner({
   const visibleTasks = tasks.filter(
     (task) => !selection.tag || task.tags.includes(formatBenchmarkTag(selection.tag, locale)),
   );
-  // A deep-linked task should be visible without scrolling to the end of a category.
-  if (initialTask && group) {
-    visibleTasks.sort((a, b) => Number(b.id === initialTask) - Number(a.id === initialTask));
+  // Keep the tasks from the link together at the top, even across categories.
+  if (linkedTasks?.ids.length) {
+    const pinned = new Set(linkedTasks.ids);
+    visibleTasks.sort((a, b) => Number(pinned.has(b.id)) - Number(pinned.has(a.id)));
   }
   const selectedTasks = visibleTasks.filter((task) => selection.ids.includes(task.id));
   const selectedCount = selectedTasks.length;
-  const runCount = selectedCount * selectedModes.length;
+  const plan = planWorkload(selectedTasks, selectedModes, activeProvider, useLlmJudge, routingPolicy, locale, capabilityRouting);
+  const hasBaseline = selectedModes.includes("baseline");
+  const hasDraft = selectedModes.includes("draft_verifier");
+  const conflicts = modelRoleConflicts(modelFormState, plan.useJudge);
+  const modelFields = [
+    { key: "baseline", label: capabilityRouting ? t("Large model · baseline and retries", "大模型 · 基线、直答与重答")
+      : routed ? t("Large model · baseline and review", "大模型 · 基线、直答与校验") : t("Single agent", "单代理"), enabled: hasBaseline },
+    { key: "draft", label: routed ? t("Small model", "小模型") : t("Draft model", "草稿模型"), enabled: hasDraft },
+    { key: "verifier", label: t("Verifier", "校验模型"), enabled: hasDraft },
+    { key: "judge", label: t("Judge", "裁判模型"), enabled: plan.useJudge },
+  ] as const;
+  const judgeOverlap = conflicts.judgeOverlap && modelFields.some(
+    ({ key, enabled }) => key !== "judge" && enabled && modelFormState[key] === modelFormState.judge,
+  );
   const activePack = experimentPacks.find((pack) => pack.id === selection.pack);
   const selectionSummary = benchmarkCategories
     .map(({ id, label }) => {
@@ -276,11 +285,11 @@ export function BenchmarkRunner({
     })
     .filter(Boolean)
     .join(" · ");
-  const canRun = isReady && !isSubmitting && runCount > 0 && selectedCount <= MAX_BENCHMARK_TASKS;
+  const canRun = isReady && !isSubmitting && plan.runs > 0 && selectedCount <= MAX_BENCHMARK_TASKS &&
+    (!routed || (activeProvider !== "lab_sim" && hasBaseline && hasDraft && !conflicts.sameDraft && !judgeOverlap));
 
   function updateSelection(next: TaskSelection) {
     setSelection(next);
-    setResult(null);
     setErrorMessage(null);
   }
 
@@ -301,13 +310,11 @@ export function BenchmarkRunner({
   function applyExperimentPack(pack: ExperimentPack) {
     updateSelection({ category: "", tag: "", ids: pack.taskIds, pack: pack.id });
     setSelectedModes(pack.modes);
-    setUseLlmJudge(false);
   }
 
   async function handleRunBenchmark() {
     if (!canRun) return;
     setIsSubmitting(true);
-    setResult(null);
     setErrorMessage(null);
 
     try {
@@ -321,7 +328,10 @@ export function BenchmarkRunner({
           taskIds: selectedTasks.map((task) => task.id),
           persistRuns,
           modes: selectedModes,
-          useLlmJudge: activeProvider === "lab_sim" ? false : useLlmJudge,
+          routingPolicy,
+          qualityGate: qualityGate || undefined,
+          capabilityRouting: capabilityRouting || undefined,
+          useLlmJudge: plan.useJudge,
           modelProfile: modelFormState,
           providerConfig: providerConfig ?? undefined,
         }),
@@ -353,7 +363,6 @@ export function BenchmarkRunner({
     }
   }
 
-  const summaryStats = buildSummaryStats(result);
   const failedRuns = result?.results.filter((row) => row.status === "failed") ?? [];
   const judgedRuns =
     result?.results.filter((row) => row.metrics.evaluationMethod === "llm_judge").length ?? 0;
@@ -361,11 +370,21 @@ export function BenchmarkRunner({
     result?.results.filter((row) => row.metrics.evaluationMethod === "heuristic").length ?? 0;
   const judgeFallbacks =
     result?.results.filter((row) => row.metrics.evaluationFallback).length ?? 0;
-  const headToHead = useMemo(() => buildHeadToHeadSummary(result, locale), [result, locale]);
+  const failedTaskIds = [...new Set(failedRuns.map((row) => row.taskId))];
+  const paired = result?.aggregates.length === 2;
+  const routedResult = result?.routingPolicy === "difficulty";
+  const resultNames = workflowNames(t, result?.routingPolicy, result?.qualityGate, result?.capabilityRouting);
+  const controlsFailed = result?.controls?.passed === false;
   const verificationSummary = useMemo(
-    () => (result ? summarizeBenchmarkVerification(result, locale) : null),
-    [result, locale],
+    () => (result && paired ? summarizeBenchmarkVerification(result, locale) : null),
+    [result, paired, locale],
   );
+  useEffect(() => {
+    if (!result) return;
+    const heading = document.getElementById("batch-result");
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "start" });
+  }, [result]);
 
   return (
     <div className={styles.runner}>
@@ -379,41 +398,7 @@ export function BenchmarkRunner({
         </span>
       </header>
 
-      {errorMessage ? (
-        <Alert variant="destructive">
-          <TriangleAlert className="size-4" aria-hidden="true" />
-          <AlertTitle>{t("Batch failed", "批量测试失败")}</AlertTitle>
-          <AlertDescription>{errorMessage}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {result ? (
-        <Alert>
-          <Sparkles className="size-4" aria-hidden="true" />
-          <AlertTitle>
-            {t("Storage", "保存位置")} · {result.storage.label}
-            {!result.persisted && result.storage.target !== "none"
-              ? t(" (partially saved)", "（部分保存）")
-              : ""}
-          </AlertTitle>
-          <AlertDescription>{result.storage.message}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {failedRuns.length > 0 ? (
-        <Alert variant="destructive">
-          <TriangleAlert className="size-4" aria-hidden="true" />
-          <AlertTitle>{t("Run errors", "运行出错")}</AlertTitle>
-          <AlertDescription>
-            {t(
-              `${countLabel(failedRuns.length, "run")} failed. See the task results below.`,
-              `${failedRuns.length} 次运行失败。请在下方任务结果中查看原因。`,
-            )}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      <fieldset className={styles.setup} disabled={isSubmitting}>
+      <fieldset className={styles.setup} disabled={isSubmitting} aria-busy={isSubmitting}>
         <Card>
           <CardHeader>
             <CardTitle>{t("Choose tasks", "选择任务")}</CardTitle>
@@ -487,9 +472,12 @@ export function BenchmarkRunner({
                       "This task link is invalid. Choose a task below.",
                       "任务链接无效，请在下方重新选择。",
                     )
-                  : t(
+                  : selection.warning === "category" ? t(
                       "This category link is invalid. Choose a category above.",
                       "分类链接无效，请在上方重新选择。",
+                    ) : t(
+                      `This link is invalid. Select up to ${MAX_BENCHMARK_TASKS} different tasks below.`,
+                      `选题链接无效，请在下方重新选择最多 ${MAX_BENCHMARK_TASKS} 道不同的题目。`,
                     )}
               </p>
             )}
@@ -570,11 +558,47 @@ export function BenchmarkRunner({
                   )}
               </p>
             </div>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={routed}
+                disabled={!isReady || (!routed && activeProvider === "lab_sim")}
+                onChange={(event) => {
+                  setRouted(event.target.checked);
+                  if (!event.target.checked) setStrategy("difficulty");
+                  if (event.target.checked) setSelectedModes(["baseline", "draft_verifier"]);
+                  setErrorMessage(null);
+                }}
+              />
+              {t("Compare difficulty routing with a single model", "对照单模型与按难度路由")}
+            </label>
+            {routed && (
+              <div className={styles.packs}>
+                <label htmlFor="routing-strategy">{t("Routing strategy", "路由策略")}</label>
+                <select id="routing-strategy" value={strategy} onChange={event => {
+                  setStrategy(event.target.value as typeof strategy);
+                  setErrorMessage(null);
+                }}>
+                  <option value="difficulty">{t("Difficulty routing", "按难度路由")}</option>
+                  <option value="quality">{t("Quality-gated routing", "质检动态路由")}</option>
+                  <option value="capability">{t("Capability routing", "胜任判断与双模型质检")}</option>
+                </select>
+              </div>
+            )}
+            {activeProvider === "lab_sim" && (
+              <p className="text-xs text-muted-foreground">
+                {t("Difficulty routing needs live models.", "按难度路由需使用真实模型。")}{" "}
+                <Link className="text-primary underline underline-offset-2" href="/#settings">
+                  {t("API settings", "API 设置")}
+                </Link>
+              </p>
+            )}
             <div className={styles.modes} role="group" aria-label={t("Workflows", "工作流")}>
               {modeCards.map((mode) => (
                 <button
                   type="button"
                   key={mode.value}
+                  disabled={routed}
                   aria-pressed={selectedModes.includes(mode.value)}
                   onClick={() => {
                     setSelectedModes((current) =>
@@ -582,7 +606,6 @@ export function BenchmarkRunner({
                         ? current.filter((value) => value !== mode.value)
                         : [...current, mode.value],
                     );
-                    setResult(null);
                     setErrorMessage(null);
                   }}
                 >
@@ -596,7 +619,7 @@ export function BenchmarkRunner({
               <label className="my-3 flex items-center gap-2">
                 <input
                   type="checkbox"
-                  checked={activeProvider !== "lab_sim" && useLlmJudge}
+                  checked={plan.useJudge}
                   onChange={(event) => setUseLlmJudge(event.target.checked)}
                   disabled={activeProvider === "lab_sim"}
                 />
@@ -606,101 +629,53 @@ export function BenchmarkRunner({
                 {activeProvider === "lab_sim"
                   ? t(
                       "Lab Sim uses rule-based scoring. An LLM judge requires a model provider.",
-                      "Lab Sim 按规则评分。使用模型裁判需先配置远程服务。",
+                      "Lab Sim 按规则评分。使用模型裁判需先配置真实模型服务。",
                     )
+                  : routed
+                    ? t(
+                        "The judge scores two controls and each run. If it fails the controls, compare the answers manually.",
+                        "裁判先评两道对照题，再逐次评分。若未通过对照题，需人工复核回答。",
+                      )
                   : t(
                       "Judging adds model costs. If the judge fails, scoring falls back to rules.",
                       "模型裁判会产生额外费用。若调用失败，将改用规则评分。",
                     )}
+                {!isSubmitting && (
+                  <Link
+                    className="ml-1 text-primary underline underline-offset-2"
+                    target="_blank"
+                    rel="noopener"
+                    href="/#settings"
+                  >
+                    {t("API settings", "API 设置")}
+                  </Link>
+                )}
               </p>
               <div className={styles.models}>
-                <div className="grid min-w-0 gap-2">
-                  <Label htmlFor="benchmark-baseline-model">{t("Single agent", "单代理")}</Label>
-                  <Select
-                    disabled={isSubmitting}
-                    value={modelFormState.baseline}
-                    onValueChange={(value) =>
-                      setModelFormState((current) => ({ ...current, baseline: value }))
-                    }
-                  >
-                    <SelectTrigger id="benchmark-baseline-model" className="w-full">
-                      <SelectValue placeholder={t("Select a model", "选择模型")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {availableModels.map((model) => (
-                        <SelectItem key={`baseline-${model}`} value={model}>
-                          {model}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="grid min-w-0 gap-2">
-                  <Label htmlFor="benchmark-draft-model">{t("Draft model", "草稿模型")}</Label>
-                  <Select
-                    disabled={isSubmitting}
-                    value={modelFormState.draft}
-                    onValueChange={(value) =>
-                      setModelFormState((current) => ({ ...current, draft: value }))
-                    }
-                  >
-                    <SelectTrigger id="benchmark-draft-model" className="w-full">
-                      <SelectValue placeholder={t("Select a draft model", "选择草稿模型")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {availableModels.map((model) => (
-                        <SelectItem key={`draft-${model}`} value={model}>
-                          {model}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="grid min-w-0 gap-2">
-                  <Label htmlFor="benchmark-verifier-model">{t("Verifier", "校验模型")}</Label>
-                  <Select
-                    disabled={isSubmitting}
-                    value={modelFormState.verifier}
-                    onValueChange={(value) =>
-                      setModelFormState((current) => ({ ...current, verifier: value }))
-                    }
-                  >
-                    <SelectTrigger id="benchmark-verifier-model" className="w-full">
-                      <SelectValue placeholder={t("Select a verifier", "选择校验模型")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {availableModels.map((model) => (
-                        <SelectItem key={`verifier-${model}`} value={model}>
-                          {model}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="grid min-w-0 gap-2">
-                  <Label htmlFor="benchmark-judge-model">{t("Judge", "裁判模型")}</Label>
-                  <Select
-                    disabled={isSubmitting}
-                    value={modelFormState.judge}
-                    onValueChange={(value) =>
-                      setModelFormState((current) => ({ ...current, judge: value }))
-                    }
-                  >
-                    <SelectTrigger id="benchmark-judge-model" className="w-full">
-                      <SelectValue placeholder={t("Select a judge", "选择裁判模型")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {availableModels.map((model) => (
-                        <SelectItem key={`judge-${model}`} value={model}>
-                          {model}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                {modelFields.filter(({ key }) => !routed || key !== "verifier").map(({ key, label, enabled }) => (
+                  <div key={key} className="grid min-w-0 gap-2">
+                    <Label htmlFor={`benchmark-${key}-model`}>{label}</Label>
+                    <Select
+                      disabled={isSubmitting || !enabled}
+                      value={modelFormState[key]}
+                      onValueChange={(value) => {
+                        setModelFormState((current) => ({ ...current, [key]: value }));
+                        setErrorMessage(null);
+                      }}
+                    >
+                      <SelectTrigger id={`benchmark-${key}-model`} className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {availableModels.map((model) => (
+                          <SelectItem key={model} value={model}>
+                            {model}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ))}
               </div>
             </details>
             <label className="flex items-center gap-2">
@@ -711,10 +686,10 @@ export function BenchmarkRunner({
               />
               {t("Save run history", "保存运行记录")}
             </label>
-            <div className={styles.summary} aria-live="polite">
+            <div id="batch-plan" className={styles.summary} aria-live="polite" tabIndex={-1}>
               <strong>
                 {countLabel(selectedCount, "task")} × {countLabel(selectedModes.length, "workflow")}{" "}
-                · {countLabel(runCount, "run")}
+                · {countLabel(plan.runs, "run")}
               </strong>
               {selectedCount ? (
                 <details>
@@ -726,6 +701,7 @@ export function BenchmarkRunner({
                       <li key={task.id}>{task.title}</li>
                     ))}
                   </ol>
+                  <CopyTaskLink key={selection.ids.join(",")} ids={selection.ids} />
                 </details>
               ) : (
                 <span>{t("Choose at least one task.", "请至少选择一道题。")}</span>
@@ -733,15 +709,81 @@ export function BenchmarkRunner({
               {!selectedModes.length && (
                 <span>{t("Choose at least one workflow.", "请至少选择一种工作流。")}</span>
               )}
-              {isReady && (
-                <span>
-                  {activeProvider === "lab_sim"
-                    ? t("Lab Sim · No API charges", "Lab Sim · 不产生 API 费用")
-                    : t(
-                        `${getProviderLabel(activeProvider)} bills for model usage. Each run makes multiple calls.`,
-                        `${getProviderLabel(activeProvider)} 按用量收费，每次运行会多次调用模型。`,
-                      )}
-                </span>
+              {isReady && plan.runs > 0 && (
+                <>
+                  <p>
+                    {t(`${plan.turns} planned turns`, `共 ${plan.turns} 轮对话`)} ·{" "}
+                    {locale === "zh" ? "中文" : "English"} ·{" "}
+                    {plan.useJudge
+                      ? countLabel(plan.judgments, "judge call")
+                      : t("Rule scoring", "规则评分")}
+                    {plan.useJudge && routed && t(" (includes 2 controls)", "（含 2 次对照评分）")}
+                  </p>
+                  {plan.routes && (
+                    <p>{t(
+                      `Initial routes · ${plan.routes.small} small · ${plan.routes.large} large · ${plan.routes.review} reviewed`,
+                      `实验组初始分配给小模型 ${plan.routes.small} 轮，大模型 ${plan.routes.large} 轮，二次校验 ${plan.routes.review} 轮。`,
+                    )}</p>
+                  )}
+                  {plan.routes && qualityGate && (
+                    <p>{t(
+                      `Up to ${plan.routes.small + plan.routes.review} turns may need another large-model answer. Timing and usage include all attempts.`,
+                      `最多有 ${plan.routes.small + plan.routes.review} 轮可能需要大模型重答。耗时和用量包含被替换的回答和重答。`,
+                    )}</p>
+                  )}
+                  {plan.maxRetries != null && (
+                    <p>{t(
+                      `Routes depend on earlier checks. Each experimental turn allows one large-model retry, up to ${plan.maxRetries} in total. Timing and usage include every attempt.`,
+                      `每轮根据先前质检结果选模型。实验组每轮最多由大模型重答一次，本批最多 ${plan.maxRetries} 次。耗时和用量包含全部尝试。`,
+                    )}</p>
+                  )}
+                  <span>
+                    {activeProvider === "lab_sim"
+                      ? t("Lab Sim · No API charges", "Lab Sim · 不产生 API 费用")
+                      : <>
+                          {activeProvider === "local"
+                            ? t("Local inference. ", "本地推理。")
+                            : t(`${getProviderLabel(activeProvider)} bills by usage. `, `${getProviderLabel(activeProvider)} 按用量收费。`)}
+                          {t(
+                            `A successful batch requires at least ${plan.baseCalls} model calls. Extra checks, rewrites, tools and retries can add calls.`,
+                            `完整执行至少调用模型 ${plan.baseCalls} 次。额外校验、改写、工具和重试可能增加调用。`,
+                          )}
+                        </>}
+                  </span>
+                  {hasBaseline && hasDraft && activeProvider !== "lab_sim" && !plan.useJudge && (
+                    <span>{t(
+                      "Enable an LLM judge in Models and scoring to check the comparison criteria.",
+                      "如需验证对照标准，请在「模型与评分」中启用模型裁判。",
+                    )}</span>
+                  )}
+                  {hasBaseline && hasDraft && conflicts.baselineMismatch && (
+                    <p className={styles.caution}>{t(
+                      "Use the same model for the single agent and verifier to isolate the workflow change.",
+                      "单代理和校验模型不同。使用同一款模型可单独考察工作流变化。",
+                    )}</p>
+                  )}
+                  {hasDraft && conflicts.sameDraft && (
+                    <p className={styles.caution}>{routed ? t(
+                      "Choose a small model different from the large one to start the comparison.",
+                      "请为大模型和小模型选择不同的型号，再开始对照。",
+                    ) : t(
+                      "The same model drafts and verifies. Choose different models to test collaboration.",
+                      "起草和校验当前由同一款模型完成。测试大小模型协同时请分开选择。",
+                    )}</p>
+                  )}
+                  {judgeOverlap && (
+                    <p className={styles.caution}>{t(
+                      "The judge also participates in answering. Choose a separate judge to avoid self-scoring.",
+                      "裁判也参与了作答，请选择独立的裁判以避免自评。",
+                    )}</p>
+                  )}
+                  {!persistRuns && (
+                    <p className={styles.caution}>{t(
+                      "History is off. Download the results before leaving or starting another batch.",
+                      "已关闭保存记录。离开页面或开始下一批前，请先下载结果。",
+                    )}</p>
+                  )}
+                </>
               )}
             </div>
             <Button size="lg" disabled={!canRun} onClick={handleRunBenchmark}>
@@ -757,208 +799,145 @@ export function BenchmarkRunner({
                 </>
               )}
             </Button>
+            {isSubmitting && <ElapsedTime />}
+            {errorMessage && (
+              <Alert variant="destructive">
+                <TriangleAlert className="size-4" aria-hidden="true" />
+                <AlertTitle>{t("Batch failed", "批量测试失败")}</AlertTitle>
+                <AlertDescription>
+                  {errorMessage}
+                  <div className="mt-2 flex flex-wrap gap-3">
+                    <Link href="/#settings">{t("API settings", "API 设置")}</Link>
+                    <Link href="/dashboard">{t("Run history", "运行记录")}</Link>
+                  </div>
+                </AlertDescription>
+              </Alert>
+            )}
           </CardContent>
         </Card>
       </fieldset>
 
-      {(result || isSubmitting) && (
-        <section className="grid min-w-0 gap-5" aria-label={t("Batch results", "批量测试结果")}>
-          {result ? (
-            <div className="break-all text-sm text-muted-foreground">
-              {getProviderLabel(result.provider)} ·{" "}
-              {result.locale === "zh" ? t("Chinese", "中文") : t("English", "英文")} ·{" "}
-              {result.benchmarkId} ·{" "}
+      {result && !isSubmitting && (
+        <section className="grid min-w-0 grid-cols-1 gap-5" aria-label={t("Batch results", "批量测试结果")}>
+          <header className={styles.report}>
+            <div>
+              <h2 id="batch-result" className="scroll-mt-8" tabIndex={-1}>
+                {t("Last batch", "上次批量测试")} · {t(
+                  `${result.results.length - failedRuns.length} of ${result.results.length} runs completed`,
+                  `${result.results.length - failedRuns.length} / ${result.results.length} 次运行成功`,
+                )}
+              </h2>
+              <p>
+                {getProviderLabel(result.provider)} ·{" "}
+                {result.locale === "zh" ? t("Chinese", "中文") : t("English", "英文")} ·{" "}
+                {result.benchmarkId}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => downloadReport(result)}>
+                <Download aria-hidden /> {t("Download traces · JSON", "下载轨迹 · JSON")}
+              </Button>
+              {result.persisted && (
+                <Button asChild>
+                  <Link href={`/dashboard?batch=${encodeURIComponent(result.benchmarkId)}&provider=${result.provider}`}>
+                    {t("View batch report", "查看批次报告")} <ArrowRight aria-hidden />
+                  </Link>
+                </Button>
+              )}
+            </div>
+            <p>{result.storage.label} · {result.storage.message}</p>
+            <p>{t(
+              "Traces include prompts, answers and tool outputs. Check the file before sharing.",
+              "轨迹包含提问、回答与工具输出，分享前请检查内容。",
+            )}</p>
+            <p>
               {result.provider === "lab_sim"
                 ? t("Timing, usage and cost are estimates", "时延、用量与费用均为估算值")
-                : t("Measured latency and estimated cost", "实测时延与估算费用")}{" "}
+                : result.aggregates.some(group => group.averageEstimatedCostUsd === null)
+                  ? t("Measured latency. Pricing or usage incomplete", "时延为实测值，单价或用量不完整")
+                  : t("Measured latency and estimated cost", "实测时延与估算费用")}{" "}
               · {t("Excludes scoring calls", "不含评分调用")}
-            </div>
-          ) : null}
-          <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-            <MetricCard
-              icon={CheckCircle2}
-              label={t("Mean score", "平均得分")}
-              value={summaryStats.averageSuccess}
-              hint={t("Across runs", "按运行次数计算")}
-            />
-            <MetricCard
-              icon={Timer}
-              label={t("Mean latency", "平均时延")}
-              value={summaryStats.averageLatency}
-              hint={t("First to last turn", "首轮至末轮")}
-            />
-            <MetricCard
-              icon={CircleDollarSign}
-              label={t("Mean cost", "平均费用")}
-              value={summaryStats.averageCost}
-              hint={t("Estimated per run", "每次运行的估算费用")}
-            />
-            <MetricCard
-              icon={ShieldCheck}
-              label={t("Draft acceptance", "草稿采纳率")}
-              value={summaryStats.draftAcceptance}
-              hint={t("Draft and verify only", "仅统计草稿加校验")}
-            />
-            <MetricCard
-              icon={Layers}
-              label={t("Draft context", "草稿上下文占比")}
-              value={summaryStats.averageCompression}
-              hint={t("Share of full history. Can exceed 100%.", "相对完整历史，可能超过 100%。")}
-            />
-            <MetricCard
-              icon={GitBranch}
-              label={t("Verifier use", "校验介入率")}
-              value={summaryStats.averageEscalation}
-              hint={t("Share of turns sent for review", "进入校验的轮次占比")}
-            />
-          </section>
-
+            </p>
+          </header>
+          {failedRuns.length > 0 && (
+            <Alert variant="destructive">
+              <TriangleAlert className="size-4" aria-hidden="true" />
+              <AlertTitle>
+                {t(
+                  `${countLabel(failedRuns.length, "run")} failed across ${countLabel(failedTaskIds.length, "task")}.`,
+                  `${failedRuns.length} 次运行失败，涉及 ${failedTaskIds.length} 道题。`,
+                )}
+              </AlertTitle>
+              <AlertDescription>
+                {t(
+                  "Check the task results for errors. Retest these tasks in a new batch with the original workflows and current settings.",
+                  "请在任务结果中查看原因。可以选中这些题目，按原工作流和当前设置另开一批复测。",
+                )}
+                <div className="mt-2">
+                  <Button variant="outline" onClick={() => {
+                    updateSelection({ category: "", tag: "", ids: failedTaskIds });
+                    setSelectedModes(result.aggregates.map(({ mode }) => mode));
+                    setRouted(routedResult);
+                    setStrategy(result.capabilityRouting ? "capability" : result.qualityGate ? "quality" : "difficulty");
+                    document.getElementById("batch-plan")?.focus();
+                  }}>
+                    {t("Select failed tasks", "选中运行失败的题目")}
+                  </Button>
+                </div>
+              </AlertDescription>
+            </Alert>
+          )}
           <Card className="bg-card/85 shadow-sm">
             <CardHeader>
-              <CardTitle>{t("Workflow comparison", "工作流对比")}</CardTitle>
+              <CardTitle>
+                {paired ? t("Workflow comparison", "工作流对比") : t("Workflow summary", "工作流汇总")}
+              </CardTitle>
               <CardDescription>
-                {t(
-                  "Compare scores, latency and costs across workflows.",
-                  "对比不同工作流的得分、时延和费用。",
+                {paired ? t(
+                  "Each column includes all runs of that workflow. Failed runs score zero.",
+                  "各列分别汇总对应工作流的全部运行，运行失败的任务按零分计。",
+                ) : t(
+                  "This batch ran one workflow. Run both on the same tasks for a paired comparison.",
+                  "本批次仅运行一种工作流。需要逐题对比时，请同时选中两种工作流。",
                 )}
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              {result ? (
-                <div className="mb-4 grid gap-3 rounded-lg border border-border bg-muted/20 p-4 text-sm">
-                  {verificationSummary ? (
-                    <div className="rounded-lg border border-border bg-background px-3 py-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="font-medium">{verificationSummary.title}</div>
-                        <Badge variant={verificationSummary.tone}>
-                          {verificationSummary.status}
-                        </Badge>
-                      </div>
-                      <div className="mt-2 text-sm leading-6 text-muted-foreground">
-                        {verificationSummary.message}
-                      </div>
-                    </div>
-                  ) : null}
-                  <div className="font-medium">{t("Models", "模型")}</div>
-                  {result.aggregates.map(({ mode }) => (
-                    <div key={mode} className="text-muted-foreground">
-                      {mode === "baseline"
-                        ? t("Single agent", "单代理")
-                        : t("Draft and verify", "草稿加校验")}{" "}
-                      ·{" "}
-                      <span className="break-all font-mono">
-                        {mode === "baseline"
-                          ? result.modelProfile.baseline
-                          : `${result.modelProfile.draft} → ${result.modelProfile.verifier}`}
-                      </span>
-                    </div>
-                  ))}
-                  <div className="text-muted-foreground [overflow-wrap:anywhere]">
-                    {t("Scoring", "评分")} ·{" "}
-                    {[
-                      judgedRuns > 0 &&
-                        t(
-                          `${countLabel(judgedRuns, "run")} scored by ${result.modelProfile.judge}`,
-                          `${judgedRuns} 次由 ${result.modelProfile.judge} 评分`,
-                        ),
-                      ruleScoredRuns > 0 &&
-                        t(
-                          `${countLabel(ruleScoredRuns, "run")} scored by rules`,
-                          `${ruleScoredRuns} 次按规则评分`,
-                        ),
-                      judgeFallbacks > 0 && countLabel(judgeFallbacks, "judge fallback"),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
+            <CardContent className="grid min-w-0 gap-3 text-sm">
+              {verificationSummary && (
+                <div className="rounded-lg border border-border bg-background p-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="font-medium">{verificationSummary.title}</div>
+                    <Badge variant={verificationSummary.tone}>{verificationSummary.status}</Badge>
                   </div>
-                  {headToHead ? (
-                    <div className="rounded-lg border border-primary/15 bg-background px-3 py-3 text-foreground">
-                      {headToHead}
-                    </div>
-                  ) : null}
+                  <p className="mt-1 leading-6 text-muted-foreground">
+                    {verificationSummary.message}
+                  </p>
                 </div>
-              ) : null}
-
-              {isSubmitting && !result ? <AggregateLoading /> : null}
-
-              {result ? (
-                <div className="grid gap-4 md:grid-cols-2">
-                  {result.aggregates.map((aggregate) => (
-                    <Card key={aggregate.mode} size="sm" className="bg-muted/20">
-                      <CardHeader>
-                        <CardTitle className="text-sm">
-                          {aggregate.mode === "baseline"
-                            ? t("Single agent", "单代理")
-                            : t("Draft and verify", "草稿加校验")}
-                        </CardTitle>
-                        <CardDescription>{countLabel(aggregate.runCount, "run")}</CardDescription>
-                      </CardHeader>
-                      <CardContent className="grid gap-3 text-sm">
-                        <AggregateRow
-                          label={t("Mean score", "平均得分")}
-                          value={formatPercent(aggregate.averageTaskSuccessScore)}
-                        />
-                        <AggregateRow
-                          label={t("Reasoning", "推理质量")}
-                          value={formatPercent(aggregate.averageReasoningQualityScore)}
-                        />
-                        <AggregateRow
-                          label={t("Constraints met", "约束满足度")}
-                          value={formatPercent(aggregate.averageConstraintSatisfactionScore)}
-                        />
-                        <AggregateRow
-                          label={t("Tool use", "工具使用")}
-                          value={formatPercent(aggregate.averageToolUseScore)}
-                        />
-                        <AggregateRow
-                          label={t("End-to-end latency", "总时延")}
-                          value={formatMs(aggregate.averageLatencyMs)}
-                        />
-                        <AggregateRow
-                          label={t("Latency per turn", "每轮时延")}
-                          value={formatMs(aggregate.averageTurnLatencyMs)}
-                        />
-                        <AggregateRow
-                          label={t("Tokens per turn", "每轮 Token 数")}
-                          value={`${aggregate.averageTurnTokens}`}
-                        />
-                        <AggregateRow
-                          label={t("Context ratio", "上下文占比")}
-                          value={
-                            aggregate.averageCompressionRatio == null
-                              ? "-"
-                              : formatPercent(aggregate.averageCompressionRatio)
-                          }
-                        />
-                        <AggregateRow
-                          label={t("Verifier use", "校验介入率")}
-                          value={
-                            aggregate.verifierEscalationRate == null
-                              ? "-"
-                              : formatPercent(aggregate.verifierEscalationRate)
-                          }
-                        />
-                        <AggregateRow
-                          label={t("Draft acceptance", "草稿采纳率")}
-                          value={
-                            aggregate.draftAcceptanceRate == null
-                              ? "-"
-                              : formatPercent(aggregate.draftAcceptanceRate)
-                          }
-                        />
-                        <AggregateRow
-                          label={t("Mean confidence", "平均置信度")}
-                          value={
-                            aggregate.averageConfidenceScore == null
-                              ? "-"
-                              : formatPercent(aggregate.averageConfidenceScore)
-                          }
-                        />
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              ) : null}
+              )}
+              <div className="text-muted-foreground [overflow-wrap:anywhere]">
+                {t("Scoring", "评分")} ·{" "}
+                {[
+                  judgedRuns > 0 &&
+                    t(
+                      `${countLabel(judgedRuns, "run")} scored by ${result.modelProfile.judge}`,
+                      `${judgedRuns} 次由 ${result.modelProfile.judge} 评分`,
+                    ),
+                  ruleScoredRuns > 0 &&
+                    t(
+                      `${countLabel(ruleScoredRuns, "run")} scored by rules`,
+                      `${ruleScoredRuns} 次按规则评分`,
+                    ),
+                  judgeFallbacks > 0 && countLabel(judgeFallbacks, "judge fallback"),
+                ].filter(Boolean).join(" · ")}
+              </div>
+              {result.controls && (
+                <p className="text-muted-foreground">
+                  {controlsFailed
+                    ? t("Judge controls failed. Scores are hidden. Review the conversation traces.", "裁判未通过对照题，已隐藏分数。请复核对话轨迹。")
+                    : t("The judge passed both controls.", "裁判通过两道对照题。")}
+                </p>
+              )}
+              <WorkflowMetrics result={result} />
             </CardContent>
           </Card>
 
@@ -973,156 +952,171 @@ export function BenchmarkRunner({
               </CardDescription>
             </CardHeader>
             <CardContent className="overflow-x-auto">
-              {isSubmitting && !result ? <ResultsLoading /> : null}
-
-              {result ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t("Task", "任务")}</TableHead>
-                      <TableHead>{t("Workflow", "工作流")}</TableHead>
-                      <TableHead>{t("Score", "得分")}</TableHead>
-                      <TableHead>{t("Reasoning", "推理质量")}</TableHead>
-                      <TableHead>{t("Constraints", "约束")}</TableHead>
-                      <TableHead>{t("Tools", "工具")}</TableHead>
-                      <TableHead>{t("Turns", "轮次")}</TableHead>
-                      <TableHead>{t("Latency", "时延")}</TableHead>
-                      <TableHead>{t("Time per turn", "每轮时延")}</TableHead>
-                      <TableHead>{t("Context ratio", "上下文占比")}</TableHead>
-                      <TableHead>{t("Verifier use", "校验介入率")}</TableHead>
-                      <TableHead>{t("Details", "详情")}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {result.results.map((row) => (
-                      <TableRow key={row.runId}>
-                        <TableCell className="min-w-72 max-w-md whitespace-normal [overflow-wrap:anywhere]">
-                          <div className="font-medium" lang={row.locale}>
-                            {row.taskTitle}
-                          </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-2">
-                            <Badge variant="outline">{formatCategory(row.category, locale)}</Badge>
-                            <Badge variant="secondary">
-                              {formatDifficulty(row.difficulty, locale)}
-                            </Badge>
-                          </div>
-                          <details className="mt-2 max-w-md whitespace-normal text-xs leading-5">
-                            <summary className="cursor-pointer">
-                              {t(
-                                `Conversation · ${countLabel(row.toolCallCount, "tool call")}, ${row.toolErrorCount} failed`,
-                                `对话详情 · 调用工具 ${row.toolCallCount} 次，失败 ${row.toolErrorCount} 次`,
-                              )}
-                            </summary>
-                            {row.turnTraces.map((turn) => (
-                              <div key={turn.turnNumber} className="mt-3 space-y-2 border-t pt-2">
-                                <p className="font-medium">
-                                  {t(`Turn ${turn.turnNumber}`, `第 ${turn.turnNumber} 轮`)} ·{" "}
-                                  <span lang={row.locale}>{turn.userPrompt}</span>
-                                </p>
-                                <p
-                                  lang={turn.assistantResponse ? row.locale : locale}
-                                  className="whitespace-pre-wrap break-words"
-                                >
-                                  {turn.assistantResponse || t("No response", "无回答")}
-                                </p>
-                                {row.toolCalls
-                                  .filter((call) => call.turnNumber === turn.turnNumber)
-                                  .map((call, index) => (
-                                    <details key={index}>
-                                      <summary className="cursor-pointer">
-                                        {call.toolName} ·{" "}
-                                        {call.success
-                                          ? t("Succeeded", "成功")
-                                          : t("Failed", "失败")}
-                                      </summary>
-                                      <pre className="whitespace-pre-wrap break-all">
-                                        {JSON.stringify(
-                                          {
-                                            input: call.input,
-                                            output: call.output,
-                                            error: call.error,
-                                          },
-                                          null,
-                                          2,
-                                        )}
-                                      </pre>
-                                    </details>
-                                  ))}
-                              </div>
-                            ))}
-                          </details>
-                          {row.verifierReason ? (
-                            <div className="mt-2 text-xs leading-5 text-muted-foreground">
-                              {row.verifierReason}
-                            </div>
-                          ) : null}
-                          {row.metrics.evaluationExplanation ? (
-                            <div className="mt-2 text-xs leading-5 text-muted-foreground">
-                              <Badge variant="outline" className="mb-1 mr-2">
-                                {row.metrics.evaluationMethod === "llm_judge"
-                                  ? t("LLM judge", "模型裁判")
-                                  : t("Rules", "规则评分")}
-                              </Badge>
-                              <span lang={row.locale}>{row.metrics.evaluationExplanation}</span>
-                            </div>
-                          ) : null}
-                          {row.metrics.workflowFallbacks.length ? (
-                            <p>
-                              {t("Workflow fallback", "工作流回退")} ·{" "}
-                              {row.metrics.workflowFallbacks.join(", ")}
-                            </p>
-                          ) : null}
-                          {row.error ? (
-                            <div className="mt-2 rounded-md border border-destructive/20 bg-destructive/5 px-2.5 py-2 text-xs leading-5 text-destructive">
-                              {row.error}
-                            </div>
-                          ) : null}
-                        </TableCell>
-                        <TableCell>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("Task", "任务")}</TableHead>
+                    <TableHead>{t("Score", "得分")}</TableHead>
+                    <TableHead>{t("Reasoning", "推理质量")}</TableHead>
+                    <TableHead>{t("Constraints", "约束")}</TableHead>
+                    <TableHead>{t("Tools", "工具")}</TableHead>
+                    <TableHead>{t("Turns", "轮次")}</TableHead>
+                    <TableHead>{t("Latency", "时延")}</TableHead>
+                    <TableHead>{t("Time per turn", "每轮时延")}</TableHead>
+                    {!routedResult && <TableHead>{t("Context ratio", "上下文占比")}</TableHead>}
+                    <TableHead>{routedResult ? t("Large model use", "大模型介入率") : t("Verifier use", "校验介入率")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {result.results.map((row) => (
+                    <TableRow key={row.runId}>
+                      <TableCell className="min-w-72 max-w-md whitespace-normal [overflow-wrap:anywhere]">
+                        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                           <Badge variant="outline">
-                            {row.mode === "baseline"
-                              ? t("Single agent", "单代理")
-                              : t("Draft and verify", "草稿加校验")}
+                            {resultNames[row.mode]}
                           </Badge>
-                        </TableCell>
-                        <TableCell>{formatPercent(row.metrics.taskSuccessScore)}</TableCell>
-                        <TableCell>{formatPercent(row.metrics.reasoningQualityScore)}</TableCell>
-                        <TableCell>
-                          {formatPercent(row.metrics.constraintSatisfactionScore)}
-                        </TableCell>
-                        <TableCell>{formatPercent(row.metrics.toolUseScore)}</TableCell>
-                        <TableCell>{row.turnCount}</TableCell>
-                        <TableCell>{formatMs(row.metrics.latencyMs)}</TableCell>
-                        <TableCell>{formatMs(row.metrics.averageTurnLatencyMs)}</TableCell>
-                        <TableCell>
-                          {row.metrics.averageCompressionRatio == null
-                            ? "-"
-                            : formatPercent(row.metrics.averageCompressionRatio)}
-                        </TableCell>
-                        <TableCell>
-                          {row.metrics.verifierEscalationRate == null
-                            ? "-"
-                            : formatPercent(row.metrics.verifierEscalationRate)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {row.persisted ? (
-                            <Button asChild size="sm" variant="outline">
-                              <Link href={`/runs/${encodeURIComponent(row.runId)}`}>
-                                {t("Open", "查看")}
-                                <ArrowRight className="size-4" aria-hidden="true" />
-                              </Link>
-                            </Button>
-                          ) : (
-                            <span className="text-sm text-muted-foreground">
-                              {t("Unsaved", "未保存")}
-                            </span>
+                          {row.persisted && (
+                            <Link
+                              className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                              href={`/runs/${encodeURIComponent(row.runId)}`}
+                            >
+                              {t("Open run", "查看运行")}
+                              <ArrowRight className="size-3" aria-hidden />
+                            </Link>
                           )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              ) : null}
+                        </div>
+                        <div className="font-medium" lang={row.locale}>
+                          {row.taskTitle}
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          {row.status === "failed" && (
+                            <Badge variant="destructive">{t("Run failed", "运行失败")}</Badge>
+                          )}
+                          <Badge variant="outline">{formatCategory(row.category, locale)}</Badge>
+                          <Badge variant="secondary">
+                            {formatDifficulty(row.difficulty, locale)}
+                          </Badge>
+                        </div>
+                        <details className="mt-2 max-w-md whitespace-normal text-xs leading-5">
+                          <summary className="cursor-pointer">
+                            {t(
+                              `Conversation · ${countLabel(row.toolCallCount, "tool call")}, ${row.toolErrorCount} failed`,
+                              `对话详情 · 调用工具 ${row.toolCallCount} 次，失败 ${row.toolErrorCount} 次`,
+                            )}
+                          </summary>
+                          {row.turnTraces.map((turn) => (
+                            <div key={turn.turnNumber} className="mt-3 space-y-2 border-t pt-2">
+                              <p className="font-medium">
+                                {turn.status === "failed" && (
+                                  <Badge variant="destructive">{t("Failed", "失败")}</Badge>
+                                )}{" "}
+                                {t(`Turn ${turn.turnNumber}`, `第 ${turn.turnNumber} 轮`)} ·{" "}
+                                <span lang={row.locale}>{turn.userPrompt}</span>
+                              </p>
+                              <p className="text-muted-foreground">
+                                {formatMs(turn.latencyMs)} · {turn.totalTokens} {t("tokens", "Token")}
+                                {turn.routing && <>
+                                  {" · "}{turn.routing.route === "small"
+                                    ? turn.qualityCheck?.escalated ? t("Small model first", "先用小模型") : t("Small model direct", "小模型直答")
+                                    : turn.routing.route === "large"
+                                      ? turn.qualityCheck?.escalated ? t("Large model first", "先用大模型") : t("Large model direct", "大模型直答")
+                                      : t("Second pass", "二次校验")}
+                                  {" · "}<span lang={row.locale}>{turn.routing.reason}</span>
+                                </>}
+                                {turn.status === "succeeded" && !turn.qualityCheck?.escalated && (!turn.routing || turn.routing.route === "review") &&
+                                  row.mode === "draft_verifier" &&
+                                  turn.verifierEscalated != null && (
+                                    <>
+                                      {" · "}
+                                      {turn.verifierEscalated
+                                        ? turn.draftAccepted
+                                          ? t("Accepted after review", "校验后采纳")
+                                          : t("Rewritten after review", "校验后改写")
+                                        : t("Skipped review", "跳过校验")}
+                                    </>
+                                  )}
+                              </p>
+                              {turn.qualityCheck && <QualityCheck check={turn.qualityCheck} locale={locale} />}
+                              <p
+                                lang={turn.assistantResponse ? row.locale : locale}
+                                className="whitespace-pre-wrap break-words"
+                              >
+                                {turn.assistantResponse || t("No response", "无回答")}
+                              </p>
+                              {row.toolCalls
+                                .filter((call) => call.turnNumber === turn.turnNumber)
+                                .map((call, index) => (
+                                  <details key={index}>
+                                    <summary className="cursor-pointer">
+                                      {call.toolName} · {call.rejectedCandidate && t("Rejected candidate · ", "被替换的回答 · ")}
+                                      {call.success
+                                        ? t("Succeeded", "成功")
+                                        : t("Failed", "失败")}
+                                    </summary>
+                                    <pre className="whitespace-pre-wrap break-all">
+                                      {JSON.stringify(
+                                        {
+                                          input: call.input,
+                                          output: call.output,
+                                          error: call.error,
+                                        },
+                                        null,
+                                        2,
+                                      )}
+                                    </pre>
+                                  </details>
+                                ))}
+                            </div>
+                          ))}
+                        </details>
+                        {row.verifierReason ? (
+                          <div className="mt-2 text-xs leading-5 text-muted-foreground">
+                            {t("Final turn", "末轮")} · {row.verifierReason}
+                          </div>
+                        ) : null}
+                        {row.metrics.evaluationExplanation && !controlsFailed ? (
+                          <div className="mt-2 text-xs leading-5 text-muted-foreground">
+                            <Badge variant="outline" className="mb-1 mr-2">
+                              {row.metrics.evaluationMethod === "llm_judge"
+                                ? t("LLM judge", "模型裁判")
+                                : t("Rules", "规则评分")}
+                            </Badge>
+                            <span lang={row.locale}>{row.metrics.evaluationExplanation}</span>
+                          </div>
+                        ) : null}
+                        {row.metrics.workflowFallbacks.length ? (
+                          <p>
+                            {t("Workflow fallback", "工作流回退")} ·{" "}
+                            {row.metrics.workflowFallbacks.join(", ")}
+                          </p>
+                        ) : null}
+                        {row.error ? (
+                          <div className="mt-2 rounded-md border border-destructive/20 bg-destructive/5 px-2.5 py-2 text-xs leading-5 text-destructive">
+                            {row.error}
+                          </div>
+                        ) : null}
+                      </TableCell>
+                      {controlsFailed ? (
+                        <TableCell colSpan={4}>{t("Needs review", "待复核")}</TableCell>
+                      ) : (
+                        <>
+                          <TableCell>{formatPercent(row.metrics.taskSuccessScore)}</TableCell>
+                          <TableCell>{formatPercent(row.metrics.reasoningQualityScore)}</TableCell>
+                          <TableCell>{formatPercent(row.metrics.constraintSatisfactionScore)}</TableCell>
+                          <TableCell>{formatPercent(row.metrics.toolUseScore)}</TableCell>
+                        </>
+                      )}
+                      <TableCell>{row.turnCount}</TableCell>
+                      <TableCell>{formatMs(row.metrics.latencyMs)}</TableCell>
+                      <TableCell>{formatMs(row.metrics.averageTurnLatencyMs)}</TableCell>
+                      {!routedResult && <TableCell>{formatRate(row.metrics.averageCompressionRatio)}</TableCell>}
+                      <TableCell>{routedResult
+                        ? row.mode === "baseline" ? "—" : formatRate(routeBreakdown(row.turnTraces).largeRate)
+                        : formatRate(row.metrics.verifierEscalationRate)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </CardContent>
           </Card>
         </section>
@@ -1131,186 +1125,178 @@ export function BenchmarkRunner({
   );
 }
 
-function MetricCard({
-  icon: Icon,
-  label,
-  value,
-  hint,
-}: {
-  icon: typeof Gauge;
-  label: string;
-  value: string;
-  hint: string;
-}) {
+function WorkflowMetrics({ result }: { result: BenchmarkRunResponse }) {
+  const { t } = useLocale();
+  const { modelProfile, aggregates } = result;
+  const draft = aggregates.find((group) => group.mode === "draft_verifier");
+  const routed = result.routingPolicy === "difficulty";
+  const names = workflowNames(t, result.routingPolicy, result.qualityGate, result.capabilityRouting);
+  const turns = result.results.filter(row => row.mode === "draft_verifier").flatMap(row => row.turnTraces);
+  const routes = routed ? routeBreakdown(turns) : undefined;
+  const checks = turns.flatMap(turn => turn.qualityCheck ?? []);
+  const retries = checks.filter(check => check.escalated);
+  const score = (value: number) => result.controls?.passed === false ? "—" : formatPercent(value);
+  const metrics: [string, (group: BenchmarkRunResponse["aggregates"][number]) => string | number][] = [
+    [t("Runs", "运行次数"), (group) => group.runCount],
+    [t("Mean score", "平均得分"), (group) => score(group.averageTaskSuccessScore)],
+    [t("Mean latency", "平均总时延"), (group) => formatMs(group.averageLatencyMs)],
+    [t("Mean cost per run", "平均费用"), (group) => group.averageEstimatedCostUsd === null
+      ? t("Unpriced", "未定价") : compactCurrency.format(group.averageEstimatedCostUsd)],
+    [t("Latency per turn", "每轮时延"), (group) => formatMs(group.averageTurnLatencyMs)],
+    [t("Tokens per turn", "每轮 Token 数"), (group) => group.averageTurnTokens],
+    [t("Reasoning", "推理质量"), (group) => score(group.averageReasoningQualityScore)],
+    [t("Constraints met", "约束满足度"), (group) => score(group.averageConstraintSatisfactionScore)],
+    [t("Tool use", "工具使用"), (group) => score(group.averageToolUseScore)],
+    [t("Tool error rate", "工具错误率"), (group) => formatPercent(group.averageToolErrorRate)],
+  ];
   return (
-    <Card size="sm" className="bg-card/85 shadow-sm">
-      <CardContent className="grid gap-4">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            {label}
-          </span>
-          <span className="flex size-9 items-center justify-center rounded-lg border border-primary/15 bg-primary/8 text-primary">
-            <Icon className="size-4" aria-hidden="true" />
-          </span>
-        </div>
-        <div>
-          <div className="text-3xl font-semibold tracking-normal">{value}</div>
-          <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
-        </div>
-      </CardContent>
-    </Card>
+    <>
+      <table className={styles.workflowMetrics}>
+        <thead>
+          <tr>
+            <th scope="col">{t("Metric", "指标")}</th>
+            {aggregates.map(({ mode }) => (
+              <th scope="col" key={mode}>
+                {names[mode]}
+                <small>
+                  {mode === "baseline"
+                    ? modelProfile.baseline
+                    : routed ? `${modelProfile.draft} / ${modelProfile.verifier}`
+                    : `${modelProfile.draft} → ${modelProfile.verifier}`}
+                </small>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {metrics.map(([label, value]) => (
+            <tr key={label}>
+              <th scope="row">{label}</th>
+              {aggregates.map((group) => <td key={group.mode}>{value(group)}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {routes && (
+        <>
+          <dl className={styles.draftMetrics}>
+            <div><dt>{result.qualityGate ? t("Small model first", "先用小模型") : t("Small model direct", "小模型直答")}</dt><dd>{routes.small}</dd></div>
+            <div><dt>{result.capabilityRouting ? t("Large model first", "先用大模型") : t("Large model direct", "大模型直答")}</dt><dd>{routes.large}</dd></div>
+            {result.capabilityRouting
+              ? <div><dt>{t("Final answers flagged", "最终回答仍有风险")}</dt><dd>{checks.filter(c => c.finalReasons?.length).length}</dd></div>
+              : <div><dt>{t("Second pass", "二次校验")}</dt><dd>{routes.review}</dd></div>}
+            <div><dt>{t("Large model use", "大模型介入率")}</dt><dd>{formatRate(routes.largeRate)}</dd></div>
+          </dl>
+          {result.qualityGate && <dl className={styles.draftMetrics}>
+            <div><dt>{result.capabilityRouting ? t("Initial checks", "首答质检") : t("Quality checks", "质量检查")}</dt><dd>{checks.length}</dd></div>
+            <div><dt>{t("Large-model retries", "大模型重答")}</dt><dd>{retries.length}</dd></div>
+            <div><dt>{t("Rejected candidate time", "被替换回答总耗时")}</dt><dd>{formatMs(Math.round(retries.reduce((sum, r) => sum + r.candidateMs, 0)))}</dd></div>
+            <div><dt>{t("Retry time", "重答总耗时")}</dt><dd>{formatMs(Math.round(retries.reduce((sum, r) => sum + r.rescueMs, 0)))}</dd></div>
+          </dl>}
+          <p className="text-xs leading-5 text-muted-foreground">
+            {result.capabilityRouting ? t(
+              "The first row counts initial assignments. Each turn counts once for large-model use. Total latency includes generation, both checks and any retries.",
+              "首行按初始分配统计。每轮最多计一次大模型介入。总耗时包含首答、质检、重答和复检。",
+            ) : result.qualityGate ? t(
+              "Initial routes are shown above. Turn totals include rejected candidates, checks and retries. Large-model use counts each turn once.",
+              "首行展示初始路由。每轮总耗时包含候选回答、质检与重答。大模型介入率每轮最多计一次。",
+            ) : t("Counts cover routed turns. Large model use includes direct answers, reviews and rewrites, counted once per turn.",
+              "以上按实验组轮次统计。大模型直答、校验和改写均计入介入率，每轮最多计一次。")}
+            {result.routerVersion && ` · ${result.routerVersion}`}
+          </p>
+        </>
+      )}
+      {draft && !routed && (
+        <>
+          <dl className={styles.draftMetrics}>
+            {([
+              [t("Verifier use", "校验介入率"), draft.verifierEscalationRate],
+              [t("Draft acceptance", "草稿采纳率"), draft.draftAcceptanceRate],
+              [t("Draft context", "草稿上下文占比"), draft.averageCompressionRatio],
+              [t("Mean confidence", "平均置信度"), draft.averageConfidenceScore],
+            ] as const).map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value == null ? "—" : formatPercent(value)}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="text-xs leading-5 text-muted-foreground">
+            {t(
+              "Draft acceptance includes drafts approved after review. Context is measured against the full history and can exceed 100%.",
+              "草稿采纳率含校验后采纳的轮次。草稿上下文占比以完整对话历史为分母，可能超过 100%。",
+            )}
+          </p>
+        </>
+      )}
+    </>
   );
 }
 
-function AggregateRow({ label, value }: { label: string; value: string }) {
+function ElapsedTime() {
+  const { t } = useLocale();
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const startedAt = performance.now();
+    const timer = setInterval(() => setSeconds(Math.floor((performance.now() - startedAt) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="font-medium">{value}</span>
-    </div>
+    <p className="text-sm leading-6 text-muted-foreground">
+      <span role="timer">{t(`${seconds}s elapsed`, `已等待 ${seconds} 秒`)}</span> ·{" "}
+      {t(
+        "Keep this page open. Results arrive together when the batch finishes.",
+        "请保持页面打开。所有任务结束后会一起显示结果。",
+      )}
+    </p>
   );
 }
 
-function AggregateLoading() {
+function CopyTaskLink({ ids }: { ids: string[] }) {
+  const { t } = useLocale();
+  const [copied, setCopied] = useState(false);
+  const [manualLink, setManualLink] = useState("");
+  async function copy() {
+    const url = new URL("/benchmark", window.location.origin);
+    url.searchParams.set("tasks", ids.join(","));
+    try {
+      await navigator.clipboard.writeText(url.href);
+      setCopied(true);
+      setManualLink("");
+    } catch {
+      setCopied(false);
+      setManualLink(url.href);
+    }
+  }
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <Skeleton className="h-64 w-full rounded-lg" />
-      <Skeleton className="h-64 w-full rounded-lg" />
-    </div>
+    <>
+      <Button type="button" variant="outline" size="sm" onClick={copy}>
+        <Link2 aria-hidden />
+        {copied ? t("Task link copied", "选题链接已复制") : t("Copy task link", "复制选题链接")}
+      </Button>
+      {manualLink && (
+        <input
+          readOnly
+          value={manualLink}
+          aria-label={t("Copy this task link", "复制此选题链接")}
+          onFocus={(event) => event.currentTarget.select()}
+          className="mt-2 w-full rounded border bg-background p-2"
+        />
+      )}
+    </>
   );
 }
 
-function ResultsLoading() {
-  return (
-    <div className="grid gap-3">
-      <Skeleton className="h-12 w-full rounded-lg" />
-      <Skeleton className="h-12 w-full rounded-lg" />
-      <Skeleton className="h-12 w-full rounded-lg" />
-    </div>
+function downloadReport(result: BenchmarkRunResponse) {
+  const report = buildTraceReport(result);
+  const link = document.createElement("a");
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }),
   );
-}
-
-function buildSummaryStats(result: BenchmarkRunResponse | null) {
-  if (!result || result.results.length === 0) {
-    return {
-      averageSuccess: "-",
-      averageLatency: "-",
-      averageCost: "-",
-      draftAcceptance: "-",
-      averageCompression: "-",
-      averageEscalation: "-",
-    };
-  }
-
-  const averageSuccess =
-    result.results.reduce((sum, row) => sum + row.metrics.taskSuccessScore, 0) /
-    result.results.length;
-  const averageLatency =
-    result.results.reduce((sum, row) => sum + row.metrics.latencyMs, 0) / result.results.length;
-  const averageCost =
-    result.results.reduce((sum, row) => sum + row.metrics.estimatedCostUsd, 0) /
-    result.results.length;
-  const spec = result.aggregates.find((row) => row.mode === "draft_verifier");
-  return {
-    averageSuccess: formatPercent(averageSuccess),
-    averageLatency: formatMs(Math.round(averageLatency)),
-    averageCost: compactCurrency.format(averageCost),
-    draftAcceptance:
-      spec?.draftAcceptanceRate == null ? "-" : formatPercent(spec.draftAcceptanceRate),
-    averageCompression:
-      spec?.averageCompressionRatio == null ? "-" : formatPercent(spec.averageCompressionRatio),
-    averageEscalation:
-      spec?.verifierEscalationRate == null ? "-" : formatPercent(spec.verifierEscalationRate),
-  };
-}
-
-function buildHeadToHeadSummary(result: BenchmarkRunResponse | null, locale: Locale) {
-  const t = translate(locale);
-  if (!result) {
-    return null;
-  }
-
-  const baseline = result.aggregates.find((aggregate) => aggregate.mode === "baseline");
-  const spec = result.aggregates.find((aggregate) => aggregate.mode === "draft_verifier");
-
-  if (
-    !baseline ||
-    !spec ||
-    result.provider === "lab_sim" ||
-    result.results.some((row) => row.status !== "succeeded" || row.metrics.evaluationFallback)
-  ) {
-    return null;
-  }
-
-  const latencyDelta = relativeDelta(baseline.averageLatencyMs, spec.averageLatencyMs);
-  const successDelta = relativeGain(baseline.averageTaskSuccessScore, spec.averageTaskSuccessScore);
-
-  const speedLine =
-    latencyDelta == null
-      ? t("There is not enough latency data for a comparison.", "时延数据不足，暂时无法比较。")
-      : latencyDelta > 0.03
-        ? t(
-            `Draft and verify took ${formatSignedDelta(latencyDelta)} less time on average than the single agent.`,
-            `与单代理相比，草稿加校验的平均时延降低了 ${formatSignedDelta(latencyDelta)}。`,
-          )
-        : latencyDelta < -0.03
-          ? t(
-              `Draft and verify took ${formatSignedDelta(latencyDelta)} more time on average than the single agent.`,
-              `与单代理相比，草稿加校验的平均时延增加了 ${formatSignedDelta(latencyDelta)}。`,
-            )
-          : t("Average latency was similar for both workflows.", "两种工作流的平均时延接近。");
-
-  const qualityLine =
-    successDelta == null
-      ? t("There are too few scores for a comparison.", "得分数据不足，暂时无法比较。")
-      : successDelta > 0.03
-        ? t(
-            `Draft and verify scored ${formatSignedDelta(successDelta)} higher on average than the single agent.`,
-            `草稿加校验的平均得分比单代理高 ${formatSignedDelta(successDelta)}。`,
-          )
-        : successDelta < -0.03
-          ? t(
-              `Draft and verify scored ${formatSignedDelta(successDelta)} lower on average than the single agent.`,
-              `草稿加校验的平均得分比单代理低 ${formatSignedDelta(successDelta)}。`,
-            )
-          : t("Both workflows had similar average scores.", "两种工作流的平均得分接近。");
-
-  const compressionLine =
-    spec.averageCompressionRatio == null
-      ? t("The context ratio was unavailable.", "缺少上下文占比数据。")
-      : t(
-          `Draft context averaged ${formatPercent(spec.averageCompressionRatio)} of the full history.`,
-          `草稿上下文平均占完整历史的 ${formatPercent(spec.averageCompressionRatio)}。`,
-        );
-  const reviewLine =
-    spec.verifierEscalationRate == null
-      ? ""
-      : t(
-          `Verifier use was about ${formatPercent(spec.verifierEscalationRate)}.`,
-          `校验介入率约为 ${formatPercent(spec.verifierEscalationRate)}。`,
-        );
-
-  return `${speedLine} ${qualityLine} ${compressionLine} ${reviewLine}`.trim();
-}
-
-function relativeDelta(baseline: number, candidate: number) {
-  if (!Number.isFinite(baseline) || baseline <= 0 || !Number.isFinite(candidate)) {
-    return null;
-  }
-
-  return (baseline - candidate) / baseline;
-}
-
-function relativeGain(baseline: number, candidate: number) {
-  if (!Number.isFinite(baseline) || baseline <= 0 || !Number.isFinite(candidate)) {
-    return null;
-  }
-
-  return (candidate - baseline) / baseline;
-}
-
-function formatSignedDelta(value: number) {
-  return `${Math.round(Math.abs(value) * 100)}%`;
+  link.href = url;
+  link.download = `specagent-traces-${result.benchmarkId}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function formatDifficulty(difficulty: BenchmarkTaskDefinition["difficulty"], locale: Locale) {
@@ -1325,7 +1311,11 @@ function formatDifficulty(difficulty: BenchmarkTaskDefinition["difficulty"], loc
 }
 
 function formatPercent(value: number) {
-  return `${Math.round(value * 100)}%`;
+  return `${Math.round(value * 1000) / 10}%`;
+}
+
+function formatRate(value: number | null) {
+  return value == null ? "—" : formatPercent(value);
 }
 
 function formatMs(value: number) {

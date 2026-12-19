@@ -13,6 +13,7 @@
     "test": "tsx --test tests/*.test.ts",
     "eval": "tsx scripts/run-assessment.ts",
     "verify:spec-workflow": "tsx scripts/verify-spec-workflow.ts",
+    "eval:live": "tsx scripts/run-live-workflow.ts",
     "prisma:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",

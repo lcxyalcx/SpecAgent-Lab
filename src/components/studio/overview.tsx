@@ -2,9 +2,16 @@ import { useLocale } from "@/components/locale";
 import { studioLabels } from "./labels";
 import { useMemo, useState } from "react";
 import { ArrowRight, ArrowUpRight, GitCompareArrows, ChevronRight } from "lucide-react";
-import { compare, plannedTurns, summarize } from "@/lib/assessment/stats";
+import {
+  compare,
+  passedTrial,
+  plannedTurns,
+  summarize,
+  trialsByCase,
+  uniqueTrials,
+} from "@/lib/assessment/stats";
 import type { Arm, Experiment, Issue, Summary } from "@/lib/assessment/types";
-import { pairFor, pct, primaryIssue, time, usd, type Pair, type ViewData } from "./labels";
+import { firstIssueTurn, pairFor, pct, primaryIssue, time, usd, type Pair, type ViewData } from "./labels";
 import { Action, Panel, Pick, Tag } from "./ui";
 
 function Metrics({ summary, baseline }: { summary: Summary; baseline?: Summary }) {
@@ -15,18 +22,18 @@ function Metrics({ summary, baseline }: { summary: Summary; baseline?: Summary }
     {
       label: tr("Task pass rate", "任务通过率"),
       value: pct(summary.passRate),
-      detail: baseline ? (
+      detail: baseline?.passRate != null && summary.passRate != null ? (
         <span className={summary.passRate >= baseline.passRate ? "ev-up" : "ev-down"}>
           {pp(summary.passRate - baseline.passRate)}{" "}
           <span className="ev-muted">{tr("vs. baseline", "相比基线")}</span>
         </span>
       ) : (
-        summary.passed + " / " + summary.total + " passed"
+        summary.passed + " / " + summary.total + tr(" passed", " 道通过")
       ),
     },
     {
       label: tr("Failed runs", "失败次数"),
-      value: summary.total - summary.passed,
+      value: summary.total - summary.missing - summary.passed,
       detail:
         tr("Out of ", "共 ") +
         countLabel(summary.total, "run") +
@@ -62,27 +69,45 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
 
   const [mode, setMode] = useState("cumulative");
   const [hover, setHover] = useState<number | null>(null);
-  const count = Math.max(0, ...exp.trials.map(plannedTurns));
+  const groups = [pair.base, pair.candidate]
+    .filter((arm): arm is Arm => !!arm)
+    .map((arm) => ({ arm, runs: trialsByCase(exp, arm.id) }));
+  const tasks = [...groups[0].runs.values()];
+  const count = Math.max(0, ...tasks.map(plannedTurns));
+  const aligned = groups.every(
+    ({ runs }) =>
+      runs.size === exp.caseIds.length &&
+      tasks.every((t) => plannedTurns(t) === plannedTurns(runs.get(t.caseId)!)),
+  );
+  if (!count || !aligned)
+    return (
+      <Panel title={tr("Pass rate by turn", "各轮通过率")}>
+        <p className="ev-pad ev-muted">
+          {tr(
+            "Turn rates are unavailable. Check for missing or duplicate runs and mismatched turn counts.",
+            "暂时无法计算各轮通过率，请检查运行记录是否缺失、重复或轮数不一致。",
+          )}
+        </p>
+      </Panel>
+    );
   const rounds = Array.from({ length: count }, (_, i) => i);
   const spacing = 100 / Math.max(count - 1, 1);
-  const series = [pair.base, pair.candidate]
-    .filter((arm): arm is Arm => !!arm)
-    .map((arm) => {
-      const trials = exp.trials.filter((t) => t.armId === arm.id);
-      return {
-        arm,
-        candidate: arm === pair.candidate,
-        values: rounds.map((i) => {
-          const assigned = trials.filter((t) => plannedTurns(t) > i);
-          const passed = assigned.filter(
-            (t) =>
-              t.turns[i]?.grade.pass &&
-              (mode === "round" || t.turns.slice(0, i).every((s) => s.grade.pass)),
-          );
-          return passed.length / assigned.length;
-        }),
-      };
-    });
+  const series = groups.map(({ arm, runs }) => {
+    const trials = [...runs.values()];
+    return {
+      arm,
+      candidate: arm === pair.candidate,
+      values: rounds.map((i) => {
+        const assigned = trials.filter((t) => plannedTurns(t) > i);
+        const passed = assigned.filter(
+          (t) =>
+            t.turns[i]?.grade.pass &&
+            (mode === "round" || t.turns.slice(0, i).every((s) => s.grade.pass)),
+        );
+        return passed.length / assigned.length;
+      }),
+    };
+  });
   const min = Math.min(...series.flatMap((s) => s.values));
   const step = Math.max(0.1, Math.ceil((1 - min) * 5) / 20);
   const y = (value: number) => ((1 - value) / (4 * step)) * 100;
@@ -205,7 +230,10 @@ function Errors({ exp, inspect }: Pick<ViewData, "exp" | "inspect">) {
 
   const [focus, setFocus] = useState<Issue | null>(null);
   const counts = new Map<Issue, number>();
-  for (const trial of exp.trials.filter((t) => !t.pass)) {
+  const trials = uniqueTrials(exp);
+  const passed = trials.filter(passedTrial);
+  const searchIssues = passed.filter((t) => firstIssueTurn(t, "wrong_query")).length;
+  for (const trial of trials.filter((t) => !passedTrial(t))) {
     const issue = primaryIssue(trial);
     if (issue) counts.set(issue, (counts.get(issue) ?? 0) + 1);
   }
@@ -227,7 +255,10 @@ function Errors({ exp, inspect }: Pick<ViewData, "exp" | "inspect">) {
       }
     >
       <div className="ev-sub">
-        {tr("First failure in each run, across all groups.", "汇总所有组，每次运行只计首次失败。")}
+        {tr(
+          "First failed answer or execution error per run, across all groups.",
+          "汇总所有组，每次运行只计首次回答错误或执行异常。",
+        )}
       </div>
       <div className="ev-breakdown">
         <div
@@ -247,16 +278,27 @@ function Errors({ exp, inspect }: Pick<ViewData, "exp" | "inspect">) {
               onMouseLeave={() => setFocus(null)}
               onFocus={() => setFocus(issue)}
               onBlur={() => setFocus(null)}
-              onClick={() => inspect({ issue })}
+              onClick={() => inspect({ firstFailure: issue })}
             >
               <i style={{ background: palette[i] }} />
               {issueLabels[issue]}
               <b>{n}</b>
             </button>
           ))}
-          {!total && <span>{tr("Every run passed", "全部通过")}</span>}
+          {!total && <span>{tr("No failures recorded", "暂无失败记录")}</span>}
         </div>
       </div>
+      {searchIssues > 0 && (
+        <div className="ev-foot">
+          <button className="ev-link" onClick={() => inspect({ status: "passed", issue: "wrong_query" })}>
+            {tr(
+              `${searchIssues} of ${passed.length} passing runs had search errors`,
+              `${passed.length} 次通过的运行中，有 ${searchIssues} 次检索条件有误`,
+            )}
+            <ArrowRight size={13} />
+          </button>
+        </div>
+      )}
     </Panel>
   );
 }
@@ -273,8 +315,9 @@ function Scout({
     () => (base ? compare(exp, base.id, candidate.id) : null),
     [exp, base, candidate],
   );
-  const trials = exp.trials.filter((t) => t.armId === candidate.id);
-  const failure = trials.find((t) => !t.pass);
+  const trials = [...trialsByCase(exp, candidate.id).values()];
+  if (!trials.length) return null;
+  const failure = trials.find((t) => !passedTrial(t));
   const eligible = comparison?.regressed ?? [];
   const regression = eligible.length > 0 && comparison?.total === exp.caseIds.length;
   const label = regression
@@ -291,7 +334,7 @@ function Scout({
         inspect({
           armId: candidate.id,
           caseId: regression ? eligible[0] : (failure?.caseId ?? trials[0]?.caseId),
-          all: !failure,
+          status: failure ? "failed" : "all",
         })
       }
     >
@@ -316,6 +359,7 @@ export function Overview({ exp, pair, setPair, inspect }: ViewData) {
         <div className="ev-intro-copy">
           <div className="ev-kicker">
             <span>{exp.provider === "lab_sim" ? "Lab Sim" : tr("Live API", "在线模型")}</span>
+              {exp.id.startsWith("demo") && tr("Sample · ", "示例 · ")}
             {splits[exp.split]} · {countLabel(exp.caseIds.length, "task")} ·{" "}
             {countLabel(exp.arms.length, "group")}
             {!exp.id.startsWith("demo") && (
@@ -397,13 +441,20 @@ export function Overview({ exp, pair, setPair, inspect }: ViewData) {
                     </td>
                     <td>{strategies[arm.strategy]}</td>
                     <td>
-                      <span className="ev-meter">
-                        <i style={{ width: pct(s.passRate) }} />
-                      </span>
+                      {s.passRate != null && (
+                        <span className="ev-meter">
+                          <i style={{ width: pct(s.passRate) }} />
+                        </span>
+                      )}
                       {pct(s.passRate)}
                     </td>
                     <td>
                       {s.passed} / {s.total}
+                      {s.missing > 0 && (
+                        <small className="ev-down">
+                          {tr(`${s.missing} missing or duplicated`, `${s.missing} 条缺失或重复`)}
+                        </small>
+                      )}
                     </td>
                     <td>{time(s.p95)}</td>
                     <td>
@@ -413,7 +464,7 @@ export function Overview({ exp, pair, setPair, inspect }: ViewData) {
                     </td>
                     <td>
                       <button className="ev-link" onClick={() => inspect({ armId: arm.id })}>
-                        {s.total - s.passed} <ChevronRight size={13} />
+                        {s.total - s.missing - s.passed} <ChevronRight size={13} />
                       </button>
                     </td>
                   </tr>

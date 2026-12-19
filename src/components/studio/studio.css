@@ -337,18 +337,6 @@
   color: #292621;
   font-weight: 600;
 }
-.ev .ev-legacy {
-  margin: 2px 0 10px 29px;
-  gap: 1px;
-}
-.ev .ev-legacy a {
-  font-size: 13px;
-  justify-content: space-between;
-  padding: 7px 13px;
-}
-.ev .ev-legacy svg {
-  color: #88837c;
-}
 .ev .ev-settings {
   margin-top: auto;
   padding: 14px 0;
@@ -1106,35 +1094,6 @@
   }
 }
 
-.ev .ev-archive {
-  margin-block: 21px;
-  padding-top: 15px;
-  border-top: 1px solid var(--line);
-}
-.ev .ev-archive summary {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  padding: 11px 12px;
-  border-radius: 7px;
-  color: #514d46;
-  font-size: 14px;
-  list-style: none;
-}
-.ev .ev-archive summary::-webkit-details-marker {
-  display: none;
-}
-.ev .ev-archive summary:hover {
-  background: #eae7df;
-}
-.ev-archive summary svg:last-child {
-  margin-left: auto;
-  transition: transform 0.2s;
-}
-.ev-archive[open] summary svg:last-child {
-  transform: rotate(180deg);
-}
 .ev .ev-collapse,
 .ev .ev-export {
   color: #544e47;
@@ -1159,8 +1118,7 @@
 .ev .ev-btn.ev-primary:active:not(:disabled) {
   transform: translateY(1px);
 }
-.ev .ev-nav a:focus-visible,
-.ev .ev-archive summary:focus-visible {
+.ev .ev-nav a:focus-visible {
   outline: 2px solid #b36b52;
 }
 @media (min-width: 981px) {

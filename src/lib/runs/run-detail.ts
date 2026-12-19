@@ -1,5 +1,6 @@
 import { translate, type Locale } from "@/lib/locale";
 import { getBenchmarkTasks } from "@/lib/benchmark/tasks";
+import { finalRoute, readQualityCheck, readRoutingPolicy, readTurnRouting, routeCounts, workflowNames } from "@/lib/dashboard/routing";
 import type { AgentMode, RunStatus, ToolCallStatus } from "@prisma/client";
 
 export function formatDecision(value: string, locale: Locale) {
@@ -18,14 +19,17 @@ function formatTaskTitle(value: string | undefined, locale: Locale) {
 }
 
 // Only translate known system labels and task titles. Saved prompts and responses remain verbatim.
-export function formatRunName(value: string, locale: Locale) {
+export function formatRunName(value: string, locale: Locale, policy?: "difficulty", qualityGate?: boolean, capabilityRouting?: boolean) {
   const t = translate(locale);
-  const single = t("Single agent", "单代理");
-  const draft = t("Draft and verify", "草稿加校验");
+  const { baseline: single, draft_verifier: draft } = workflowNames(t, policy, qualityGate, capabilityRouting);
   if (value === "Playground baseline run") return t("Playground · Single agent", "试用台 · 单代理");
   if (value === "Playground draft-verifier run") return t("Playground · Draft and verify", "试用台 · 草稿加校验");
   return value.split(" · ").map((part) => {
     if (["Playground", "试用台"].includes(part)) return t("Playground", "试用台");
+    if (["Single model", "单模型"].includes(part)) return t("Single model", "单模型");
+    if (["Capability routing", "胜任判断与双模型质检"].includes(part)) return t("Capability routing", "胜任判断与双模型质检");
+    if (["Quality-gated routing", "质检动态路由"].includes(part)) return t("Quality-gated routing", "质检动态路由");
+    if (["Difficulty routing", "按难度路由"].includes(part)) return policy ? draft : t("Difficulty routing", "按难度路由");
     if (["baseline", "Single agent", "单代理"].includes(part)) return single;
     if (["draft_verifier", "draft-verifier", "Draft + verify", "Draft and verify", "草稿加校验"].includes(part)) return draft;
     return formatTaskTitle(part, locale);
@@ -65,19 +69,79 @@ export type TurnTraceView = {
   turnNumber: number;
   userPrompt: string;
   assistantResponse: string;
-  status: "succeeded" | "failed";
+  status: "succeeded" | "failed" | "unknown";
   latencyMs: number;
   toolCallCount: number;
   toolErrorCount: number;
   inputTokens: number;
   outputTokens: number;
   totalTokens: number;
-  estimatedCostUsd: number;
+  estimatedCostUsd: number | null;
   draftAccepted: boolean | null;
   verifierDecision: string | null;
+  verifierEscalated: boolean | null;
+  routing?: ReturnType<typeof readTurnRouting>;
+  qualityCheck?: ReturnType<typeof readQualityCheck>;
+  fallbacks: string[];
   confidenceScore: number | null;
   context: RuntimeContextView;
 };
+
+export function formatTurnRoute(trace: TurnTraceView, locale: Locale) {
+  const t = translate(locale);
+  if (trace.status === "failed") {
+    if (trace.qualityCheck?.escalated) return t("Large-model retry failed", "大模型重答失败");
+    if (trace.routing?.route === "small") return t("Small model failed", "小模型直答失败");
+    if (trace.routing?.route === "large") return t("Large model failed", "大模型直答失败");
+    if (trace.routing?.route === "review") return t("Review path failed", "二次校验路径失败");
+    return trace.verifierEscalated
+      ? t("Failed during review or rewrite", "送审后失败")
+      : t("Turn failed", "本轮失败");
+  }
+  if (trace.status === "unknown") return t("Status unknown", "状态不明");
+  if (trace.qualityCheck?.escalated && trace.routing?.route === "large") {
+    return t("Large model → check → large model", "大模型 → 质检 → 大模型重答");
+  }
+  if (trace.qualityCheck?.escalated) return trace.routing?.route === "review"
+    ? t("Review → check → large model", "二次校验 → 质检 → 大模型重答")
+    : t("Small model → check → large model", "小模型 → 质检 → 大模型重答");
+  if (trace.routing?.route === "small") return t("Small model directly", "小模型直答");
+  if (trace.routing?.route === "large") return t("Large model directly", "大模型直答");
+  if (trace.routing?.route === "review") {
+    if (trace.fallbacks.includes("review_rewrite")) return t("Review failed · rewritten", "校验失败后改写");
+    if (trace.draftAccepted) return t("Second pass · accepted", "二次校验 · 采纳");
+    if (trace.draftAccepted === false) return t("Second pass · rewritten", "二次校验 · 改写");
+    return t("Second-pass review", "二次校验");
+  }
+  if (trace.verifierEscalated === false && trace.draftAccepted) {
+    return t("Accepted without review", "免审采纳");
+  }
+  if (trace.verifierEscalated) {
+    if (trace.fallbacks.includes("review_rewrite")) return t("Review failed · rewritten", "校验失败后改写");
+    if (trace.draftAccepted) return t("Accepted after review", "送审后采纳");
+    if (trace.draftAccepted === false) return t("Rewritten after review", "送审后改写");
+    return t("Sent for review", "已送审");
+  }
+  // A legacy acceptance flag alone cannot distinguish the two acceptance paths.
+  if (trace.draftAccepted === true) return t("Accepted · review unknown", "已采纳，送审情况不明");
+  if (trace.draftAccepted === false) return t("Draft not accepted", "未采纳草稿");
+  return trace.verifierDecision ? formatDecision(trace.verifierDecision, locale) : "—";
+}
+
+export function formatFallback(code: string, locale: Locale) {
+  const t = translate(locale);
+  switch (code) {
+    case "draft_json": return t("Retried the draft as JSON", "改用 JSON 重新起草");
+    case "draft_text": return t("Retried the draft as plain text", "改用纯文本重新起草");
+    case "review_json": return t("Retried the review as JSON", "改用 JSON 重新校验");
+    case "review_rewrite": return t("Review failed, requested a rewrite", "校验失败，转为改写");
+    case "local_provider": return t("Lab Sim uses rule-based scoring", "Lab Sim 使用规则评分");
+    case "missing_credentials": return t("Missing judge credentials", "缺少裁判模型密钥");
+    case "invalid_response": return t("Invalid judge response", "裁判返回的评分格式无效");
+    case "request_failed": return t("Judge request failed", "裁判请求失败");
+    default: return code;
+  }
+}
 
 export type DraftVerifierView = {
   draftAnswer: string;
@@ -93,7 +157,9 @@ export type DraftVerifierView = {
 
 export type ToolCallView = {
   id: string;
+  rejectedCandidate?: boolean;
   sequence: number;
+  turnNumber: number | null;
   toolName: string;
   status: ToolCallStatus;
   latencyMs: number | null;
@@ -108,6 +174,11 @@ export type RunDetailViewModel = {
   status: RunStatus;
   createdAt: string;
   workflowMode: WorkflowMode;
+  routingPolicy?: "difficulty";
+  qualityGate?: boolean;
+  capabilityRouting?: boolean;
+  routerVersion?: string;
+  routingSummary?: ReturnType<typeof routeCounts>;
   modeLabel: string;
   agentMode: AgentMode;
   modelsLabel: string;
@@ -119,10 +190,15 @@ export type RunDetailViewModel = {
   };
   benchmarkMeta: {
     benchmarkId?: string;
+    taskId?: string;
+    provider?: string;
+    locale?: Locale;
     taskTitle?: string;
     category?: string;
     difficulty?: string | number;
   };
+  dashboardHref: string;
+  rerunHref: string | null;
   userPrompt: string | null;
   systemPrompt: string | null;
   enabledTools: unknown;
@@ -138,6 +214,10 @@ export type RunDetailViewModel = {
   toolCallCount: number;
   toolErrorCount: number;
   evaluationMethod: string | null;
+  evaluationFallback: string | null;
+  judgeControlsFailed?: boolean;
+  judgeModel: string | null;
+  workflowFallbacks: string[];
   evaluationExplanation: string | null;
   reasoningQualityScore: number | null;
   constraintSatisfactionScore: number | null;
@@ -154,14 +234,18 @@ export type RunDetailViewModel = {
   verifierEscalationRate: number | null;
 };
 
+function firstString(...candidates: unknown[]) {
+  return candidates.find((value): value is string => typeof value === "string" && Boolean(value.trim()));
+}
+
 function firstNumber(...candidates: unknown[]): number | null {
   for (const value of candidates) {
-    if (typeof value === "number" && !Number.isNaN(value)) {
+    if (typeof value === "number" && Number.isFinite(value)) {
       return value;
     }
     if (typeof value === "string" && value.trim() !== "") {
       const n = Number(value);
-      if (!Number.isNaN(n)) {
+      if (Number.isFinite(n)) {
         return n;
       }
     }
@@ -200,13 +284,14 @@ function normalizeDifficulty(value: unknown): string | number | undefined {
   return undefined;
 }
 
-function modeLabel(workflow: WorkflowMode, inputMode: string | undefined, locale: Locale) {
+function modeLabel(workflow: WorkflowMode, inputMode: string | undefined, locale: Locale, policy?: "difficulty", qualityGate?: boolean, capabilityRouting?: boolean) {
   const t = translate(locale);
+  const names = workflowNames(t, policy, qualityGate, capabilityRouting);
   if (inputMode === "baseline" || workflow === "baseline") {
-    return t("Single agent", "单代理");
+    return names.baseline;
   }
   if (inputMode === "draft_verifier" || workflow === "draft_verifier") {
-    return t("Draft and verify", "草稿加校验");
+    return names.draft_verifier;
   }
   return t("Other", "其他");
 }
@@ -239,7 +324,7 @@ function parseTurnTrace(value: unknown, index: number): TurnTraceView | null {
   const status =
     record.status === "failed" || record.status === "succeeded"
       ? record.status
-      : "succeeded";
+      : "unknown";
 
   return {
     turnNumber,
@@ -253,11 +338,16 @@ function parseTurnTrace(value: unknown, index: number): TurnTraceView | null {
     inputTokens: firstNumber(record.inputTokens) ?? 0,
     outputTokens: firstNumber(record.outputTokens) ?? 0,
     totalTokens: firstNumber(record.totalTokens) ?? 0,
-    estimatedCostUsd: firstNumber(record.estimatedCostUsd) ?? 0,
+    estimatedCostUsd: firstNumber(record.estimatedCostUsd),
     draftAccepted:
       typeof record.draftAccepted === "boolean" ? record.draftAccepted : null,
     verifierDecision:
       typeof record.verifierDecision === "string" ? record.verifierDecision : null,
+    verifierEscalated:
+      typeof record.verifierEscalated === "boolean" ? record.verifierEscalated : null,
+    routing: readTurnRouting(record.routing),
+    qualityCheck: readQualityCheck(record.qualityCheck),
+    fallbacks: asStringArray(record.fallbacks),
     confidenceScore: firstNumber(record.confidenceScore),
     context: parseContext(record.context, turnNumber),
   };
@@ -305,6 +395,20 @@ export function buildRunDetailViewModel(row: {
 
   const inputMode = typeof inputRec?.mode === "string" ? inputRec.mode : undefined;
   const workflowMode = workflowFromAgentMode(row.agentConfig.mode);
+  const routingPolicy = readRoutingPolicy(inputRec);
+  const qualityGate = routingPolicy && inputRec?.qualityGate === true ? true : undefined;
+  const capabilityRouting = qualityGate && inputRec?.capabilityRouting === true ? true : undefined;
+  const routed = routingPolicy === "difficulty" && workflowMode === "draft_verifier";
+  const models = asRecord(inputRec?.modelProfile);
+  const benchmarkId = firstString(summaryRec?.benchmarkId, inputRec?.benchmarkId);
+  const taskId = firstString(summaryRec?.taskId, inputRec?.taskId);
+  const provider = firstString(
+    summaryRec?.provider, inputRec?.provider, asRecord(inputRec?.providerConfig)?.provider,
+  );
+  const savedLocale = firstString(inputRec?.locale, summaryRec?.locale);
+  const rerunHref = taskId && getBenchmarkTasks(locale).some(task => task.id === taskId)
+    ? `/benchmark?task=${encodeURIComponent(taskId)}`
+    : null;
 
   const userPrompt =
     typeof inputRec?.userPrompt === "string"
@@ -345,24 +449,30 @@ export function buildRunDetailViewModel(row: {
     metricsRec?.averageCostUsd,
   );
 
-  const taskSuccessScore = firstNumber(
+  const judgeControlsFailed = metricsRec?.judgeControlsPassed === false;
+  const taskSuccessScore = judgeControlsFailed ? null : firstNumber(
     metricsRec?.taskSuccessScore,
     metricsRec?.taskSuccessRate,
     summaryRec?.taskSuccessScore,
   );
+  const dashboardHref = benchmarkId && provider
+    ? `/dashboard?${new URLSearchParams({ batch: benchmarkId, provider })}`
+    : taskSuccessScore != null && latencyMs != null
+      ? `/dashboard?${new URLSearchParams({ run: row.id })}`
+      : "/dashboard";
 
-  const toolErrorRate = firstNumber(metricsRec?.toolErrorRate);
   const toolCallCount = firstNumber(metricsRec?.toolCallCount) ?? row.toolCalls.length;
   const toolErrorCount =
     firstNumber(metricsRec?.toolErrorCount) ??
     row.toolCalls.filter((toolCall) => toolCall.status !== "SUCCEEDED").length;
+  const toolErrorRate = firstNumber(metricsRec?.toolErrorRate)
+    ?? (toolCallCount ? toolErrorCount / toolCallCount : null);
 
-  const evaluationMethod =
-    typeof metricsRec?.evaluationMethod === "string"
-      ? metricsRec.evaluationMethod
-      : typeof summaryRec?.evaluationMethod === "string"
-        ? summaryRec.evaluationMethod
-        : null;
+  const evaluationMethod = firstString(metricsRec?.evaluationMethod, summaryRec?.evaluationMethod) ?? null;
+  const evaluationFallback = firstString(metricsRec?.evaluationFallback, summaryRec?.evaluationFallback) ?? null;
+  const judgeModel = evaluationMethod === "llm_judge" || evaluationFallback
+    ? firstString(asRecord(inputRec?.modelProfile)?.judge) ?? null
+    : null;
 
   const evaluationExplanation =
     typeof metricsRec?.evaluationExplanation === "string"
@@ -395,10 +505,23 @@ export function buildRunDetailViewModel(row: {
 
   const draftRec = outputRec?.draft ? asRecord(outputRec.draft) : null;
   const verifierRec = outputRec?.verifier ? asRecord(outputRec.verifier) : null;
+  const turnTraces = parseTurnTraces(outputRec?.turnTraces);
+  const turnCount = firstNumber(summaryRec?.turnCount, metricsRec?.turnCount) ?? turnTraces.length;
+  const finalTrace = turnTraces.find(trace => trace.turnNumber === turnCount);
+  const routingSummary = routed ? routeCounts([{
+    mode: workflowMode, turnCount,
+    routes: turnTraces.map(trace => trace.status === "failed" ? "failed" :
+      trace.status === "succeeded" ? finalRoute(trace.routing?.route, trace.qualityCheck?.escalated) : "unknown"),
+  }]) : undefined;
+  const finalReviewed = !routed || (finalTrace?.routing?.route === "review" && !finalTrace.qualityCheck?.escalated);
+  const workflowFallbacks = [...new Set([
+    ...asStringArray(metricsRec?.workflowFallbacks),
+    ...turnTraces.flatMap(trace => trace.fallbacks),
+  ])];
 
   let draftVerifier: DraftVerifierView | null = null;
 
-  if (draftRec && verifierRec) {
+  if (finalReviewed && draftRec && verifierRec) {
     const draftAnswer =
       typeof draftRec.draftAnswer === "string" ? draftRec.draftAnswer : "";
     const draftPlan = asStringArray(draftRec.draftPlan);
@@ -411,16 +534,11 @@ export function buildRunDetailViewModel(row: {
     const draftLatencyMs = firstNumber(draftRec.latencyMs) ?? undefined;
     const verifierLatencyMs = firstNumber(verifierRec.latencyMs) ?? undefined;
 
-    const draftAccepted =
-      typeof summaryRec?.draftAccepted === "boolean"
-        ? summaryRec.draftAccepted
-        : typeof metricsRec?.draftAccepted === "boolean"
-          ? metricsRec.draftAccepted
-          : verifierDecision === "accept"
-            ? true
-            : verifierDecision === "reject"
-              ? false
-              : null;
+    // The saved draft is from the final turn. The run summary uses every(turn => accepted).
+    const draftAccepted = finalTrace?.draftAccepted ??
+      (verifierDecision === "accept" ? true :
+        verifierDecision === "reject" || verifierDecision === "revise" ? false :
+          turnCount <= 1 ? summaryDraftAccepted : null);
 
     draftVerifier = {
       draftAnswer,
@@ -434,7 +552,7 @@ export function buildRunDetailViewModel(row: {
       draftAccepted,
     };
   } else if (
-    workflowMode === "draft_verifier" &&
+    finalReviewed && workflowMode === "draft_verifier" &&
     (summaryVerifierReason || summaryVerifierDecision)
   ) {
     draftVerifier = {
@@ -445,13 +563,19 @@ export function buildRunDetailViewModel(row: {
       verifierReason: summaryVerifierReason ?? t("No verifier notes saved.", "未保存审核说明。"),
       confidenceScore:
         firstNumber(summaryRec?.confidenceScore, metricsRec?.averageConfidenceScore) ?? 0,
-      draftAccepted: summaryDraftAccepted,
+      draftAccepted: finalTrace?.draftAccepted ?? (turnCount <= 1 ? summaryDraftAccepted : null),
     };
   }
 
+  const toolCallTurns = Array.isArray(outputRec?.toolCallTurns) ? outputRec.toolCallTurns : [];
+  const toolCallRejected = Array.isArray(outputRec?.toolCallRejected) ? outputRec.toolCallRejected : [];
   const toolCalls: ToolCallView[] = row.toolCalls.map((toolCall) => ({
     id: toolCall.id,
     sequence: toolCall.sequence,
+    ...(toolCallRejected[toolCall.sequence - 1] === true && { rejectedCandidate: true }),
+    // The mapping is indexed by the persisted sequence, not by fetch order.
+    turnNumber: turnTraces.find(trace =>
+      trace.turnNumber === toolCallTurns[toolCall.sequence - 1])?.turnNumber ?? null,
     toolName: toolCall.toolName,
     status: toolCall.status,
     latencyMs: toolCall.latencyMs,
@@ -460,9 +584,6 @@ export function buildRunDetailViewModel(row: {
     error: toolCall.error,
   }));
 
-  const turnTraces = parseTurnTraces(outputRec?.turnTraces);
-  const turnCount =
-    firstNumber(summaryRec?.turnCount, metricsRec?.turnCount, turnTraces.length) ?? 1;
   const workingMemory =
     typeof outputRec?.workingMemory === "string" && outputRec.workingMemory.trim() !== ""
       ? outputRec.workingMemory
@@ -470,22 +591,31 @@ export function buildRunDetailViewModel(row: {
 
   const vm: RunDetailViewModel = {
     id: row.id,
-    name: formatRunName(row.name, locale),
+    name: formatRunName(row.name, locale, routingPolicy, qualityGate, capabilityRouting),
     status: row.status,
     createdAt: row.createdAt.toISOString(),
     workflowMode,
-    modeLabel: modeLabel(workflowMode, inputMode, locale),
+    modeLabel: modeLabel(workflowMode, inputMode, locale, routingPolicy, qualityGate, capabilityRouting),
+    routingPolicy,
+    qualityGate,
+    capabilityRouting,
+    routerVersion: firstString(inputRec?.routerVersion),
+    routingSummary,
     agentMode: row.agentConfig.mode,
-    modelsLabel: row.agentConfig.model,
+    modelsLabel: routed && typeof models?.draft === "string" && typeof models.verifier === "string"
+      ? t(`Small · ${models.draft} / Large · ${models.verifier}`, `小模型 · ${models.draft} / 大模型 · ${models.verifier}`)
+      : row.agentConfig.model,
     summaryHints: {
-      draftAccepted: summaryDraftAccepted,
-      verifierReason: summaryVerifierReason,
-      verifierDecision: summaryVerifierDecision,
-      draftAcceptanceRate: metricsDraftAcceptance,
+      draftAccepted: routed ? null : summaryDraftAccepted,
+      verifierReason: finalReviewed ? summaryVerifierReason : null,
+      verifierDecision: finalReviewed ? summaryVerifierDecision : null,
+      draftAcceptanceRate: routed ? null : metricsDraftAcceptance,
     },
     benchmarkMeta: {
-      benchmarkId:
-        typeof inputRec?.benchmarkId === "string" ? inputRec.benchmarkId : undefined,
+      benchmarkId,
+      taskId,
+      provider,
+      locale: savedLocale === "zh" || savedLocale === "en" ? savedLocale : undefined,
       taskTitle:
         formatTaskTitle(typeof inputRec?.taskTitle === "string"
           ? inputRec.taskTitle
@@ -496,6 +626,8 @@ export function buildRunDetailViewModel(row: {
           : row.benchmarkTask?.category,
       difficulty: normalizeDifficulty(inputRec?.difficulty ?? row.benchmarkTask?.difficulty),
     },
+    dashboardHref,
+    rerunHref,
     userPrompt,
     systemPrompt,
     enabledTools: inputRec?.enabledTools ?? null,
@@ -511,12 +643,16 @@ export function buildRunDetailViewModel(row: {
     toolCallCount: Math.round(toolCallCount),
     toolErrorCount: Math.round(toolErrorCount),
     evaluationMethod,
+    evaluationFallback,
+    judgeControlsFailed,
+    judgeModel,
+    workflowFallbacks,
     evaluationExplanation,
     reasoningQualityScore:
-      reasoningQualityScore === null ? null : clamp01(reasoningQualityScore),
+      judgeControlsFailed || reasoningQualityScore === null ? null : clamp01(reasoningQualityScore),
     constraintSatisfactionScore:
-      constraintSatisfactionScore === null ? null : clamp01(constraintSatisfactionScore),
-    toolUseScore: toolUseScore === null ? null : clamp01(toolUseScore),
+      judgeControlsFailed || constraintSatisfactionScore === null ? null : clamp01(constraintSatisfactionScore),
+    toolUseScore: judgeControlsFailed || toolUseScore === null ? null : clamp01(toolUseScore),
     draftVerifier,
     toolCalls,
     turnTraces,
@@ -525,9 +661,8 @@ export function buildRunDetailViewModel(row: {
     turnCount: Math.max(1, Math.round(turnCount)),
     averageTurnLatencyMs,
     averageTurnTokens,
-    averageCompressionRatio:
-      averageCompressionRatio === null ? null : clamp01(averageCompressionRatio),
-    verifierEscalationRate:
+    averageCompressionRatio,
+    verifierEscalationRate: routingSummary ? routingSummary.largeRate :
       verifierEscalationRate === null ? null : clamp01(verifierEscalationRate),
   };
 
@@ -555,8 +690,6 @@ function successLabel(
   return "weak";
 }
 
-const LATENCY_OK_MS = 20_000;
-
 export function buildTimelineSteps(vm: RunDetailViewModel, locale: Locale = "en"): TimelineStep[] {
   const t = translate(locale);
   const steps: TimelineStep[] = [];
@@ -565,7 +698,8 @@ export function buildTimelineSteps(vm: RunDetailViewModel, locale: Locale = "en"
     for (const trace of vm.turnTraces) {
       const turnMeta = [
         t(`Turn ${trace.turnNumber}`, `第 ${trace.turnNumber} 轮`),
-        trace.status === "succeeded" ? t("Succeeded", "成功") : t("Failed", "失败"),
+        trace.status === "succeeded" ? t("Succeeded", "成功") :
+          trace.status === "failed" ? t("Failed", "失败") : t("Status unknown", "状态不明"),
         `${trace.latencyMs} ms`,
       ].join(" · ");
 
@@ -583,11 +717,8 @@ export function buildTimelineSteps(vm: RunDetailViewModel, locale: Locale = "en"
         meta: [
           `${trace.totalTokens} tokens`,
           t(`${trace.toolCallCount} tools`, `调用工具 ${trace.toolCallCount} 次`),
-          trace.draftAccepted === null
-            ? null
-            : trace.draftAccepted
-              ? t("draft accepted", "已采纳草稿")
-              : t("draft revised", "已修改草稿"),
+          vm.workflowMode === "draft_verifier" ? formatTurnRoute(trace, locale) : null,
+          ...trace.fallbacks.map(code => formatFallback(code, locale)),
         ]
           .filter(Boolean)
           .join(" · "),
@@ -714,7 +845,9 @@ export function buildProductInterpretation(vm: RunDetailViewModel, locale: Local
   const successPct =
     vm.taskSuccessScore != null ? Math.round(vm.taskSuccessScore * 100) : null;
 
-  if (vm.status === "SUCCEEDED" && successPct === null) {
+  if (vm.status === "SUCCEEDED" && vm.judgeControlsFailed) {
+    lines.push(t("The judge failed a control. Review the conversation directly.", "裁判未通过对照题，请直接复核逐轮回答。"));
+  } else if (vm.status === "SUCCEEDED" && successPct === null) {
     lines.push(t("The run completed without a task score.", "运行已完成，未记录任务得分。"));
   } else if (vm.status === "SUCCEEDED" && vm.taskSuccessLabel === "strong") {
     lines.push(
@@ -741,20 +874,34 @@ export function buildProductInterpretation(vm: RunDetailViewModel, locale: Local
   }
 
   if (vm.averageCompressionRatio != null) {
-    lines.push(t(`The average context compression ratio was ${Math.round(vm.averageCompressionRatio * 100)}%.`, `上下文平均压缩率为 ${Math.round(vm.averageCompressionRatio * 100)}%。`));
+    lines.push(t(`On average, retained context was ${Math.round(vm.averageCompressionRatio * 100)}% of full history by character count.`, `按字符数计算，保留的上下文平均占完整历史的 ${Math.round(vm.averageCompressionRatio * 100)}%。`));
   }
 
-  if (vm.verifierEscalationRate != null) {
-    lines.push(t(`The verifier escalation rate was ${Math.round(vm.verifierEscalationRate * 100)}%.`, `审核升级率为 ${Math.round(vm.verifierEscalationRate * 100)}%。`));
+  if (vm.routingSummary) {
+    const { small, large, review, rescue } = vm.routingSummary.counts;
+    if (vm.capabilityRouting) {
+      const risks = vm.turnTraces.filter(turn => turn.qualityCheck?.finalReasons?.length).length;
+      lines.push(t(
+        `The small model answered ${small} turns directly and the large model answered ${large} directly. Both models were checked.`,
+        `小模型直答 ${small} 轮，大模型直答 ${large} 轮。两种模型的回答均接受质检。`,
+      ));
+      if (risks) lines.push(t(`${risks} final answers still need review.`, `有 ${risks} 轮最终回答仍有风险，请复核。`));
+    } else lines.push(t(
+      `The small model answered ${small} turns directly, the large model answered ${large} directly, and ${review} turns used a second pass.`,
+      `小模型直答 ${small} 轮，大模型直答 ${large} 轮，二次校验 ${review} 轮。`,
+    ));
+    if (vm.qualityGate) lines.push(t(
+      `The large model answered ${rescue} more turns after quality checks. Their timing includes discarded answers.`,
+      `另有 ${rescue} 轮在质检后由大模型重答，耗时包含被替换的回答。`,
+    ));
+  } else if (vm.verifierEscalationRate != null) {
+    lines.push(t(`${Math.round(vm.verifierEscalationRate * 100)}% of turns went to the verifier.`, `有 ${Math.round(vm.verifierEscalationRate * 100)}% 的轮次送审。`));
   }
 
   if (vm.latencyMs != null) {
-    const ok = vm.latencyMs <= LATENCY_OK_MS;
-    lines.push(
-      ok
-        ? t(`Total latency was ${formatDuration(vm.latencyMs)}, within the ${LATENCY_OK_MS / 1000}s target.`, `总耗时 ${formatDuration(vm.latencyMs)}，未超过 ${LATENCY_OK_MS / 1000} 秒的目标。`)
-        : t(`Total latency was ${formatDuration(vm.latencyMs)}, above the ${LATENCY_OK_MS / 1000}s target.`, `总耗时 ${formatDuration(vm.latencyMs)}，超过 ${LATENCY_OK_MS / 1000} 秒的目标。`),
-    );
+    lines.push(vm.benchmarkMeta.provider === "lab_sim"
+      ? t(`Lab Sim estimated ${formatDuration(vm.latencyMs)} for this run.`, `Lab Sim 估算本次运行共耗时 ${formatDuration(vm.latencyMs)}。`)
+      : t(`Total latency was ${formatDuration(vm.latencyMs)}.`, `总耗时为 ${formatDuration(vm.latencyMs)}。`));
   } else {
     lines.push(t("Latency was not recorded.", "未记录耗时。"));
   }
@@ -772,17 +919,15 @@ export function buildProductInterpretation(vm: RunDetailViewModel, locale: Local
   }
 
   if (vm.workflowMode === "draft_verifier") {
-    if (vm.draftVerifier?.draftAccepted === true) {
-      lines.push(t("The verifier accepted the draft.", "审核模型采纳了草稿。"));
-    } else if (vm.draftVerifier?.draftAccepted === false) {
-      lines.push(t("The verifier did not accept the original draft.", "审核模型未采纳原始草稿。"));
-    } else if (vm.summaryHints.draftAcceptanceRate != null) {
+    if (vm.summaryHints.draftAcceptanceRate != null) {
       lines.push(
-        t(`The draft acceptance rate was ${Math.round(vm.summaryHints.draftAcceptanceRate * 100)}%.`, `草稿采纳率为 ${Math.round(vm.summaryHints.draftAcceptanceRate * 100)}%。`),
+        t(`Drafts were accepted in ${Math.round(vm.summaryHints.draftAcceptanceRate * 100)}% of turns, including drafts accepted after review.`, `草稿采纳率为 ${Math.round(vm.summaryHints.draftAcceptanceRate * 100)}%，包含送审后采纳的草稿。`),
       );
     }
   } else if (vm.workflowMode === "baseline") {
-    lines.push(t("Use this single-agent run as a baseline for quality, speed and cost.", "可将这次单代理运行作为质量、速度和费用的对比基准。"));
+    lines.push(vm.routingPolicy === "difficulty"
+      ? t("Compare quality, speed and cost against this single model.", "可将这次单模型运行作为质量、速度和费用的对比基准。")
+      : t("Use this single-agent run as a baseline for quality, speed and cost.", "可将这次单代理运行作为质量、速度和费用的对比基准。"));
   }
 
   return lines;

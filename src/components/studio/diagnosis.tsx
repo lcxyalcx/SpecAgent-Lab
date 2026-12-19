@@ -3,9 +3,10 @@ import { studioLabels } from "./labels";
 import { useState } from "react";
 import { Check, ChevronDown, ListFilter, X } from "lucide-react";
 import { catalog } from "@/lib/assessment/catalog";
+import { isComplete, passedTrial, uniqueTrials } from "@/lib/assessment/stats";
 
 import type { Change, EvalCase, Experiment, Trace, Trial } from "@/lib/assessment/types";
-import { primaryIssue, time, usd, type CaseFilter } from "./labels";
+import { firstIssueTurn, isSearchIssue, primaryIssue, time, usd, type CaseFilter } from "./labels";
 import { Action, Failure, Heading, Panel, Pick, Tag } from "./ui";
 import "./diagnosis.css";
 
@@ -17,19 +18,16 @@ function Turn({ trace, initial }: { trace: Trace; initial: boolean }) {
 
   const { grade, prompt, target, query, candidates, choice } = trace;
   return (
-    <details className="ev-turn" open={initial}>
+    <details className="ev-turn" id={"ev-turn-" + trace.turn} open={initial}>
       <summary>
         <span className="ev-row ev-wrap">
           <strong>{turnLabel(trace.turn)}</strong>
-          {grade.pass ? (
-            <Tag tone="good">{tr("Passed", "通过")}</Tag>
-          ) : (
-            grade.issues.map((i) => (
-              <Tag key={i} tone="bad">
-                {issueLabels[i]}
-              </Tag>
-            ))
-          )}
+          {grade.pass && <Tag tone="good">{tr("Passed", "通过")}</Tag>}
+          {grade.issues.map((i) => (
+            <Tag key={i} tone={isSearchIssue(i) ? "warn" : "bad"}>
+              {issueLabels[i]}
+            </Tag>
+          ))}
         </span>
         <span className="ev-prompt">{prompt}</span>
         <ChevronDown size={16} aria-hidden />
@@ -120,23 +118,36 @@ function Details({
   exp,
   task,
   choose,
+  turn,
 }: {
   trial: Trial;
   exp: Experiment;
   task?: EvalCase;
   choose: (id: string) => void;
+  turn?: number;
 }) {
   const { locale } = useLocale();
-  const { changeLabels, armName, tr } = studioLabels(locale);
+  const { changeLabels, armName, tr, turnLabel } = studioLabels(locale);
 
-  const focusTurn = trial.turns.find((t) => !t.grade.pass) ?? trial.turns[0];
-  const siblings = exp.trials.filter((t) => t.caseId === trial.caseId);
+  const firstSearch = trial.turns.find((t) => t.grade.issues.some(isSearchIssue));
+  const firstFailure = trial.turns.find((t) => !t.grade.pass);
+  const focusTurn =
+    trial.turns.find((t) => t.turn === turn) ?? firstFailure ?? firstSearch ?? trial.turns[0];
+  const siblings = uniqueTrials(exp).filter((t) => t.caseId === trial.caseId);
+  const reviews = exp.reviews.filter((r) => r.trialId === trial.id);
+  function jump(trace: Trace) {
+    const detail = document.getElementById("ev-turn-" + trace.turn);
+    if (!(detail instanceof HTMLDetailsElement)) return;
+    detail.open = true;
+    detail.querySelector("summary")?.focus({ preventScroll: true });
+    detail.scrollIntoView({ block: "start" });
+  }
   return (
     <Panel
       title={task?.title ?? trial.caseId}
       actions={
-        <Tag tone={trial.pass ? "good" : "bad"}>
-          {trial.pass ? tr("Passed", "通过") : tr("Failed", "失败")}
+        <Tag tone={passedTrial(trial) ? "good" : "bad"}>
+          {passedTrial(trial) ? tr("Passed", "通过") : tr("Failed", "失败")}
         </Tag>
       }
     >
@@ -150,7 +161,7 @@ function Details({
             {siblings.map((t) => (
               <option key={t.id} value={t.id}>
                 {armName(exp.arms.find((a) => a.id === t.armId)!)} ·{" "}
-                {t.pass ? tr("Passed", "通过") : tr("Failed", "失败")}
+                {passedTrial(t) ? tr("Passed", "通过") : tr("Failed", "失败")}
               </option>
             ))}
           </Pick>
@@ -158,7 +169,11 @@ function Details({
         <div className="ev-row ev-wrap ev-trial-options">
           {siblings.map((t) => (
             <Action key={t.id} aria-pressed={t.id === trial.id} onClick={() => choose(t.id)}>
-              {t.pass ? <Check size={14} className="ev-up" /> : <X size={14} className="ev-down" />}
+              {passedTrial(t) ? (
+                <Check size={14} className="ev-up" />
+              ) : (
+                <X size={14} className="ev-down" />
+              )}
               {armName(exp.arms.find((a) => a.id === t.armId)!)}
             </Action>
           ))}
@@ -167,15 +182,47 @@ function Details({
         {trial.caseId} · {time(trial.latencyMs)} · {trial.tokens ?? "—"} tokens
         {trial.costUsd != null && " · " + usd(trial.costUsd)}
         {trial.error && <Failure>{trial.error}</Failure>}
+        {!trial.error && !isComplete(trial) && (
+          <Failure>{tr("This conversation is incomplete.", "这段对话的轮次不完整。")}</Failure>
+        )}
         {trial.judge && (
           <p>
-            {tr("Explanation", "解释质量")} {trial.judge.rating} / 2 {trial.judge.reason}
+            {tr("Judge", "自动评审")} {trial.judge.rating} / 2 · {trial.judge.reason}
           </p>
         )}
         {trial.judgeError && (
           <p>
             {tr("Review failed ·", "评审失败 ·")} {trial.judgeError}
           </p>
+        )}
+        {reviews.length > 0 && (
+          <details>
+            <summary>{tr("Human ratings and notes", "人工评分与备注")} · {reviews.length}</summary>
+            {reviews.map((r) => (
+              <p key={r.reviewer}>
+                {r.reviewer} · {r.rating} / 2 {r.note && " · " + r.note}
+              </p>
+            ))}
+          </details>
+        )}
+        {(firstSearch || firstFailure) && (
+          <div className="ev-row ev-wrap ev-dx-jumps">
+            {firstSearch && (
+              <button className="ev-link" onClick={() => jump(firstSearch)}>
+                {tr("First search issue", "首次检索偏差")} · {turnLabel(firstSearch.turn)}
+              </button>
+            )}
+            {firstFailure ? (
+              <button className="ev-link" onClick={() => jump(firstFailure)}>
+                {tr("First failed turn", "首次未通过")} · {turnLabel(firstFailure.turn)}
+              </button>
+            ) : passedTrial(trial) && tr("All answers passed", "各轮回答均通过")}
+            {turn && focusTurn !== firstSearch && focusTurn !== firstFailure && (
+              <button className="ev-link" onClick={() => jump(focusTurn)}>
+                {tr("Selected issue", "所选问题")} · {turnLabel(focusTurn.turn)}
+              </button>
+            )}
+          </div>
         )}
       </div>
       {trial.turns.map((trace) => (
@@ -208,14 +255,24 @@ export function Diagnosis({
     partial: tr("Partial", "部分匹配"),
   };
   const taskTypes = ["", ...(Object.keys(changeLabels) as Change[])] as const;
-  const [status, setStatus] = useState(filter.all ? "" : "failed");
-  const [issue, setIssue] = useState<string>(filter.issue ?? "");
+  const [status, setStatus] = useState<string>(filter.status === "all" ? "" : filter.status ?? "failed");
+  const [issue, setIssue] = useState(
+    filter.firstFailure ? "first:" + filter.firstFailure : filter.issue ?? "",
+  );
   const [caseId, setCase] = useState(filter.caseId ?? "");
   const [trialId, select] = useState("");
-  const [filtering, setFiltering] = useState(false);
-  const byArm = exp.trials.filter((t) => !arm || t.armId === arm);
-  const byStatus = byArm.filter((t) => !status || t.pass === (status === "passed"));
-  const byIssue = byStatus.filter((t) => !issue || primaryIssue(t) === issue);
+  const [filtering, setFiltering] = useState(!!issue);
+  const byArm = uniqueTrials(exp).filter((t) => !arm || t.armId === arm);
+  const byStatus = byArm.filter((t) =>
+    status === "errors"
+      ? !isComplete(t) || t.judgeError
+      : !status || passedTrial(t) === (status === "passed"),
+  );
+  const byIssue = byStatus.filter(
+    (t) =>
+      !issue ||
+      (issue.startsWith("first:") ? primaryIssue(t) === issue.slice(6) : firstIssueTurn(t, issue)),
+  );
   // Every number in this row counts conversations under the other active filters.
   const scoped = byIssue.filter((t) => !caseId || t.caseId === caseId);
   const byType = (key: Change | "") =>
@@ -305,12 +362,13 @@ export function Diagnosis({
             value={status}
             onPick={(v) => {
               setStatus(v);
-              setIssue("");
+              if (issue.startsWith("first:")) setIssue("");
             }}
           >
             <option value="">{tr("All outcomes", "全部结果")}</option>
             <option value="failed">{tr("Failed only", "只看失败")}</option>
             <option value="passed">{tr("Passed only", "只看通过")}</option>
+            <option value="errors">{tr("Run or judge errors", "运行或评审异常")}</option>
           </Pick>
           <Action
             aria-label={tr("Filters", "筛选")}
@@ -337,19 +395,24 @@ export function Diagnosis({
           ))}
         </Pick>
         <Pick
-          aria-label={tr("Filter by first failure", "按首个失败原因筛选")}
+          aria-label={tr("Filter by issue", "按问题筛选")}
           value={issue}
           onPick={(v) => {
             setIssue(v);
-            if (v) setStatus("failed");
+            if (v) setStatus(v.startsWith("first:") ? "failed" : "");
           }}
         >
-          <option value="">{tr("All failure reasons", "全部失败原因")}</option>
-          {Object.entries(issueLabels).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
+          <option value="">{tr("All issues", "全部问题")}</option>
+          <optgroup label={tr("Any turn, including passes", "任意轮次，含通过案例")}>
+            {Object.entries(issueLabels).map(([k, v]) => (
+              <option key={k} value={k}>{v}</option>
+            ))}
+          </optgroup>
+          <optgroup label={tr("First failure only", "仅首个失败原因")}>
+            {Object.entries(issueLabels).filter(([k]) => !isSearchIssue(k)).map(([k, v]) => (
+              <option key={k} value={"first:" + k}>{tr("First", "首次失败")} · {v}</option>
+            ))}
+          </optgroup>
         </Pick>
         <Pick aria-label={tr("Filter by task", "按题筛选")} value={caseId} onPick={pickCase}>
           <option value="">{tr("All tasks", "全部任务")}</option>
@@ -370,7 +433,7 @@ export function Diagnosis({
             >
               {[...groups].map(([id, rows]) => {
                 const task = tasks.get(id);
-                const failures = rows.filter((t) => !t.pass);
+                const failures = rows.filter((t) => !passedTrial(t));
                 const reasons = new Set(failures.map(primaryIssue));
                 const reason = reasons.size === 1 && primaryIssue(failures[0]);
                 return (
@@ -396,7 +459,19 @@ export function Diagnosis({
               })}
             </div>
           )}
-          <Details trial={trial} task={tasks.get(trial.caseId)} exp={exp} choose={choose} />
+          <Details
+            trial={trial}
+            task={tasks.get(trial.caseId)}
+            exp={exp}
+            choose={choose}
+            turn={
+              issue
+                ? firstIssueTurn(trial, issue)?.turn
+                : trial.caseId === filter.caseId && trial.armId === filter.armId
+                  ? filter.turn
+                  : undefined
+            }
+          />
         </div>
       ) : (
         <Panel>

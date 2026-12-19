@@ -1,5 +1,5 @@
 import { type Locale, translate } from "@/lib/locale";
-import { getChangeLabels, getIssueLabels } from "@/lib/assessment/stats";
+import { getChangeLabels, getIssueLabels, isComplete } from "@/lib/assessment/stats";
 import { zhCategoryLabels, zhTagLabels, categoryLabels, tagLabels } from "@/lib/assessment/catalog";
 import type {
   Arm,
@@ -33,10 +33,19 @@ export function modelName(name: string, locale: Locale = "en") {
   return name;
 }
 
+export function isSearchIssue(issue: string) {
+  return issue === "wrong_query" || issue === "missed_update";
+}
+
+export function firstIssueTurn(trial: Trial, issue: string) {
+  return trial.turns.find((turn) => turn.grade.issues.some((key) => key === issue));
+}
+
 export function primaryIssue(trial: Trial): Issue | undefined {
-  return (
-    trial.turns.find((t) => !t.grade.pass)?.grade.issues[0] ?? (trial.error ? "runtime" : undefined)
-  );
+  // Search diagnostics alone do not fail an answer, even when reported first.
+  const failed = trial.turns.find((t) => !t.grade.pass);
+  return failed?.grade.issues.find((key) => !isSearchIssue(key)) ??
+    (!isComplete(trial) ? "runtime" : undefined);
 }
 
 export function pairFor(exp: Experiment, candidate: Arm) {
@@ -53,8 +62,10 @@ export type CaseFilter = {
   change?: Change;
   armId?: string;
   issue?: Issue;
+  firstFailure?: Issue;
   caseId?: string;
-  all?: boolean;
+  status?: "all" | "failed" | "passed" | "errors";
+  turn?: number;
 };
 export type ViewData = {
   exp: Experiment;

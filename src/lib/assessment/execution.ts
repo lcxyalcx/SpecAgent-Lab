@@ -76,6 +76,20 @@ function describeError(error: unknown, locale: Locale) {
 const sum = (items: (number | null)[]) =>
   items.some((x) => x === null) ? null : items.reduce<number>((total, x) => total + (x ?? 0), 0);
 
+function usageTotals(usage: Completion[], price?: { input: number; output: number }) {
+  const tokens = sum(usage.flatMap((u) => [u.inputTokens ?? null, u.outputTokens ?? null]));
+  const costUsd =
+    !price || tokens == null
+      ? null
+      : usage.reduce(
+          (s, u) =>
+            s +
+            ((u.inputTokens ?? 0) * price.input + (u.outputTokens ?? 0) * price.output) / 1_000_000,
+          0,
+        );
+  return { tokens, costUsd };
+}
+
 export async function executeTrial(
   task: EvalCase,
   arm: Arm,
@@ -129,8 +143,11 @@ export async function executeTrial(
           reason: error,
         },
         latencyMs: Math.round(performance.now() - start),
-        tokens: null,
-        costUsd: null,
+        // Invalid JSON is still a billed completion. A transport failure may
+        // include unreported usage, so never price it as a free retry.
+        ...(failure instanceof FormatError
+          ? usageTotals(usage, price)
+          : { tokens: null, costUsd: null }),
       });
       break;
     }
@@ -140,19 +157,9 @@ export async function executeTrial(
     const latencyMs = sim
       ? Math.round(120 + estimated * (fast ? 0.8 : 1.25))
       : Math.round(performance.now() - start);
-    const tokens = sim
-      ? estimated
-      : sum(usage.flatMap((u) => [u.inputTokens ?? null, u.outputTokens ?? null]));
-    const costUsd =
-      sim || !price || tokens == null
-        ? null
-        : usage.reduce(
-            (s, u) =>
-              s +
-              ((u.inputTokens ?? 0) * price.input + (u.outputTokens ?? 0) * price.output) /
-                1_000_000,
-            0,
-          );
+    const { tokens, costUsd } = sim
+      ? { tokens: estimated, costUsd: null }
+      : usageTotals(usage, price);
     const grade = gradeTurn({
       locale,
       target: user.target,
@@ -194,14 +201,10 @@ export async function executeTrial(
       if (sim) trial.judge = simulateReview(turns, locale);
       else {
         const review = await generate(config.judgeModel, judgeMessage(turns, locale), signal);
+        const { tokens, costUsd } = usageTotals([review], config.prices?.[config.judgeModel]);
+        if (tokens != null) trial.judgeTokens = tokens;
+        if (costUsd != null) trial.judgeCostUsd = costUsd;
         trial.judge = parse(judgeSchema, review.text);
-        const unit = config.prices?.[config.judgeModel];
-        if (review.inputTokens != null && review.outputTokens != null) {
-          trial.judgeTokens = review.inputTokens + review.outputTokens;
-          if (unit)
-            trial.judgeCostUsd =
-              (unit.input * review.inputTokens + unit.output * review.outputTokens) / 1_000_000;
-        }
       }
     } catch (failure) {
       signal?.throwIfAborted();

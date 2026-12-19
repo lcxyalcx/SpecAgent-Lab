@@ -67,7 +67,7 @@
 }
 
 :root {
-  --background: oklch(0.985 0.004 255);
+  --background: #faf9f6;
   --foreground: oklch(0.22 0.014 255);
   --card: oklch(0.998 0.002 255);
   --card-foreground: oklch(0.22 0.014 255);
@@ -110,8 +110,5 @@
   }
   body {
     @apply bg-background text-foreground;
-    background-image:
-      radial-gradient(circle at top center, color-mix(in oklch, var(--color-chart-2) 12%, transparent) 0%, transparent 38rem),
-      linear-gradient(to bottom, color-mix(in oklch, white 50%, transparent), transparent 18rem);
   }
 }

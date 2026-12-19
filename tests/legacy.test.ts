@@ -357,8 +357,10 @@ test("isolated file store preserves concurrent process writes and refuses corrup
   const root = process.cwd();
   const temp = await mkdtemp(path.join(tmpdir(), "specagent-legacy-"));
   const vercel = process.env.VERCEL;
+  const runDirectory = process.env.SPECAGENT_RUN_DIR;
   try {
     process.env.VERCEL = "0";
+    process.env.SPECAGENT_RUN_DIR = path.join(temp, ".specagent-lab");
     process.chdir(temp);
     await runBenchmark({
       taskIds: [first.id],
@@ -424,6 +426,8 @@ test("isolated file store preserves concurrent process writes and refuses corrup
     process.chdir(root);
     if (vercel === undefined) delete process.env.VERCEL;
     else process.env.VERCEL = vercel;
+    if (runDirectory === undefined) delete process.env.SPECAGENT_RUN_DIR;
+    else process.env.SPECAGENT_RUN_DIR = runDirectory;
     await rm(temp, { recursive: true, force: true });
   }
 });

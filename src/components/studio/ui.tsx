@@ -8,7 +8,9 @@ import {
 } from "react";
 import Link from "next/link";
 import {
-  ArrowUpRight,
+  ChartNoAxesCombined,
+  MessagesSquare,
+  Play,
   CheckCheck,
   ChevronDown,
   ChevronRight,
@@ -20,7 +22,7 @@ import {
   LayoutDashboard,
   Menu,
   PanelLeft,
-  Library,
+  BookOpen,
   Plus,
   ScanSearch,
   TriangleAlert,
@@ -174,6 +176,7 @@ function Sidebar({ section, close }: { section: Section; close?: () => void }) {
   const { tr } = studioLabels(locale);
 
   const sections = makeSections(tr);
+  const icons = { "/playground": MessagesSquare, "/benchmark": Play, "/dashboard": ChartNoAxesCombined, "/runs/demo-run": BookOpen };
   const item = (key: Section) => {
     const { title, icon: Icon } = sections[key];
     return (
@@ -198,28 +201,22 @@ function Sidebar({ section, close }: { section: Section; close?: () => void }) {
       <nav className="ev-nav" aria-label={tr("Workspace", "工作区")}>
         <span>{tr("Workspace", "工作区")}</span>
         {item("dataset")}
-        {item("history")}
-        <span>{tr("Product evaluations", "商品选型评测")}</span>
+        <span>{tr("Workflow evaluation", "工作流评测")}</span>
+        {getLegacyLinks(locale).map(({ href, label }) => {
+          const Icon = icons[href as keyof typeof icons] ?? BookOpen;
+          return (
+            <Link href={href} key={href} prefetch={false} onClick={close}>
+              <Icon size={17} />{label}
+            </Link>
+          );
+        })}
+        <span>{tr("Shopping evaluation", "商品选型评测")}</span>
         {item("overview")}
+        {item("history")}
         {item("compare")}
         {item("cases")}
         {item("review")}
       </nav>
-      <details className="ev-archive">
-        <summary>
-          <Library size={17} />
-          {tr("Scenario tools", "场景工具")}
-          <ChevronDown size={14} />
-        </summary>
-        <nav className="ev-nav ev-legacy" aria-label={tr("Scenario tools", "场景工具")}>
-          {getLegacyLinks(locale).map(({ href, label }) => (
-            <Link href={href} key={href} prefetch={false}>
-              {label}
-              <ArrowUpRight size={14} />
-            </Link>
-          ))}
-        </nav>
-      </details>
       <nav className="ev-nav ev-settings">{item("settings")}</nav>
     </>
   );
@@ -284,11 +281,11 @@ export function Frame({
               <PanelLeft size={18} />
             </Action>
             <span className="ev-crumb">
-              {section === "dataset" || section === "history"
+              {section === "dataset"
                 ? tr("Workspace", "工作区")
                 : section === "settings"
                   ? tr("Settings", "设置")
-                  : tr("Product evaluations", "商品选型评测")}
+                  : tr("Shopping evaluation", "商品选型评测")}
               <ChevronRight size={13} />
             </span>
             <strong>{makeSections(tr)[section].title}</strong>

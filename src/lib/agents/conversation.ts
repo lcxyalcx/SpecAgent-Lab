@@ -19,7 +19,36 @@ export type RuntimeContextSnapshot = {
   workingMemory: string | null;
 };
 
+/** One SDK generation, including all of its tool steps. Unknown counts stay null. */
+export type ModelCallTrace = {
+  role: "baseline" | "small_direct" | "large_direct" | "large_fallback" | "draft" | "verifier" | "rewrite" | "judge";
+  requestedModel: string;
+  responseModel: string | null;
+  /** Known counts can be partial when usageMissing is true. */
+  inputTokens: number | null;
+  outputTokens: number | null;
+  cachedInputTokens: number | null;
+  latencyMs: number;
+  /** SDK completion, independent of subsequent grading and business rules. */
+  success: boolean;
+  truncated?: boolean;
+  usageMissing: boolean;
+  /** Completed responses, excluding any failed request without a response. */
+  stepCount: number;
+};
+
 export type AgentTurnTrace = {
+  routing?: { route: "small" | "large" | "review"; reason: string };
+  qualityCheck?: {
+    reasons: string[];
+    /** For capability routing, the final verdict after at most one retry. */
+    finalReasons?: string[];
+    candidate: string;
+    checkedMs: number;
+    candidateMs: number;
+    rescueMs: number;
+    escalated: boolean;
+  };
   turnNumber: number;
   userPrompt: string;
   assistantResponse: string;
@@ -30,11 +59,12 @@ export type AgentTurnTrace = {
   inputTokens: number;
   outputTokens: number;
   totalTokens: number;
-  estimatedCostUsd: number;
+  estimatedCostUsd: number | null;
   draftAccepted: boolean | null;
   verifierDecision: string | null;
   verifierEscalated?: boolean;
   fallbacks?: string[];
+  modelCalls?: ModelCallTrace[];
   confidenceScore: number | null;
   context: RuntimeContextSnapshot;
 };
