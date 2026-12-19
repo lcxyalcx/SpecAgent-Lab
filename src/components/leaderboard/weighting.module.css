@@ -1,0 +1,192 @@
+.weighting,
+.options,
+.legend,
+.legend span,
+.bar,
+.breakdown h3,
+.breakdown span {
+  display: flex;
+  align-items: center;
+}
+.weighting {
+  justify-content: space-between;
+  gap: 14px 28px;
+  padding: 16px 23px;
+  margin-top: 14px;
+  border-block: 1px solid #ede8df;
+  background: #fcfaf6;
+  font-size: 13px;
+}
+.options {
+  gap: 5px;
+  white-space: nowrap;
+}
+.options button {
+  padding: 7px clamp(8px, 1.3vw, 18px);
+  color: #665d51;
+  font-weight: 550;
+  border-radius: 8px;
+  border: 1px solid transparent;
+}
+.options button:hover {
+  background: #f5ede4;
+}
+.options button[aria-pressed="true"] {
+  border-color: #d6a78f;
+  background: #f9e9dd;
+  color: #873c20;
+}
+.distribution {
+  flex: 1;
+  max-width: 540px;
+}
+.legend {
+  gap: 14px;
+  justify-content: space-between;
+}
+.legend > div {
+  min-width: 0;
+}
+.legend span {
+  gap: 5px;
+  color: #62594e;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.legend b {
+  color: #3a332c;
+  font-weight: 650;
+}
+.legend i,
+.breakdown i {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.bar {
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 6px;
+}
+.bar i {
+  height: 100%;
+}
+.legend input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 4px;
+  cursor: pointer;
+}
+.legend input:focus-visible {
+  outline: 2px solid #b25231;
+  outline-offset: 2px;
+}
+.legend > div:has(input) {
+  flex: 1;
+}
+.breakdown {
+  font-variant-numeric: tabular-nums;
+}
+.breakdown h3 {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.breakdown h3 b {
+  color: #9e4426;
+  font-weight: 650;
+}
+.breakdown div {
+  display: grid;
+  grid-template-columns: 1fr 62px 115px 52px;
+  align-items: center;
+  gap: 6px;
+  text-align: right;
+  padding-block: 5px;
+  border-top: 1px solid #ede8df;
+  font-size: 13px;
+}
+.breakdown div span:first-child {
+  gap: 6px;
+}
+.breakdown div span:last-of-type {
+  justify-content: flex-end;
+  color: #61594f;
+}
+.breakdown small {
+  color: #71695d;
+  font-size: 12px;
+}
+@media (max-width: 880px) {
+  .weighting {
+    padding: 12px 16px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+  }
+  .options {
+    justify-content: space-between;
+  }
+  .options button {
+    flex: 1;
+  }
+  .distribution {
+    max-width: none;
+  }
+}
+@media (max-width: 540px) {
+  .weighting {
+    padding: 10px;
+  }
+  .options {
+    font-size: 12px;
+    gap: 2px;
+  }
+  .options button {
+    padding: 7px 4px;
+  }
+  .legend {
+    gap: 6px;
+  }
+  .legend span {
+    gap: 3px;
+    font-size: 11px;
+  }
+  .breakdown div {
+    grid-template-columns: 1fr 54px 94px 40px;
+    gap: 3px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 410px) {
+  .breakdown div {
+    grid-template-columns: 1fr 100px 45px;
+    gap: 0;
+  }
+  .breakdown small {
+    grid-row: 2;
+    padding-left: 14px;
+    text-align: left;
+  }
+  .breakdown div span:last-of-type,
+  .breakdown div b {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 360px) {
+  .options {
+    flex-wrap: wrap;
+  }
+  .options button {
+    flex-basis: 46%;
+  }
+  .legend span {
+    flex-wrap: wrap;
+  }
+}

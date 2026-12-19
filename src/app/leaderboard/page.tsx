@@ -10,6 +10,8 @@ import cloudZh from "../../../public/benchmark/openai-zh.json";
 import cloudEn from "../../../public/benchmark/openai-en.json";
 import currentEn from "../../../public/benchmark/current-en.json";
 import currentZh from "../../../public/benchmark/current-zh.json";
+import challengeEn from "../../../public/benchmark/challenge-en.json";
+import challengeZh from "../../../public/benchmark/challenge-zh.json";
 
 export async function generateMetadata() {
   return {
@@ -25,8 +27,8 @@ async function scores() {
   const [legacyEn, legacyZh, en, zh] = await Promise.all([
     buildLeaderboard(english, midEn, "en", cloudEn),
     buildLeaderboard(chinese, midZh, "zh", cloudZh),
-    buildCurrentLeaderboard(currentEn, "en"),
-    buildCurrentLeaderboard(currentZh, "zh"),
+    buildCurrentLeaderboard(currentEn, "en", challengeEn),
+    buildCurrentLeaderboard(currentZh, "zh", challengeZh),
   ]);
   const counts: Record<string, number> = {};
   for (const { target, variant } of getProbes("en")) {

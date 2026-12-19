@@ -10,6 +10,16 @@ export const skillIds = [
 ] as const;
 export type Skill = (typeof skillIds)[number];
 export type Probe = {
+  checkout?: {
+    instructions: string;
+    columns: string;
+    offers: { stock: number; days: number; fee: number; threshold: number; discount: number }[];
+    quantity: number;
+    deadline: number;
+    fastest: boolean;
+    either: string[];
+    exclude: string[];
+  };
   id: string;
   taskId: string;
   title: string;

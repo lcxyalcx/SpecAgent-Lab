@@ -10,6 +10,28 @@
   color: #974527;
   font-weight: 550;
 }
+.trace + .trace {
+  border-top: 0;
+}
+.history pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 8px;
+  background: #f8f6f2;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.75;
+}
+.trace,
+.viewer {
+  min-width: 0;
+}
+.checks {
+  padding: 4px 10px;
+  margin-block: 8px;
+  border-left: 2px solid #c3b49e;
+  color: #655642;
+}
 .viewer {
   padding-top: 12px;
 }

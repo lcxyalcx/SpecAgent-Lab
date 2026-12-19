@@ -384,11 +384,11 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
           <h2 id="news-heading">News</h2>
           <time dateTime="2026-12-20">2026.12.20</time>
           <span>
-            {tr("Core 30 now ranks four GPT-6 models and three cascades on separate ", "Core 30 新增 GPT-6 系列实测，四款模型与三组协作方案分别进入")}
+            {tr("Challenge 30 adds harder tasks and adjustable weights to the ", "Challenge 30 上线，")}
             <Link href="/leaderboard" prefetch={false}>{tr("single-model", "单模型榜")}</Link>
             {tr(" and ", "和")}
             <Link href="/leaderboard?board=teams" prefetch={false}>{tr("model team", "模型组合榜")}</Link>
-            {tr(" leaderboards.", "。")}
+            {tr(" leaderboards.", "均支持进阶题与自定义权重。")}
           </span>
         </section>
         <section className="ev-scenarios" aria-label={tr("Workflow evaluation", "工作流评测")}>

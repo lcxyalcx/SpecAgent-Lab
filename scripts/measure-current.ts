@@ -4,15 +4,20 @@ import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { z } from "zod";
 import { getProbes } from "../src/lib/suite/dataset";
-import { currentHeader, readCheckpoint, readCurrent } from "../src/lib/suite/current-record";
-import { datasetFingerprint, datasetVersion, messagesFor } from "../src/lib/suite/protocol";
+import {
+  challengeHeader,
+  currentHeader,
+  readChallenge,
+  readCheckpoint,
+  readCurrent,
+} from "../src/lib/suite/current-record";
+import { datasetFingerprint, messagesFor } from "../src/lib/suite/protocol";
 import {
   arms,
   cap,
   escalate,
   prices,
   policyVersion,
-  protocol,
   type CurrentModel,
 } from "../src/lib/suite/current";
 import type { Probe, SuiteRun } from "../src/lib/suite/types";
@@ -44,12 +49,15 @@ type Call = {
 };
 type Row = { id: string; ms: number; calls: Call[] };
 class CollectionError extends Error {}
-const root = ".specagent-lab/current";
-const limit = 20;
-const concurrency = 16;
 // Only checkpointed spend can be reconstructed from disk. Keep everything else
 // across retries, including interrupted teams and requests with unknown usage.
 export class CollectionBudget {
+  constructor(readonly suite: "current" | "challenge" = "current") {}
+
+  get limit() {
+    return this.suite === "challenge" ? 17 : 20;
+  }
+
   saved = 0;
   attempts = 0;
   private outstanding = 0;
@@ -59,7 +67,7 @@ export class CollectionBudget {
   }
 
   reserve(allowance: number) {
-    if (this.estimate + allowance > limit || this.attempts >= 7000)
+    if (this.estimate + allowance > this.limit || this.attempts >= 7000)
       throw new CollectionError("Budget guard triggered");
     this.outstanding += allowance;
     this.attempts++;
@@ -74,18 +82,26 @@ export class CollectionBudget {
     this.saved += charged;
   }
 }
-const template = {
-  datasetVersion,
-  protocolVersion: protocol,
-  policyVersion,
-  reasoning: "low",
-  maxTokens: cap,
-};
 export async function measureCurrent(
   key: string,
   budget = new CollectionBudget(),
   beforeRequests?: () => Promise<void>,
 ) {
+  const challenge = budget.suite === "challenge";
+  const root = join(".specagent-lab", budget.suite);
+  const concurrency = challenge ? 22 : 16;
+  const getAll: typeof getProbes = challenge
+    ? (await import("../src/lib/suite/challenge")).getChallenges
+    : getProbes;
+  const schema = challenge ? challengeHeader : currentHeader;
+  const readRecording = challenge ? readChallenge : readCurrent;
+  const template = {
+    datasetVersion: schema.shape.datasetVersion.value,
+    protocolVersion: schema.shape.protocolVersion.value,
+    policyVersion,
+    reasoning: "low",
+    maxTokens: cap,
+  };
   budget.saved = 0;
   let stopped = false;
   await mkdir(root, { recursive: true });
@@ -154,14 +170,17 @@ export async function measureCurrent(
   const work: Array<() => Promise<void>> = [];
   const finalize: Array<() => Promise<void>> = [];
   for (const locale of ["zh", "en"] as const) {
-    const all = getProbes(locale);
+    const all = getAll(locale);
+    if (challenge && (all.length !== 150 || all.filter((p) => p.variant === "main").length !== 120))
+      throw new CollectionError("Expected 120 challenge turns and 30 contrasts");
     const probes = new Map(all.map((p) => [p.id, p]));
+    if (probes.size !== all.length) throw new CollectionError("Duplicate probe ID");
     const meta = { ...template, locale, datasetHash: await datasetFingerprint(all, locale) };
     const log = join(root, locale + ".jsonl");
     const saved = existsSync(log) ? (await readFile(log, "utf8")).trim().split("\n") : [];
     const header = { ...meta, createdAt: new Date().toISOString() };
     if (saved.length) {
-      const prior = currentHeader.parse(JSON.parse(saved.shift()!));
+      const prior = schema.parse(JSON.parse(saved.shift()!));
       header.createdAt = prior.createdAt;
       if (prior.locale !== locale || prior.datasetHash !== meta.datasetHash)
         throw new CollectionError("Stale checkpoint");
@@ -207,14 +226,14 @@ export async function measureCurrent(
         rows: all.map((p) => answered.get(arm.id + "/" + p.id)),
       }));
       if (runs.some((arm) => arm.rows.some((r) => !r))) throw new CollectionError("Incomplete set");
-      await readCurrent({ ...header, runs }, locale);
+      await readRecording({ ...header, runs }, locale);
       await writeFile(
-        join(root, "current-" + locale + ".json"),
+        join(root, budget.suite + "-" + locale + ".json"),
         JSON.stringify({ ...header, runs }) + "\n",
       );
     });
   }
-  console.log("Pending decisions", work.length, "concurrency", concurrency, "guard USD", limit);
+  console.log("Pending decisions", work.length, "concurrency", concurrency, "guard USD", budget.limit);
   if (work.length) await beforeRequests?.();
   let next = 0;
   let failure: unknown;

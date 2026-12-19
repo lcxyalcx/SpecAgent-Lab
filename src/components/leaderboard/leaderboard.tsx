@@ -8,6 +8,7 @@ import { useLocale } from "@/components/locale";
 import { categoryLabels, zhCategoryLabels } from "@/lib/assessment/catalog";
 import type { Locale } from "@/lib/locale";
 import {
+  applyWeights,
   lowerIsBetter,
   rankRows,
   valueFor,
@@ -17,10 +18,15 @@ import {
 import { Model, Rules } from "./details";
 import { cloud, csv, seriesFor, display } from "./labels";
 import { Trajectory } from "./trajectory";
+import { scoringFor, Weighting } from "./weighting";
 import styles from "./leaderboard.module.css";
 
 type Column = { id: RankMetric; title: string; note: string };
 type Scope = "all" | "local" | "api";
+
+function scoreRange(points: number[]) {
+  return (Math.max(...points) - Math.min(...points)).toFixed(2);
+}
 
 export function Leaderboard({
   data,
@@ -36,10 +42,18 @@ export function Leaderboard({
   const chosen = search.get("tasks");
   const language = chosen === "en" || chosen === "zh" ? chosen : locale;
   const [scope, setScope] = useState<Scope>("all");
-  const [sortBy, sort] = useState<RankMetric>("overall");
+  const [sortBy, sort] = useState<RankMetric>("score");
   const categories = sortBy.startsWith("category:");
-  const singles = data[language].filter((r) => r.live?.kind === "single");
-  const combinations = data[language].filter((r) => r.live?.kind === "team");
+  const hasChallenge = !legacy && data[language].every((row) => !row.live || row.weighted);
+  const scoring = scoringFor(hasChallenge ? search.get("weights") : "core");
+  const coreOnly = scoring.values.overall === 1;
+  const { decisions } = scoring;
+  const live = applyWeights(
+    data[language].filter((r) => r.live),
+    scoring.values,
+  );
+  const singles = live.filter((r) => r.live?.kind === "single");
+  const combinations = live.filter((r) => r.live?.kind === "team");
   const archive = data[language].filter((r) => !r.live);
   const models = teams
     ? combinations
@@ -50,7 +64,7 @@ export function Leaderboard({
   const singleTitle = t("Single models", "单模型榜");
   const teamTitle = t("Model teams", "模型组合榜");
   const labels = locale === "zh" ? zhCategoryLabels : categoryLabels;
-  function href(key: "board" | "run" | "tasks", value: string) {
+  function href(key: "board" | "run" | "tasks" | "weights", value: string) {
     const params = new URLSearchParams(search);
     if (value) params.set(key, value);
     else params.delete(key);
@@ -58,14 +72,37 @@ export function Leaderboard({
     return "/leaderboard" + (params.size ? "?" + params.toString() : "");
   }
   const date = models
-    .map((row) => row.createdAt.slice(0, 10))
+    .map((row) =>
+      (coreOnly ? row.createdAt : (row.weighted?.createdAt ?? row.createdAt)).slice(0, 10),
+    )
     .sort()
     .at(-1);
   const summary: Column[] = [
     {
+      id: "score",
+      title: t("Score", "能力分"),
+      note: t("Weighted pass rates · 0–100 points", "三项通过率加权，满分 100 分"),
+    },
+    {
       id: "overall",
-      title: t("Overall", "主测通过率"),
-      note: t("All 300 main turns", "全部 300 个主测回合"),
+      title: coreOnly ? t("Overall", "主测通过率") : t("Core", "原主测"),
+      note: t("Core 30 · 300 main turns", "Core 30 · 全部 300 个主测回合"),
+    },
+    {
+      id: "advanced",
+      title: t("Advanced", "进阶"),
+      note: t(
+        "Challenge 30 · Turns 3, 5 and 8 · 90 decisions",
+        "进阶题第 3、5、8 轮通过率，共 90 轮",
+      ),
+    },
+    {
+      id: "paired",
+      title: t("Joint pass", "进阶双过"),
+      note: t(
+        "Challenge 30 · Turn ten and edit both pass · 30 pairs",
+        "进阶题第十轮与改题均通过，共 30 对",
+      ),
     },
     {
       id: "early",
@@ -74,12 +111,12 @@ export function Leaderboard({
     },
     {
       id: "late",
-      title: t("T6–10", "后五轮"),
+      title: coreOnly ? t("T6–10", "后五轮") : t("Core T6–10", "原后五轮"),
       note: t("Final five turns · 150 decisions", "每题第 6–10 轮，共 150 次决策"),
     },
     {
       id: "joint",
-      title: t("Joint pass", "对照双过"),
+      title: coreOnly ? t("Joint pass", "对照双过") : t("Core joint", "原对照双过"),
       note: t("Both turn ten and the edit correct · 30 pairs", "第十轮与改题都答对，共 30 对"),
     },
     {
@@ -95,69 +132,97 @@ export function Leaderboard({
     {
       id: "calls",
       title: t("Calls/turn", "每轮调用"),
-      note: t("Mean API calls per main turn", "每个主测回合平均调用 API 的次数"),
+      note: t(`Mean API calls over ${decisions} turns`, `${decisions} 轮平均每轮调用 API 的次数`),
     },
     {
       id: "escalation",
       title: t("Escalated", "升级率"),
-      note: t("Share of main turns sent to the second model", "主测中调用第二个模型的回合占比"),
+      note: t(
+        `Share of ${decisions} turns sent to the second model`,
+        `${decisions} 轮中调用第二个模型的占比`,
+      ),
     },
     {
       id: "cost",
       title: t("USD/1k", "美元/千轮"),
-      note: t("Estimated USD per 1,000 main turns", "每千个主测回合的预估费用（美元）"),
+      note: t("Estimated USD per 1,000 turns", "每千轮的预估费用（美元）"),
     },
     {
       id: "latency",
       title: t("Mean time", "平均耗时"),
-      note: t("Mean elapsed time across 300 main turns", "300 个主测回合的平均耗时"),
+      note: t(`Mean elapsed time across ${decisions} turns`, `${decisions} 轮平均耗时`),
     },
     {
       id: "p95",
       title: t("P95", "P95 耗时"),
-      note: t("95th percentile of 300 main turn times", "300 个主测回合耗时的第 95 百分位数"),
+      note: t(`95th percentile across ${decisions} turns`, `${decisions} 轮耗时的第 95 百分位数`),
     },
   ];
   const byCategory: Column[] = Object.entries(counts).map(([key, n]) => ({
     id: `category:${key}`,
     title: labels[key],
-    note: t("Pass rate · " + n + " main turns", "该品类通过率，共 " + n + " 轮主测"),
+    note: coreOnly
+      ? t("Pass rate · " + n + " main turns", "该品类通过率，共 " + n + " 轮主测")
+      : t("Weighted pass rate in this category", "该品类加权通过率"),
   }));
-  const columns = categories
+  const options = categories
     ? byCategory
     : summary.filter(({ id }) => {
+        if (id === "score" || id === "advanced" || id === "paired") return !coreOnly;
         if (id === "escalation") return teams;
         if (id === "calls" || id === "cost") return !legacy;
         if (id === "early" || id === "solvable" || id === "abstain") return legacy;
         return true;
       });
-  const sortable = columns.filter((column) => column.id !== "escalation");
+  const columns = options.filter(
+    ({ id }) => coreOnly || id === sortBy || (id !== "late" && id !== "joint"),
+  );
+  const sortable = options.filter((column) => column.id !== "escalation");
   const current = sortable.find((c) => c.id === sortBy) ?? sortable[0];
   const metric = current.id;
   const ranked = rankRows(models, metric);
+  let rankNote = current.note;
+  if (metric === "score" && ranked.length > 1) {
+    const gap = scoreRange(ranked.map((r) => valueFor(r, "score")));
+    const coreGap = scoreRange(ranked.map((r) => r.overall * 100));
+    rankNote = t(
+      `Top to bottom · ${gap} pts (Core alone ${coreGap})`,
+      `首尾差 ${gap} 分（原主测 ${coreGap} 分）`,
+    );
+  }
   const lower = lowerIsBetter(metric);
-  const scale = lower ? Math.max(Number.EPSILON, ...models.map((r) => valueFor(r, metric))) : 1;
+  const scale = lower
+    ? Math.max(Number.EPSILON, ...models.map((r) => valueFor(r, metric)))
+    : metric === "score"
+      ? 100
+      : 1;
   return (
     <div className={styles.page}>
       <header className={styles.hero}>
         <div>
           <div className={styles.kicker}>
-            <Trophy size={15} /> Core 30 <span>/</span> SpecAgent Lab
+            <Trophy size={15} /> {hasChallenge ? "Core 30 + Challenge 30" : "Core 30"}{" "}
+            <span>/</span> SpecAgent Lab
           </div>
           <h1>{t("Model leaderboard", "模型榜单")}</h1>
           <p>
-            {t(
-              "30 shopping tasks · 300 main turns · 30 contrast pairs",
-              "30 道购物任务 · 300 轮主测 · 30 组对照",
-            )}
+            {!hasChallenge
+              ? t(
+                  "30 shopping tasks · 300 main turns · 30 contrast pairs",
+                  "30 道购物任务 · 300 轮主测 · 30 组对照",
+                )
+              : t(
+                  "300 core turns · 90 advanced turns · 30 advanced pairs",
+                  "300 轮原主测 · 90 轮进阶题 · 30 组进阶对照",
+                )}
           </p>
         </div>
         <div className={styles.actions}>
-          <Rules language={language} legacy={legacy} />
+          <Rules language={language} legacy={legacy} scoring={scoring} />
           <button
             className={styles.action}
             disabled={!ranked.length}
-            onClick={() => csv(ranked, metric, language)}
+            onClick={() => csv(ranked, metric, language, scoring)}
           >
             <Download size={16} />
             {t("Export CSV", "导出 CSV")}
@@ -192,8 +257,8 @@ export function Leaderboard({
         )}
         <div className={styles.controls}>
           <div className={styles.switch} role="group" aria-label={t("Breakdown", "榜单维度")}>
-            <button aria-pressed={!categories} onClick={() => sort("overall")}>
-              {t("Overall", "综合表现")}
+            <button aria-pressed={!categories} onClick={() => sort("score")}>
+              {legacy ? t("Overall", "综合表现") : t("Overview", "综合表现")}
             </button>
             <button aria-pressed={categories} onClick={() => sort(byCategory[0].id)}>
               {t("By category", "分品类")}
@@ -217,9 +282,10 @@ export function Leaderboard({
                 {t("Runs", "评测批次")}
                 <select
                   value={legacy ? "legacy" : ""}
-                  onChange={(e) =>
-                    window.history.replaceState(null, "", href("run", e.target.value))
-                  }
+                  onChange={(e) => {
+                    window.history.replaceState(null, "", href("run", e.target.value));
+                    if (!categories) sort("score");
+                  }}
                 >
                   <option value="">{t("GPT-6 series", "GPT-6 系列")}</option>
                   <option value="legacy">{t("Legacy runs", "历史实测")}</option>
@@ -238,6 +304,19 @@ export function Leaderboard({
             )}
           </div>
         </div>
+        {hasChallenge && (
+          <Weighting
+            scoring={scoring}
+            choose={(value) => {
+              window.history.replaceState(
+                null,
+                "",
+                href("weights", value === "standard" ? "" : value),
+              );
+              if (!categories) sort("score");
+            }}
+          />
+        )}
         <div className={styles.caption}>
           <label>
             {t("Rank by", "排名依据")}
@@ -250,7 +329,7 @@ export function Leaderboard({
             </select>
           </label>
           <p aria-live="polite">
-            {current.note} ·{" "}
+              {rankNote} ·{" "}
             {lower ? t("Lower is better", "越低越好") : t("Higher is better", "越高越好")}
           </p>
           <span>
@@ -266,7 +345,7 @@ export function Leaderboard({
             )}
           </span>
         </div>
-        <table className={styles.table} data-teams={teams}>
+        <table className={styles.table} data-teams={teams} data-columns={columns.length}>
           <thead>
             <tr>
               <th scope="col">{t("Rank", "排名")}</th>
@@ -305,6 +384,8 @@ export function Leaderboard({
                     row={row}
                     entry={series[row.model]}
                     labels={labels}
+                    scoring={scoring}
+                    language={language}
                     reference={
                       teams ? singles.find((r) => r.model === row.live?.models[1]) : undefined
                     }
@@ -351,8 +432,8 @@ export function Leaderboard({
                   "点击模型名查看原始记录。比较耗时请筛选相同的运行环境。",
                 )
               : t(
-                  "Costs use standard API rates per 1,000 main turns without cache discounts. Times include network latency and all calls.",
-                  "费用按 API 标准单价估算每千轮主测的美元成本，不计缓存折扣。耗时包含网络延迟和全部调用。",
+                  `Timing, calls and cost cover ${decisions} turns. Prices use standard API rates per 1,000 turns without cache discounts. Time includes network latency.`,
+                  `耗时、调用和费用统计 ${decisions} 轮。按 API 标准单价估算每千轮费用，不计缓存折扣。耗时含网络延迟。`,
                 )}
             {teams &&
               t(
@@ -362,7 +443,7 @@ export function Leaderboard({
           </span>
         </div>
       </section>
-      {models.length > 0 && (
+      {models.length > 0 && scoring.values.overall > 0 && (
         <Trajectory
           key={language + (teams ? "teams" : legacy ? scope : "single")}
           rows={models}

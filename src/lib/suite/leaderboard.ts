@@ -1,17 +1,52 @@
 import { percentile } from "../paired-stats";
 import { completeCore, contrastScores, passRate, sides, type Side } from "./analysis";
-import { readCurrent, type LiveSummary } from "./current-record";
+import { prices } from "./current";
+import {
+  readChallenge,
+  readCurrent,
+  type ChallengeFile,
+  type CurrentFile,
+  type LiveSummary,
+} from "./current-record";
 import { pinnedModels } from "./inference";
 import { readRun } from "./record";
 import type { Pair, SuiteRun } from "./types";
 
-/** All rates are fractions. Times refer to main-turn requests in milliseconds. */
+export type WeightPreset = "standard" | "challenge" | "core";
+export type ScoreWeights = { overall: number; advanced: number; paired: number };
+export const weights: Record<WeightPreset, ScoreWeights> = {
+  standard: { overall: 0.2, advanced: 0.5, paired: 0.3 },
+  challenge: { overall: 0, advanced: 0.6, paired: 0.4 },
+  core: { overall: 1, advanced: 0, paired: 0 },
+};
+
+type Measurements = {
+  latency: number;
+  p95: number;
+  usage: Pick<LiveSummary, "calls" | "escalation" | "truncated" | "cost">;
+};
+
+type WeightedSummary = {
+  file: string;
+  createdAt: string;
+  advanced: number;
+  paired: number;
+  advancedCategories: Record<string, number>;
+  pairedCategories: Record<string, number>;
+  coreCategories: Record<string, number>;
+  categoryTasks: Record<string, number>;
+  measurements: Record<WeightPreset, Measurements>;
+};
+
+/** Rates are fractions, scores are points out of 100, times are milliseconds per decision. */
 export type LeaderRow = {
   model: string;
   file: string;
   createdAt: string;
   size: string;
   live?: LiveSummary;
+  weighted?: WeightedSummary;
+  score?: number;
   overall: number;
   early: number;
   late: number;
@@ -28,7 +63,8 @@ type NumericColumn = {
   [K in keyof LeaderRow]-?: LeaderRow[K] extends number ? K : never;
 }[keyof LeaderRow];
 type LiveMetric = "cost" | "calls" | "escalation";
-export type RankMetric = NumericColumn | LiveMetric | `category:${string}`;
+export type RankMetric =
+  NumericColumn | LiveMetric | "score" | "advanced" | "paired" | `category:${string}`;
 
 function scores(pairs: Pair[], side: Side) {
   const main = pairs.filter(({ probe }) => probe.variant === "main");
@@ -71,19 +107,154 @@ function summarize(run: SuiteRun, side: Side, size: string, file: string): Leade
   };
 }
 
+type Decisions = CurrentFile["runs"][number]["rows"];
+
+/** Pool wall times before taking the percentile. A replaced draft still incurs its full cost. */
+function measure(decisions: Decisions): Measurements {
+  const times = decisions.map((r) => r.ms).sort((a, b) => a - b);
+  const count = decisions.length;
+  let calls = 0;
+  let truncated = 0;
+  const usage = new Map<keyof typeof prices, { input: number; output: number }>();
+  for (const row of decisions) {
+    if (row.calls.at(-1)!.finish === "length") truncated++;
+    for (const call of row.calls) {
+      calls++;
+      const tokens = usage.get(call.model) ?? { input: 0, output: 0 };
+      tokens.input += call.inputTokens;
+      tokens.output += call.outputTokens;
+      usage.set(call.model, tokens);
+    }
+  }
+  let cost = 0;
+  for (const [model, tokens] of usage) {
+    cost += tokens.input * prices[model].input + tokens.output * prices[model].output;
+  }
+  return {
+    latency: times.reduce((sum, ms) => sum + ms, 0) / count,
+    p95: percentile(times, 0.95),
+    usage: {
+      calls: calls / count,
+      escalation: (calls - count) / count,
+      truncated,
+      cost: cost / (1000 * count),
+    },
+  };
+}
+
+function challengeRates(pairs: Pair[]) {
+  const advanced = pairs.filter(
+    ({ probe }) => probe.variant === "main" && [3, 5, 8].includes(probe.turn),
+  );
+  const { both, count, unmatched } = contrastScores(pairs, "large");
+  if (!count || unmatched || advanced.length !== count * 3 || pairs.length !== count * 5) {
+    throw new Error("Incomplete Challenge tasks");
+  }
+  return { advanced: passRate(advanced, "large")!, paired: both / count, count };
+}
+
 export async function buildCurrentLeaderboard(
   raw: unknown,
   locale: SuiteRun["locale"],
+  challengeRaw?: unknown,
 ): Promise<LeaderRow[]> {
   const runs = await readCurrent(raw, locale);
-  return runs.map(({ pairs, live, createdAt }) => ({
-    model: live.id,
-    size: live.id,
-    file: `current-${locale}.json`,
-    createdAt,
-    live,
-    ...scores(pairs, "large"),
-  }));
+  const challenges =
+    challengeRaw === undefined ? undefined : await readChallenge(challengeRaw, locale);
+  return runs.map(({ pairs, live, createdAt }) => {
+    const row: LeaderRow = {
+      model: live.id,
+      size: live.id,
+      file: `current-${locale}.json`,
+      createdAt,
+      live,
+      ...scores(pairs, "large"),
+    };
+    if (!challenges) return row;
+    const extra = challenges.find((r) => r.live.id === live.id);
+    if (!extra) throw new Error("Missing Challenge recording for " + live.id);
+    const { advanced, paired } = challengeRates(extra.pairs);
+    // The readers above validate every decision. Match by ID even when files are reordered.
+    const main = new Set(pairs.filter((p) => p.probe.variant === "main").map((p) => p.probe.id));
+    const core = (raw as CurrentFile).runs
+      .find((r) => r.id === live.id)!
+      .rows.filter((r) => main.has(r.id));
+    const challenge = (challengeRaw as ChallengeFile).runs.find((r) => r.id === live.id)!.rows;
+    const { calls, cost, escalation, truncated } = live;
+    const weighted: WeightedSummary = {
+      file: `challenge-${locale}.json`,
+      createdAt: extra.createdAt,
+      advanced,
+      paired,
+      coreCategories: row.categories,
+      advancedCategories: {},
+      pairedCategories: {},
+      categoryTasks: {},
+      measurements: {
+        core: { latency: row.latency, p95: row.p95, usage: { calls, cost, escalation, truncated } },
+        challenge: measure(challenge),
+        standard: measure([...core, ...challenge]),
+      },
+    };
+    for (const name of Object.keys(row.categories)) {
+      const rates = challengeRates(extra.pairs.filter((p) => p.probe.target.category === name));
+      weighted.advancedCategories[name] = rates.advanced;
+      weighted.pairedCategories[name] = rates.paired;
+      weighted.categoryTasks[name] = rates.count;
+    }
+    return { ...row, weighted };
+  });
+}
+
+function percent(fraction: number) {
+  const rounded = Math.round(fraction * 100);
+  return rounded / 100 === fraction ? rounded : fraction * 100;
+}
+
+/** Each corpus contains the same number of tasks. Use a common denominator for
+ * the 10 Core turns, 3 advanced turns and one joint outcome so ties survive sorting. */
+export function weightedScore(w: ScoreWeights, rates: ScoreWeights, tasks = 30) {
+  const core = Math.round(rates.overall * tasks * 10);
+  const advanced = Math.round(rates.advanced * tasks * 3);
+  const paired = Math.round(rates.paired * tasks);
+  return (
+    (core * 3 * percent(w.overall) +
+      advanced * 10 * percent(w.advanced) +
+      paired * 30 * percent(w.paired)) /
+    (30 * tasks)
+  );
+}
+
+export function applyWeights(rows: LeaderRow[], preset: WeightPreset | ScoreWeights): LeaderRow[] {
+  const w = typeof preset === "string" ? weights[preset] : preset;
+  if (
+    !w ||
+    ![w.overall, w.advanced, w.paired].every((x) => Number.isFinite(x) && x >= 0 && x <= 1) ||
+    Math.abs(w.overall + w.advanced + w.paired - 1) > 1e-10
+  ) {
+    throw new Error("Weights must be nonnegative fractions summing to one");
+  }
+  const scope = w.overall === 1 ? "core" : w.overall === 0 ? "challenge" : "standard";
+  return rows.map((row) => {
+    if (!row.live || !row.weighted || (scope === "core" && row.score === undefined)) return row;
+    const { weighted, live } = row;
+    const { usage, latency, p95 } = weighted.measurements[scope];
+    const next = { ...row, live: { ...live, ...usage }, latency, p95 };
+    if (scope === "core") {
+      delete next.score;
+      next.categories = weighted.coreCategories;
+      return next;
+    }
+    const { advanced, paired, coreCategories, advancedCategories, pairedCategories } = weighted;
+    next.score = weightedScore(w, { overall: row.overall, advanced, paired });
+    next.categories = Object.fromEntries(
+      Object.entries(coreCategories).map(([key, overall]) => {
+        const rates = { overall, advanced: advancedCategories[key], paired: pairedCategories[key] };
+        return [key, weightedScore(w, rates, weighted.categoryTasks[key]) / 100];
+      }),
+    );
+    return next;
+  });
 }
 
 export async function buildLeaderboard(
@@ -150,9 +321,11 @@ export function lowerIsBetter(metric: RankMetric) {
 export function valueFor(row: LeaderRow, metric: RankMetric): number {
   const value = isLiveMetric(metric)
     ? row.live?.[metric]
-    : metric.startsWith("category:")
-      ? row.categories[metric.slice("category:".length)]
-      : row[metric as NumericColumn];
+    : metric === "advanced" || metric === "paired"
+      ? row.weighted?.[metric]
+      : metric.startsWith("category:")
+        ? row.categories[metric.slice("category:".length)]
+        : row[metric as NumericColumn | "score"];
   if (value === undefined || !Number.isFinite(value)) {
     throw new Error("Unknown leaderboard metric: " + metric);
   }

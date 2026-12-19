@@ -10,13 +10,24 @@ import {
 } from "@/components/ui/dialog";
 import type { Locale } from "@/lib/locale";
 import { cap, labelFor, models, policyVersion, prices, protocol } from "@/lib/suite/current";
+import { challengeHeader } from "@/lib/suite/current-record";
 import type { LeaderRow } from "@/lib/suite/leaderboard";
 import { CallEvidence } from "./call-evidence";
 import { cloud, display, type Series } from "./labels";
+import { Breakdown, type Scoring } from "./weighting";
 import styles from "./leaderboard.module.css";
 
-export function Rules({ language, legacy }: { language: Locale; legacy: boolean }) {
+export function Rules({
+  language,
+  legacy,
+  scoring,
+}: {
+  language: Locale;
+  legacy: boolean;
+  scoring: Scoring;
+}) {
   const { locale, t } = useLocale();
+  const { overall, advanced, paired } = scoring.values;
   return (
     <Dialog>
       <DialogTrigger className={styles.action}>
@@ -25,19 +36,47 @@ export function Rules({ language, legacy }: { language: Locale; legacy: boolean 
       </DialogTrigger>
       <DialogContent className="sm:max-w-xl max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]">
         <DialogTitle>{t("How we rank", "排名规则")}</DialogTitle>
-        <DialogDescription>Core 30 · {legacy ? "sku-replay-v1" : protocol}</DialogDescription>
+        <DialogDescription>
+          {legacy
+            ? "Core 30 · sku-replay-v1"
+            : `Core 30 · ${protocol} / Challenge 30 · ${challengeHeader.shape.protocolVersion.value}`}
+        </DialogDescription>
         <div className={styles.notes}>
+          {!legacy && (
+            <>
+              <p>
+                <b>{t("Ability score · 100 points", "能力分 · 满分 100 分")}</b>
+                {t(
+                  `We multiply the three pass rates by their weights and sum the points. Your current weights are ${Math.round(overall * 100)}% Core, ${Math.round(advanced * 100)}% Advanced and ${Math.round(paired * 100)}% Joint pass. Categories use the same weights. Cost and speed carry no points.`,
+                  `三项通过率按权重折算为分数后相加。当前原主测占 ${Math.round(overall * 100)}%，进阶占 ${Math.round(advanced * 100)}%，进阶双过占 ${Math.round(paired * 100)}%。各品类沿用同一权重。耗时、费用不计入能力分。`,
+                )}
+              </p>
+              <p>
+                <b>{t("Challenge 30 · Volume orders", "进阶题 · 30 道批量采购任务")}</b>
+                {t(
+                  "Each order requires one SKU. Check tags, stock and delivery. Apply any qualifying discount once to the subtotal, then add shipping once. Select the cheapest or fastest eligible offer as requested, or NONE. Advanced covers turns 3, 5 and 8 across 90 decisions. Joint pass requires a correct answer both at turn ten and after one edit, across 30 pairs.",
+                  "整单只选一款商品。核对标签、库存和送达时限，单价乘数量达到门槛时减免一次，再加一次运费。按当前要求选预算内最便宜或最快的合格款，无解答 NONE。进阶通过率统计第 3、5、8 轮，共 90 轮。进阶双过统计第十轮及其改题均正确的比例，共 30 对。",
+                )}
+              </p>
+            </>
+          )}
           <p>
+            {!legacy && <b>{t("Core 30 · Single-item orders", "原主测 · 30 道单件购物任务")}</b>}
             {t(
               "Every model sees the same user history and full category catalog. An answer passes if it gives one eligible SKU or, when nothing matches, NONE. We rank languages, single models, teams and legacy runs separately.",
               "模型看到相同的用户历史和完整品类目录。答出任一满足全部要求的商品编号即可通过，无解时只能答 NONE。中英文题、单模型、模型组合与历史批次分别排名。",
             )}
           </p>
           <p>
-            {t(
-              "Overall covers 300 main turns. We also change one requirement after turn ten in each task. Joint pass counts how often both turn ten and the edited task pass, across 30 pairs.",
-              "主测通过率基于 300 个回合。每题第十轮后只改一个条件，单独统计 30 对题中第十轮和改题都答对的比例。",
-            )}
+            {legacy
+              ? t(
+                  "Overall covers 300 main turns. Joint pass counts how often both turn ten and the edited task pass, across 30 pairs.",
+                  "主测通过率基于 300 个回合。每题第十轮后只改一个条件，单独统计 30 对题中第十轮和改题都答对的比例。",
+                )
+              : t(
+                  "Core covers 300 main turns. We also change one requirement after turn ten in each task. Core joint pass is reported separately and does not enter the score.",
+                  "原主测通过率基于 300 个回合。每题第十轮后只改一个条件，原对照双过率单独统计，不计入能力分。",
+                )}
           </p>
           {legacy ? (
             <p>
@@ -50,8 +89,8 @@ export function Rules({ language, legacy }: { language: Locale; legacy: boolean 
             <>
               <p>
                 {t(
-                  `All four models use low reasoning effort and a ${cap}-token completion limit including reasoning. Up to 16 independent decisions run concurrently.`,
-                  `四款模型的推理强度均为 low，输出上限为 ${cap} token，含推理用量。最多并发 16 个独立决策。`,
+                  `All four models use low reasoning effort and a ${cap}-token completion limit including reasoning. We ran up to 16 independent decisions concurrently on Core and 22 on Challenge.`,
+                  `四款模型的推理强度均为 low，输出上限为 ${cap} token，含推理用量。原主测最多并发 16 个独立决策，进阶题最多并发 22 个。`,
                 )}
               </p>
               <p>
@@ -66,8 +105,8 @@ export function Rules({ language, legacy }: { language: Locale; legacy: boolean 
               <p>
                 <b>{t("Time and cost", "耗时与费用")}</b>
                 {t(
-                  "Timing includes network latency, routing and all sequential calls. Escalation is the share of turns requiring a second call. We use measured tokens across all calls on the 300 main turns to estimate USD per 1,000 turns at standard rates, excluding cache discounts. Actual charges may differ.",
-                  "计时包含网络、路由判断和全部串行调用。升级率表示触发第二次调用的回合占比。根据 300 个主测回合所有调用的实测 token 数，按标准单价估算每千轮美元费用，不计缓存折扣，实际账单可能不同。",
+                  `The current selection covers ${scoring.decisions} turns. We count all 300 Core main turns when Core has weight and all 150 Challenge turns when either advanced measure has weight. Times include the network, routing and sequential calls. Escalation counts turns with a second call. Estimated USD per 1,000 turns uses all measured tokens at standard rates without cache discounts. Actual charges may differ.`,
+                  `当前统计 ${scoring.decisions} 轮。原主测有权重时计入原主测 300 轮，任一进阶项有权重时计入全部进阶 150 轮。耗时包含网络、路由和串行调用。升级率表示调用第二个模型的回合占比。以全部调用的实测 token 数按标准单价估算每千轮费用，不计缓存折扣，实际账单可能不同。`,
                 )}
               </p>
               <table className={styles.prices}>
@@ -99,7 +138,20 @@ export function Rules({ language, legacy }: { language: Locale; legacy: boolean 
           </p>
           <div className={styles.links}>
             {!legacy && (
-              <a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noreferrer">
+              <a
+                href={`https://github.com/lcxyalcx/SpecAgent-Lab/blob/main/docs/${locale === "zh" ? "zh/" : ""}leaderboard.md`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t("Score gaps and intervals", "分差与置信区间")} <ArrowUpRight size={14} />
+              </a>
+            )}
+            {!legacy && (
+              <a
+                href="https://developers.openai.com/api/docs/pricing"
+                target="_blank"
+                rel="noreferrer"
+              >
                 {t("OpenAI pricing", "OpenAI 定价")} <ArrowUpRight size={14} />
               </a>
             )}
@@ -107,11 +159,23 @@ export function Rules({ language, legacy }: { language: Locale; legacy: boolean 
               {t("Dataset guide", "题集说明")} <Download size={14} />
             </a>
             <a download href={"/benchmark/inputs-" + language + ".jsonl"}>
-              {t("Inputs", "模型输入")} <Download size={14} />
+              {legacy ? t("Inputs", "模型输入") : t("Core inputs", "原主测输入")}{" "}
+              <Download size={14} />
             </a>
             <a download href={"/benchmark/gold-" + language + ".jsonl"}>
-              {t("Answer keys", "验收金标")} <Download size={14} />
+              {legacy ? t("Answer keys", "验收金标") : t("Core answers", "原主测金标")}{" "}
+              <Download size={14} />
             </a>
+            {!legacy && (
+              <>
+                <a download href={"/benchmark/challenge-inputs-" + language + ".jsonl"}>
+                  {t("Challenge inputs", "进阶输入")} <Download size={14} />
+                </a>
+                <a download href={"/benchmark/challenge-gold-" + language + ".jsonl"}>
+                  {t("Challenge answers", "进阶金标")} <Download size={14} />
+                </a>
+              </>
+            )}
           </div>
         </div>
       </DialogContent>
@@ -124,7 +188,17 @@ function Comparison({ row, reference }: { row: LeaderRow; reference: LeaderRow }
   if (!row.live || !reference.live) return null;
   const deltas = [
     {
-      name: t("Overall", "主测通过率"),
+      name: t("Ability score", "能力分"),
+      value: Number(
+        ((row.score ?? row.overall * 100) - (reference.score ?? reference.overall * 100)).toFixed(
+          2,
+        ),
+      ),
+      format: (v: number) => v.toFixed(2) + t(" pts", " 分"),
+      lower: false,
+    },
+    {
+      name: t("Core pass rate", "原主测通过率"),
       value: Number(((row.overall - reference.overall) * 100).toFixed(1)),
       format: (v: number) => v.toFixed(1) + t(" pp", " 个百分点"),
       lower: false,
@@ -147,7 +221,7 @@ function Comparison({ row, reference }: { row: LeaderRow; reference: LeaderRow }
       <h3>
         {t("Team vs. ", "对比 ")}
         {reference.live.label}
-        {t(" alone", " 单独运行")}
+        {t(" alone · Same weights", " 单独运行 · 同权重")}
       </h3>
       <dl className={styles.stats}>
         {deltas.map(({ name, value, format, lower }) => (
@@ -169,18 +243,25 @@ export function Model({
   entry,
   labels,
   reference,
+  scoring,
+  language,
 }: {
   row: LeaderRow;
   entry: Series;
   labels: Record<string, string>;
   reference?: LeaderRow;
+  scoring: Scoring;
+  language: Locale;
 }) {
   const { t } = useLocale();
   const stats = [
-    [t("Overall", "主测通过率"), display(row.overall, "overall")],
+    [row.live ? t("Core", "原主测") : t("Overall", "主测通过率"), display(row.overall, "overall")],
     [t("T1–5", "前五轮"), display(row.early, "early")],
     [t("T6–10", "后五轮"), display(row.late, "late")],
-    [t("Joint pass", "对照双过"), display(row.joint, "joint")],
+    [
+      row.live ? t("Core joint", "原对照双过") : t("Joint pass", "对照双过"),
+      display(row.joint, "joint"),
+    ],
     [t("Match", "有解选对"), display(row.solvable, "solvable")],
     [t("No match", "无解拒荐"), display(row.abstain, "abstain")],
   ];
@@ -201,7 +282,12 @@ export function Model({
         <DialogDescription className="break-all">
           {row.model} · {row.createdAt.slice(0, 10)}
         </DialogDescription>
+        <Breakdown row={row} scoring={scoring} />
         {reference && <Comparison row={row} reference={reference} />}
+        {row.live && <CallEvidence row={row} language={language} />}
+        {row.live && (
+          <h3 className="-mb-2 font-semibold">{t("Core 30 diagnostics", "原主测分项")}</h3>
+        )}
         <dl className={styles.stats}>
           {stats.map(([name, value]) => (
             <div key={name}>
@@ -210,9 +296,12 @@ export function Model({
             </div>
           ))}
         </dl>
-        {row.live && <CallEvidence row={row} />}
         <section className={styles.modelDetail}>
-          <h3>{t("Pass rate by category", "各品类通过率")}</h3>
+          <h3>
+            {row.score == null
+              ? t("Pass rate by category", "各品类通过率")
+              : t("Weighted pass rate by category", "各品类加权通过率")}
+          </h3>
           {Object.entries(row.categories)
             .sort((a, b) => b[1] - a[1])
             .map(([code, rate]) => (
@@ -226,13 +315,14 @@ export function Model({
             ))}
         </section>
         <p>
-          {t("Correct main turns", "主测答对")} {Math.round(row.overall * 300)}/300 ·{" "}
-          {t("Jointly correct pairs", "对照双过")} {Math.round(row.joint * 30)}/30
+          {t("Core turns passed", "原主测答对")} {Math.round(row.overall * 300)}/300 ·{" "}
+          {t("Core pairs passed", "原对照双过")} {Math.round(row.joint * 30)}/30
         </p>
         <p className="text-xs text-stone-600">
           {row.live ? (
             <>
-              {t("Truncated final answers", "最终回答被截断")} {row.live.truncated}/300 ·{" "}
+              {t("Truncated final answers", "最终回答被截断")} {row.live.truncated}/
+              {scoring.decisions} ·{" "}
               {t(
                 "The download includes all single and team traces for this language.",
                 "下载文件含该语言的全部单模型与组合调用记录。",
@@ -249,10 +339,13 @@ export function Model({
         <div className={styles.links}>
           <a href={"/benchmark/" + row.file} download>
             <Download size={15} />
-            {row.live
-              ? t("Download all traces", "下载全部调用记录")
-              : t("Download raw run", "下载实测记录")}
+            {row.live ? t("Core traces", "原主测记录") : t("Download raw run", "下载实测记录")}
           </a>
+          {row.weighted && (
+            <a download href={"/benchmark/" + row.weighted.file}>
+              <Download size={15} /> {t("Challenge traces", "进阶记录")}
+            </a>
+          )}
           <Link href="/suite">
             {t("Explore tasks", "查看题目")} <ArrowUpRight size={15} />
           </Link>

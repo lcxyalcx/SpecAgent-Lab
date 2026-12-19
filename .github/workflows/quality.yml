@@ -28,6 +28,8 @@ jobs:
             pnpm suite --locale "$lang" --export public/benchmark
             pnpm suite --score "public/benchmark/qwen-$lang.json"
           done
+          pnpm suite:challenge-export
+          pnpm suite:weighted
           git diff --exit-code -- public/benchmark
       - run: pnpm run eval --split dev
       - run: pnpm run eval --split holdout

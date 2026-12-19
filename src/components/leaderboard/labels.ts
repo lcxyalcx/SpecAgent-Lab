@@ -1,4 +1,5 @@
 import type { LeaderRow, RankMetric } from "@/lib/suite/leaderboard";
+import type { Scoring } from "./weighting";
 
 export type Series = { name: string; detail?: string; color: string };
 
@@ -30,15 +31,23 @@ export function seriesFor(rows: LeaderRow[]): Record<string, Series> {
 export const cloud = (row: LeaderRow) => !!row.live || row.size === "nano" || row.size === "mini";
 
 export function display(value: number, metric: RankMetric) {
+  if (metric === "score") return value.toFixed(2);
   if (metric === "latency" || metric === "p95") return Math.round(value) + " ms";
   if (metric === "cost") return "$" + value.toFixed(2);
   if (metric === "calls") return value.toFixed(2);
   return (100 * value).toFixed(1) + "%";
 }
 
-export function csv(rows: (LeaderRow & { rank: number })[], metric: RankMetric, language: string) {
+export function csv(
+  rows: (LeaderRow & { rank: number })[],
+  metric: RankMetric,
+  language: string,
+  scoring: Scoring,
+) {
   if (!rows.length) return;
   const board = rows[0].live?.kind ?? "legacy";
+  const legacy = board === "legacy";
+  const { preset, values, decisions } = scoring;
   const keys = Object.keys(rows[0].categories);
   const header = [
     "language",
@@ -48,6 +57,20 @@ export function csv(rows: (LeaderRow & { rank: number })[], metric: RankMetric, 
     "model",
     "model_ids",
     "environment",
+    ...(legacy
+      ? []
+      : [
+          "weight_preset",
+          "core_weight",
+          "advanced_weight",
+          "paired_weight",
+          "ability_score_100",
+          "advanced_pass_rate",
+          "advanced_joint_pass",
+          "timed_turns",
+          "challenge_recorded_at",
+          "challenge_source",
+        ]),
     "pass_rate",
     "turns_1_5",
     "turns_6_10",
@@ -56,10 +79,10 @@ export function csv(rows: (LeaderRow & { rank: number })[], metric: RankMetric, 
     "abstain",
     "mean_ms",
     "p95_ms",
-    "calls_per_main_turn",
-    "usd_per_1000_main_turns",
+    legacy ? "calls_per_main_turn" : "calls_per_turn",
+    legacy ? "usd_per_1000_main_turns" : "usd_per_1000_turns",
     "escalation_rate",
-    "truncated_main_answers",
+    legacy ? "truncated_main_answers" : "truncated_answers",
     ...keys,
     ...Array.from({ length: 10 }, (_, i) => "t" + (i + 1)),
     "recorded_at",
@@ -73,6 +96,20 @@ export function csv(rows: (LeaderRow & { rank: number })[], metric: RankMetric, 
     row.model,
     row.live?.models.join(" -> ") ?? row.model,
     cloud(row) ? "api" : "local",
+    ...(legacy
+      ? []
+      : [
+          preset,
+          values.overall,
+          values.advanced,
+          values.paired,
+          row.score ?? row.overall * 100,
+          row.weighted?.advanced,
+          row.weighted?.paired,
+          decisions,
+          row.weighted?.createdAt,
+          row.weighted?.file,
+        ]),
     row.overall,
     row.early,
     row.late,

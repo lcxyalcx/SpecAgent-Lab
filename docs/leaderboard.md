@@ -2,6 +2,65 @@
 
 [简体中文](zh/leaderboard.md) · [Single models](https://spec-agent-lab.vercel.app/leaderboard) · [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) · [Dataset card](../public/benchmark/README.md)
 
+## Weighted rankings · Core 30 and Challenge 30
+
+[Standard](https://spec-agent-lab.vercel.app/leaderboard?tasks=en) · [Advanced first](https://spec-agent-lab.vercel.app/leaderboard?tasks=en&weights=challenge) · [Core only](https://spec-agent-lab.vercel.app/leaderboard?tasks=en&weights=core) · [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams&tasks=en)
+
+Updated December 20, 2026. Only four of the original 300 English turns separated teams on correctness. Two teams had identical pass and fail patterns. We kept the recordings and added a separate set of volume orders. We fixed the weights before collecting Challenge answers. All entries use the same prompts, answer keys and weights.
+
+| Component | Standard | Advanced first | Core only | Scoring unit |
+| --- | ---: | ---: | ---: | --- |
+| Core 30 | 20% | 0% | 100% | 300 turns with any valid item or correct abstention |
+| Advanced decisions | 50% | 60% | 0% | 90 optimal choices at turns 3, 5 and 8 |
+| Advanced joint pass | 30% | 40% | 0% | 30 pairs, with both turn 10 and its follow-up edit correct |
+
+The standard score equals 20 × Core pass rate + 50 × advanced pass rate + 30 × joint pass rate, using fractions. Each Core pass earns about 0.067 points. Each advanced pass earns about 0.556 points. Passing a pair earns 1 point, and neither member is counted elsewhere. Custom weights sum to 100%. Both URLs and CSV exports preserve them. Category scores use the same formula within each category. The board reports latency, cost and escalations separately.
+
+### Spread and uncertainty
+
+Range is the difference between the highest and lowest score. Mean gap averages the absolute differences across all pairs in the same board and language. The 95% intervals cover the standard first-place score minus second place. All differences are in points out of 100.
+
+| Board | Core range | Standard range | Core mean gap | Standard mean gap | First vs. second and 95% interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| English singles | 2.33 | 28.44 | 1.22 | 15.99 | 0.07 [0.00, 0.20] |
+| English teams | 1.33 | 12.18 | 0.89 | 8.12 | 1.11 [0.00, 2.78] |
+| Chinese singles | 4.00 | 8.80 | 2.22 | 5.28 | 0.20 [−0.13, 0.60] |
+| Chinese teams | 2.67 | 9.76 | 1.78 | 6.50 | 0.33 [−1.40, 1.93] |
+
+The spread widened on all four boards. Each first-versus-second interval includes zero. Terra and Astra both passed every advanced decision in both languages as single models. Their standard ranking depends on Core. Separating the strongest single models remains an open problem.
+
+### Standard profile results
+
+| Board | Entry | Core /300 | Advanced /90 | Joint /30 | Score | Mean ms | USD/1k |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| English singles | Terra | 294 | 90 | 30 | **99.60** | 1713 | 0.5050 |
+| English singles | Astra | 293 | 90 | 30 | **99.53** | 1731 | 3.0576 |
+| English singles | Sol | 296 | 85 | 22 | **88.96** | 1356 | 0.7151 |
+| English singles | Luna | 289 | 61 | 18 | **71.16** | 2059 | 0.1077 |
+| English teams | Luna → Astra | 293 | 90 | 30 | **99.53** | 3128 | 2.3089 |
+| English teams | Luna → Terra | 293 | 88 | 30 | **98.42** | 3058 | 0.4641 |
+| English teams | Luna → Sol | 297 | 82 | 22 | **87.36** | 2885 | 0.6160 |
+| Chinese singles | Astra | 295 | 90 | 30 | **99.67** | 1595 | 3.4853 |
+| Chinese singles | Terra | 292 | 90 | 30 | **99.47** | 1990 | 0.5775 |
+| Chinese singles | Luna | 283 | 87 | 27 | **94.20** | 1801 | 0.1029 |
+| Chinese singles | Sol | 288 | 84 | 25 | **90.87** | 1268 | 0.8093 |
+| Chinese teams | Luna → Astra | 298 | 89 | 30 | **99.31** | 2750 | 2.4624 |
+| Chinese teams | Luna → Terra | 293 | 89 | 30 | **98.98** | 2837 | 0.4803 |
+| Chinese teams | Luna → Sol | 290 | 85 | 23 | **89.56** | 2587 | 0.6447 |
+
+The 2,761 new calls cost an estimated USD 4.26 at standard rates. All 24 truncated Challenge calls were English Luna responses. Teams replaced 17 of these drafts. The remaining seven were final responses and counted as failures. Even crediting all seven as correct would raise English Luna only to 75.27 points, leaving its rank unchanged.
+
+### Challenge design and reproduction
+
+- Each order has 8 to 10 synthetic offers. Buy the entire quantity from one SKU. Apply a discount once if the subtotal reaches the threshold, then add one order fee. Enforce stock, deadline, total budget and tag constraints. Rank feasible offers by price and delivery in the requested order, then by ascending SKU. Return `NONE` if there is no match.
+- Ten requests change quantity, alternatives, exclusions, earlier requirements and priorities. Each task adds one edit after turn ten. Ten edits cut the budget by one yuan and remove the last match. Ten raise it by one yuan to restore a match. Ten swap priorities and change the winning SKU. Of 150 decisions per language, 35 have no solution. Languages share catalogs, constraints and reference choices.
+- The [generator](../src/lib/suite/challenge.ts) uses fixed seeds, checking feasibility and answer changes before inference. Tasks share a procurement template across eight categories. Independent human review remains pending. This measures performance on that task family. Each configuration ran once. Difference intervals use 2,000 paired bootstrap draws of whole tasks. Core and Challenge are independently resampled, keeping each task's turns together.
+- Both runs share model IDs, inference settings and routing below. Routing uses the full history to determine when turn six begins. Challenge used up to 22 concurrent decisions and Core up to 16. The standard profile pools the 300 Core main turns and all 150 Challenge decisions, including the edits. Selecting only one suite uses its 300 or 150 decisions. Custom weights change quality scores and retain every timed decision in each active suite. P95 uses pooled raw times. Costs include replaced drafts at [standard prices](https://developers.openai.com/api/docs/pricing) before cache discounts.
+- Run `corepack pnpm suite:weighted` to recompute rankings, gaps and intervals offline. Use `corepack pnpm suite:challenge-export` to rebuild inputs and references. **Paid collection** via `corepack pnpm suite:challenge` accepts the same hidden prompt or process variable as below. It resumes under `.specagent-lab/challenge` with an estimated USD 17 guard per process. On a full restart only saved usage is recovered. Verify new records with `corepack pnpm suite:weighted --challenge-directory .specagent-lab/challenge`.
+- [English inputs](../public/benchmark/challenge-inputs-en.jsonl) · [English references](../public/benchmark/challenge-gold-en.jsonl) · [English recordings](../public/benchmark/challenge-en.json) · [Chinese inputs](../public/benchmark/challenge-inputs-zh.jsonl) · [Chinese references](../public/benchmark/challenge-gold-zh.jsonl) · [Chinese recordings](../public/benchmark/challenge-zh.json)
+
+The two earlier runs are documented separately below for comparison.
+
 ## GPT-6 series · sku-low-v2
 
 Published December 20, 2026. We tested [four OpenAI models](https://developers.openai.com/api/docs/models) individually and in three two-model cascades. [English](../public/benchmark/current-en.json) and [Chinese](../public/benchmark/current-zh.json) recordings contain independent calls for all seven configurations. We rank each task language and board separately. Select a name to inspect category scores, requests, raw answers, call durations and token use.

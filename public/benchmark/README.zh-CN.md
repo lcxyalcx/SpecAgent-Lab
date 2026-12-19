@@ -6,6 +6,19 @@
 
 [单模型榜与模型组合榜](../../docs/zh/leaderboard.md)采用 `sku-low-v2` 推理配置。[中文](current-zh.json)与[英文](current-en.json)记录保留完整决策中的每次调用，包括被替换的首答。运行 `corepack pnpm suite:rankings` 可离线校验并复算两份记录。下文介绍的原始协议 `sku-replay-v1` 与新配置共用题面与金标，两个批次分别排名。
 
+## Challenge 30 与加权排名
+
+[默认榜](https://spec-agent-lab.vercel.app/leaderboard?tasks=zh)给原主测 300 轮分配 20% 权重，进阶题第 3、5、8 轮共 90 项占 50%，进阶第 10 轮与改题组成的 30 组双过占 30%。每组两题都答对才得分。原主测的对照题仍可单独查看。支持网页自定义权重或切回[仅原主测](https://spec-agent-lab.vercel.app/leaderboard?tasks=zh&weights=core)。详见[计分方法与对照报告](../../docs/zh/leaderboard.md)。
+
+独立发布的进阶题版本为 `challenge-30-v1`，协议为 `checkout-low-v1`。每题包含十轮用户需求和一次追加的单条件修改。[生成器](../../src/lib/suite/challenge.ts)固定 8 至 10 个报价、库存、到货时间、费用、满减与功能要求。按最新优先级选出唯一最优商品，无解时返回 `NONE`。两种语言共享合成数据，采用同一套采购流程。金标已通过独立程序复核，未经过独立人工审题。
+
+| 语言 | 模型输入 | 金标 | 调用记录 |
+| --- | --- | --- | --- |
+| 中文 | [题面](challenge-inputs-zh.jsonl) | [答案](challenge-gold-zh.jsonl) | [实测](challenge-zh.json) |
+| 英文 | [题面](challenge-inputs-en.jsonl) | [答案](challenge-gold-en.jsonl) | [实测](challenge-en.json) |
+
+使用 `corepack pnpm suite:challenge-export` 重新生成输入和金标，使用 `corepack pnpm suite:weighted` 离线复算两套数据。[数据指纹](../../src/lib/suite/protocol.ts)沿用共用的输入和金标序列化方式，实际推理配置由输入文件与记录头指定，推理强度为 low，输出上限 512 token。下文介绍原始 Core 题集。
+
 ## 数据边界
 
 - [能力索引](tasks-zh.jsonl)覆盖 102 道双语十轮题。60 道开放场景和 12 道目录开发题的标签描述设计意图。其余 30 道来自[商品题库](../../src/lib/assessment/cases.ts)的公开 `holdout` 分组，构成核心集。原始 ID 保留用于追溯。若要判断未见任务上的泛化，应另收新题并在推理前冻结规则。
