@@ -240,6 +240,44 @@
 .caption span {
   margin-left: auto;
 }
+.compare,
+.contenders p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--rust, #9e4426);
+  font-weight: 550;
+}
+.compare b {
+  color: #3d3630;
+  padding-right: 9px;
+  margin-right: 4px;
+  border-right: 1px solid #d6cec1;
+}
+.compare:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.contenders {
+  display: grid;
+  gap: 10px;
+}
+.contenders p {
+  color: #494238;
+  gap: 9px;
+  font-size: 13px;
+}
+.contenders b {
+  background: #f6ede3;
+  color: #9e4426;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+.contenders strong {
+  font-size: 16px;
+  color: #9e4426;
+  margin-left: auto;
+}
 .table {
   width: 100%;
   border-spacing: 0;
@@ -276,6 +314,7 @@
   height: 100%;
   padding: 6px 4px;
   flex-wrap: wrap;
+  text-wrap: balance;
 }
 .table thead button:hover,
 .table thead th[aria-sort] {
@@ -643,6 +682,17 @@
     gap: 15px;
   }
 }
+@media (min-width: 881px) and (max-width: 1140px) {
+  .table:is([data-columns="10"], [data-columns="11"]) tbody td {
+    padding-inline: 2px;
+  }
+  .table:is([data-columns="10"], [data-columns="11"]) thead th {
+    font-size: 12px;
+  }
+  .table:is([data-columns="10"], [data-columns="11"]) thead button {
+    padding-inline: 1px;
+  }
+}
 @media (max-width: 880px) {
   .hero {
     gap: 15px;
@@ -666,7 +716,8 @@
     order: 1;
     margin-left: auto;
   }
-  .caption p {
+  .caption p,
+  .caption .compare {
     order: 2;
     flex-basis: 100%;
   }
@@ -687,6 +738,9 @@
   }
   .table[data-columns="9"] tbody tr {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .table[data-columns="10"] tbody tr {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
   .table tbody tr + tr :is(td, th) {
     border-top: 0;
@@ -786,21 +840,11 @@
     width: 100%;
     min-width: 0;
   }
-  .filters:has(label:only-child) {
-    width: auto;
+  .filters label:first-child {
+    flex-basis: 84px;
   }
-  .filters label:only-child {
-    display: flex;
-    flex-basis: auto;
-    gap: 8px;
-    white-space: nowrap;
-  }
-  .filters label:only-child select {
-    width: auto;
-  }
-  .controls:has(.filters label:only-child) .switch button {
-    padding-inline: 8px;
-    white-space: nowrap;
+  .filters label:nth-child(2) {
+    flex-basis: 162px;
   }
   .switch,
   .switch button {
@@ -843,6 +887,10 @@
   .stats {
     gap: 8px;
   }
+  .prices :is(td, th) {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
   .stats dd {
     font-size: 14px;
   }
@@ -854,6 +902,11 @@
     display: flex;
     justify-content: space-between;
     align-items: baseline;
+  }
+}
+@media (max-width: 420px) {
+  .table[data-columns="10"] tbody tr {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 @media (max-width: 365px) {

@@ -16,6 +16,7 @@ import {
   type RankMetric,
 } from "@/lib/suite/leaderboard";
 import { Model, Rules } from "./details";
+import { LeaderComparison } from "./leader-comparison";
 import { cloud, csv, seriesFor, display } from "./labels";
 import { Trajectory } from "./trajectory";
 import { scoringFor, Weighting } from "./weighting";
@@ -38,18 +39,26 @@ export function Leaderboard({
   const { locale, t } = useLocale();
   const search = useSearchParams();
   const teams = search.get("board") === "teams";
-  const legacy = !teams && search.get("run") === "legacy";
+  const requested = search.get("run");
+  // Weight-only links predate Frontier. Never reinterpret their score components.
+  const run =
+    !teams && requested === "legacy"
+      ? "legacy"
+      : requested === "challenge" || (!requested && search.has("weights"))
+        ? "challenge"
+        : "frontier";
+  const legacy = run === "legacy";
+  const frontier = run === "frontier";
   const chosen = search.get("tasks");
   const language = chosen === "en" || chosen === "zh" ? chosen : locale;
   const [scope, setScope] = useState<Scope>("all");
   const [sortBy, sort] = useState<RankMetric>("score");
   const categories = sortBy.startsWith("category:");
-  const hasChallenge = !legacy && data[language].every((row) => !row.live || row.weighted);
-  const scoring = scoringFor(hasChallenge ? search.get("weights") : "core");
-  const coreOnly = scoring.values.overall === 1;
+  const scoring = scoringFor(legacy ? "core" : search.get("weights"), frontier);
+  const coreOnly = !frontier && scoring.values.overall === 1;
   const { decisions } = scoring;
   const live = applyWeights(
-    data[language].filter((r) => r.live),
+    data[language].filter((r) => r.live && !!r.frontier === frontier),
     scoring.values,
   );
   const singles = live.filter((r) => r.live?.kind === "single");
@@ -68,7 +77,12 @@ export function Leaderboard({
     const params = new URLSearchParams(search);
     if (value) params.set(key, value);
     else params.delete(key);
-    if (key === "board" && value === "teams") params.delete("run");
+    if (key === "run") params.delete("weights");
+    if (key === "weights") params.set("run", run);
+    if (key === "board" && value === "teams" && legacy) {
+      params.delete("weights");
+      params.delete("run");
+    }
     return "/leaderboard" + (params.size ? "?" + params.toString() : "");
   }
   const date = models
@@ -77,12 +91,12 @@ export function Leaderboard({
     )
     .sort()
     .at(-1);
-  const summary: Column[] = [
-    {
-      id: "score",
-      title: t("Score", "能力分"),
-      note: t("Weighted pass rates · 0–100 points", "三项通过率加权，满分 100 分"),
-    },
+  const scoreColumn: Column = {
+    id: "score",
+    title: t("Score", "能力分"),
+    note: t("Weighted pass rates · 0–100 points", "三项通过率加权，满分 100 分"),
+  };
+  const coreColumns: Column[] = [
     {
       id: "overall",
       title: coreOnly ? t("Overall", "主测通过率") : t("Core", "原主测"),
@@ -129,9 +143,11 @@ export function Leaderboard({
       title: t("No match", "无解拒荐"),
       note: t("Correct abstention when no item qualifies · 19 turns", "无解时正确拒荐，共 19 轮"),
     },
+  ];
+  const efficiency: Column[] = [
     {
       id: "calls",
-      title: t("Calls/turn", "每轮调用"),
+      title: t("Calls / turn", "每轮调用"),
       note: t(`Mean API calls over ${decisions} turns`, `${decisions} 轮平均每轮调用 API 的次数`),
     },
     {
@@ -149,40 +165,82 @@ export function Leaderboard({
     },
     {
       id: "latency",
-      title: t("Mean time", "平均耗时"),
+      title: frontier ? t("Mean (ms)", "均值 (ms)") : t("Mean time", "平均耗时"),
       note: t(`Mean elapsed time across ${decisions} turns`, `${decisions} 轮平均耗时`),
     },
     {
       id: "p95",
-      title: t("P95", "P95 耗时"),
+      title: frontier ? "P95 (ms)" : t("P95", "P95 耗时"),
       note: t(`95th percentile across ${decisions} turns`, `${decisions} 轮耗时的第 95 百分位数`),
     },
   ];
-  const byCategory: Column[] = Object.entries(counts).map(([key, n]) => ({
+  const frontierColumns: Column[] = [
+    {
+      id: "t4",
+      title: t("Turn 4", "第 4 轮"),
+      note: t("Turn 4 · 32 decisions", "第 4 轮通过率，共 32 题"),
+    },
+    {
+      id: "t7",
+      title: t("Turn 7", "第 7 轮"),
+      note: t("Turn 7 · 32 decisions", "第 7 轮通过率，共 32 题"),
+    },
+    {
+      id: "paired",
+      title: t("Joint pass", "末轮双过"),
+      note: t("Both turn 10 and the single edit pass · 32 pairs", "第十轮与改题都通过，共 32 对"),
+    },
+    {
+      id: "raw",
+      title: t("Raw pass", "原始通过率"),
+      note: t("All 128 decisions, equally weighted", "全部 128 轮等权统计"),
+    },
+    {
+      id: "t10",
+      title: t("Turn 10", "第 10 轮"),
+      note: t("Turn 10 before the edit · 32 decisions", "改题前第 10 轮通过率，共 32 题"),
+    },
+    {
+      id: "contrast",
+      title: t("Edit", "改题"),
+      note: t("One changed condition · 32 decisions", "只改一个条件后的通过率，共 32 题"),
+    },
+  ];
+  const byCategory: Column[] = Object.keys(
+    frontier ? (models[0]?.categories ?? counts) : counts,
+  ).map((key) => ({
     id: `category:${key}`,
     title: labels[key],
-    note: coreOnly
-      ? t("Pass rate · " + n + " main turns", "该品类通过率，共 " + n + " 轮主测")
-      : t("Weighted pass rate in this category", "该品类加权通过率"),
+    note: frontier
+      ? t("Weighted pass rate · 4 tasks per category", "该品类加权通过率，每类 4 题")
+      : coreOnly
+        ? t(
+            "Pass rate · " + counts[key] + " main turns",
+            "该品类通过率，共 " + counts[key] + " 轮主测",
+          )
+        : t("Weighted pass rate in this category", "该品类加权通过率"),
   }));
   const options = categories
     ? byCategory
-    : summary.filter(({ id }) => {
-        if (id === "score" || id === "advanced" || id === "paired") return !coreOnly;
-        if (id === "escalation") return teams;
-        if (id === "calls" || id === "cost") return !legacy;
-        if (id === "early" || id === "solvable" || id === "abstain") return legacy;
-        return true;
-      });
+    : [scoreColumn, ...(frontier ? frontierColumns : coreColumns), ...efficiency].filter(
+        ({ id }) => {
+          if (id === "score" || id === "advanced" || id === "paired") return !coreOnly;
+          if (id === "escalation") return teams;
+          if (id === "calls" || id === "cost") return !legacy;
+          if (id === "early" || id === "solvable" || id === "abstain") return legacy;
+          return true;
+        },
+      );
   const columns = options.filter(
-    ({ id }) => coreOnly || id === sortBy || (id !== "late" && id !== "joint"),
+    ({ id }) => coreOnly || id === sortBy || !["late", "joint", "t10", "contrast"].includes(id),
   );
   const sortable = options.filter((column) => column.id !== "escalation");
   const current = sortable.find((c) => c.id === sortBy) ?? sortable[0];
   const metric = current.id;
   const ranked = rankRows(models, metric);
   let rankNote = current.note;
-  if (metric === "score" && ranked.length > 1) {
+  const compare = frontier && metric === "score" && ranked.length > 1;
+  if (!frontier && metric === "score" && ranked.length > 1) {
     const gap = scoreRange(ranked.map((r) => valueFor(r, "score")));
     const coreGap = scoreRange(ranked.map((r) => r.overall * 100));
     rankNote = t(
@@ -201,20 +259,26 @@ export function Leaderboard({
       <header className={styles.hero}>
         <div>
           <div className={styles.kicker}>
-            <Trophy size={15} /> {hasChallenge ? "Core 30 + Challenge 30" : "Core 30"}{" "}
+            <Trophy size={15} />{" "}
+            {frontier ? "Frontier 32" : legacy ? "Core 30" : "Core 30 + Challenge 30"}{" "}
             <span>/</span> SpecAgent Lab
           </div>
           <h1>{t("Model leaderboard", "模型榜单")}</h1>
           <p>
-            {!hasChallenge
+            {frontier
               ? t(
-                  "30 shopping tasks · 300 main turns · 30 contrast pairs",
-                  "30 道购物任务 · 300 轮主测 · 30 组对照",
+                  "32 cross-store orders · 128 decisions · 32 paired edits",
+                  "32 道跨店组合采购题 · 128 轮决策 · 32 组对照",
                 )
-              : t(
-                  "300 core turns · 90 advanced turns · 30 advanced pairs",
-                  "300 轮原主测 · 90 轮进阶题 · 30 组进阶对照",
-                )}
+              : legacy
+                ? t(
+                    "30 shopping tasks · 300 main turns · 30 contrast pairs",
+                    "30 道购物任务 · 300 轮主测 · 30 组对照",
+                  )
+                : t(
+                    "300 core turns · 90 advanced turns · 30 advanced pairs",
+                    "300 轮原主测 · 90 轮进阶题 · 30 组进阶对照",
+                  )}
           </p>
         </div>
         <div className={styles.actions}>
@@ -249,10 +313,15 @@ export function Leaderboard({
       <section className={styles.panel} aria-label={teams ? teamTitle : singleTitle}>
         {teams && (
           <p className={styles.routing}>
-            {t(
-              "Luna answers first. The second model answers independently from turn 6 onward, or earlier if Luna gives no catalog SKU.",
-              "Luna 先答。第 6 轮起，或前五轮未返回目录内商品编号时（含 NONE），第二个模型独立重答。",
-            )}
+            {frontier
+              ? t(
+                  "Luna goes first. The second model answers independently from turn 6 onward, or earlier if Luna returns NONE or an invalid bundle code.",
+                  "Luna 先答。第 6 轮起，或此前 Luna 返回 NONE 或无效组合码时，第二个模型独立重答。",
+                )
+              : t(
+                  "Luna answers first. The second model answers independently from turn 6 onward, or earlier if Luna gives no catalog SKU.",
+                  "Luna 先答。第 6 轮起，或前五轮未返回目录内商品编号时（含 NONE），第二个模型独立重答。",
+                )}
           </p>
         )}
         <div className={styles.controls}>
@@ -277,21 +346,20 @@ export function Leaderboard({
                 <option value="en">{t("English", "英文")}</option>
               </select>
             </label>
-            {!teams && (
-              <label>
-                {t("Runs", "评测批次")}
-                <select
-                  value={legacy ? "legacy" : ""}
-                  onChange={(e) => {
-                    window.history.replaceState(null, "", href("run", e.target.value));
-                    if (!categories) sort("score");
-                  }}
-                >
-                  <option value="">{t("GPT-6 series", "GPT-6 系列")}</option>
-                  <option value="legacy">{t("Legacy runs", "历史实测")}</option>
-                </select>
-              </label>
-            )}
+            <label>
+              {t("Runs", "评测批次")}
+              <select
+                value={run}
+                onChange={(e) => {
+                  window.history.replaceState(null, "", href("run", e.target.value));
+                  if (!categories) sort("score");
+                }}
+              >
+                <option value="frontier">Frontier 32</option>
+                <option value="challenge">Core + Challenge 30</option>
+                {!teams && <option value="legacy">{t("Legacy runs", "历史实测")}</option>}
+              </select>
+            </label>
             {legacy && (
               <label>
                 {t("Runtime", "运行环境")}
@@ -304,14 +372,14 @@ export function Leaderboard({
             )}
           </div>
         </div>
-        {hasChallenge && (
+        {!legacy && (
           <Weighting
             scoring={scoring}
             choose={(value) => {
               window.history.replaceState(
                 null,
                 "",
-                href("weights", value === "standard" ? "" : value),
+                href("weights", value === "standard" || value === "frontier" ? "" : value),
               );
               if (!categories) sort("score");
             }}
@@ -328,10 +396,14 @@ export function Leaderboard({
               ))}
             </select>
           </label>
-          <p aria-live="polite">
+          {compare ? (
+            <LeaderComparison first={ranked[0]} second={ranked[1]} scoring={scoring} />
+          ) : (
+            <p aria-live="polite">
               {rankNote} ·{" "}
-            {lower ? t("Lower is better", "越低越好") : t("Higher is better", "越高越好")}
-          </p>
+              {lower ? t("Lower is better", "越低越好") : t("Higher is better", "越高越好")}
+            </p>
+          )}
           <span>
             {legacy && (
               <>
@@ -404,7 +476,9 @@ export function Leaderboard({
                             : undefined
                         }
                       >
-                        {display(score, c.id)}
+                        {frontier && (c.id === "latency" || c.id === "p95")
+                          ? Math.round(score)
+                          : display(score, c.id)}
                       </strong>
                       {active && (
                         <span aria-hidden className={styles.track}>
@@ -443,9 +517,9 @@ export function Leaderboard({
           </span>
         </div>
       </section>
-      {models.length > 0 && scoring.values.overall > 0 && (
+      {models.length > 0 && (frontier || scoring.values.overall > 0) && (
         <Trajectory
-          key={language + (teams ? "teams" : legacy ? scope : "single")}
+          key={run + language + (teams ? "teams" : legacy ? scope : "single")}
           rows={models}
           series={series}
         />

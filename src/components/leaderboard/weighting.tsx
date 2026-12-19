@@ -1,6 +1,7 @@
 import { useLocale } from "@/components/locale";
 import { translate, type Locale } from "@/lib/locale";
 import {
+  frontierWeights,
   weights,
   type LeaderRow,
   type ScoreWeights,
@@ -10,18 +11,23 @@ import { display } from "./labels";
 import styles from "./weighting.module.css";
 
 export type Scoring = {
-  preset: WeightPreset | "custom";
+  preset: WeightPreset | "frontier" | "custom";
   values: ScoreWeights;
   decisions: number;
+  frontier: boolean;
 };
 
 const components = ["overall", "advanced", "paired"] as const;
 const presets = ["standard", "challenge", "core", "custom"] as const;
 const color = { overall: "#5e7b9b", advanced: "#bb5b38", paired: "#46816d" };
 
-export function scoringFor(param: string | null): Scoring {
-  let preset: Scoring["preset"] = param === "core" || param === "challenge" ? param : "standard";
-  let values = weights[preset];
+export function scoringFor(param: string | null, frontier: boolean): Scoring {
+  let preset: Scoring["preset"] = frontier
+    ? "frontier"
+    : param === "core" || param === "challenge"
+      ? param
+      : "standard";
+  let values = preset === "frontier" ? frontierWeights : weights[preset];
   if (param && /^\d{1,3},\d{1,3},\d{1,3}$/.test(param)) {
     const [core, advanced, paired] = param.split(",").map(Number);
     if (core + advanced + paired === 100) {
@@ -32,20 +38,22 @@ export function scoringFor(param: string | null): Scoring {
   return {
     preset,
     values,
-    decisions: values.overall === 1 ? 300 : values.overall === 0 ? 150 : 450,
+    frontier,
+    decisions: frontier ? 128 : values.overall === 1 ? 300 : values.overall === 0 ? 150 : 450,
   };
 }
 
-function names(locale: Locale) {
+function names(locale: Locale, frontier: boolean) {
   const t = translate(locale);
   return {
     standard: t("Standard", "标准"),
+    frontier: t("Standard", "标准"),
     challenge: t("Advanced first", "进阶优先"),
     core: t("Core only", "仅原主测"),
     custom: t("Custom", "自定义"),
-    overall: t("Core", "原主测"),
-    advanced: t("Advanced", "进阶"),
-    paired: t("Joint pass", "进阶双过"),
+    overall: frontier ? t("Turn 4", "第 4 轮") : t("Core", "原主测"),
+    advanced: frontier ? t("Turn 7", "第 7 轮") : t("Advanced", "进阶"),
+    paired: frontier ? t("Joint pass", "末轮双过") : t("Joint pass", "进阶双过"),
   };
 }
 
@@ -57,11 +65,12 @@ export function Weighting({
   choose: (value: string) => void;
 }) {
   const { locale, t } = useLocale();
-  const labels = names(locale);
+  const labels = names(locale, scoring.frontier);
+  const modes = scoring.frontier ? (["frontier", "custom"] as const) : presets;
   const percentages = components.map((key) => Math.round(scoring.values[key] * 100));
   const custom = scoring.preset === "custom";
   function adjust(index: number, percent: number) {
-    // Adjust the other advanced component first. Keep integer percentages summing to 100.
+    // Absorb changes into the paired weight first. Keep integer percentages summing to 100.
     const preserved = index === 0 ? 1 : 0;
     const next = [...percentages];
     next[index] = percent;
@@ -72,7 +81,7 @@ export function Weighting({
   return (
     <div className={styles.weighting}>
       <div className={styles.options} role="group" aria-label={t("Score weights", "能力分权重")}>
-        {presets.map((preset) => (
+        {modes.map((preset) => (
           <button
             key={preset}
             aria-pressed={preset === scoring.preset}
@@ -120,14 +129,18 @@ export function Weighting({
 
 export function Breakdown({ row, scoring }: { row: LeaderRow; scoring: Scoring }) {
   const { locale, t } = useLocale();
-  if (!row.weighted) return null;
-  const labels = names(locale);
-  const counts = { overall: 300, advanced: 90, paired: 30 };
-  const rates = {
-    overall: row.overall,
-    advanced: row.weighted.advanced,
-    paired: row.weighted.paired,
-  };
+  const labels = names(locale, scoring.frontier);
+  const counts = scoring.frontier
+    ? { overall: 32, advanced: 32, paired: 32 }
+    : { overall: 300, advanced: 90, paired: 30 };
+  const rates = row.frontier
+    ? { overall: row.frontier.t4, advanced: row.frontier.t7, paired: row.frontier.paired }
+    : row.weighted && {
+        overall: row.overall,
+        advanced: row.weighted.advanced,
+        paired: row.weighted.paired,
+      };
+  if (!rates) return null;
   return (
     <section className={styles.breakdown}>
       <h3>

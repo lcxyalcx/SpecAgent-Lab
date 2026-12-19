@@ -7,35 +7,32 @@ import { getProbes } from "../src/lib/suite/dataset";
 import {
   challengeHeader,
   currentHeader,
+  frontierHeader,
   readChallenge,
   readCheckpoint,
   readCurrent,
+  readFrontier,
 } from "../src/lib/suite/current-record";
 import { datasetFingerprint, messagesFor } from "../src/lib/suite/protocol";
-import {
-  arms,
-  cap,
-  escalate,
-  prices,
-  policyVersion,
-  type CurrentModel,
-} from "../src/lib/suite/current";
+import { arms, escalate, prices, policyVersion, type CurrentModel } from "../src/lib/suite/current";
 import type { Probe, SuiteRun } from "../src/lib/suite/types";
 
 type Language = SuiteRun["locale"];
-const ok = z.object({
-  model: z.string(),
-  choices: z.tuple([
-    z.object({
-      message: z.object({ content: z.string() }),
-      finish_reason: z.enum(["stop", "length"]),
+function responseSchema(cap: number) {
+  return z.object({
+    model: z.string(),
+    choices: z.tuple([
+      z.object({
+        message: z.object({ content: z.string() }),
+        finish_reason: z.enum(["stop", "length"]),
+      }),
+    ]),
+    usage: z.object({
+      prompt_tokens: z.number().int().positive(),
+      completion_tokens: z.number().int().nonnegative().max(cap),
     }),
-  ]),
-  usage: z.object({
-    prompt_tokens: z.number().int().positive(),
-    completion_tokens: z.number().int().nonnegative().max(cap),
-  }),
-});
+  });
+}
 const round = (n: number) => Math.ceil(n * 1000) / 1000;
 const cost = (name: CurrentModel, input: number, output: number) =>
   (prices[name].input * input + prices[name].output * output) / 1e6;
@@ -49,13 +46,44 @@ type Call = {
 };
 type Row = { id: string; ms: number; calls: Call[] };
 class CollectionError extends Error {}
+
+const suites = {
+  current: {
+    schema: currentHeader,
+    readRecording: readCurrent,
+    load: async () => getProbes,
+    concurrency: 16,
+    limit: 20,
+    main: 300,
+    contrasts: 30,
+  },
+  challenge: {
+    schema: challengeHeader,
+    readRecording: readChallenge,
+    load: async () => (await import("../src/lib/suite/challenge")).getChallenges,
+    concurrency: 22,
+    limit: 17,
+    main: 120,
+    contrasts: 30,
+  },
+  frontier: {
+    schema: frontierHeader,
+    readRecording: readFrontier,
+    load: async () => (await import("../src/lib/suite/frontier")).getFrontier,
+    concurrency: 24,
+    limit: 18.5,
+    main: 96,
+    contrasts: 32,
+  },
+} as const;
+
 // Only checkpointed spend can be reconstructed from disk. Keep everything else
 // across retries, including interrupted teams and requests with unknown usage.
 export class CollectionBudget {
-  constructor(readonly suite: "current" | "challenge" = "current") {}
+  constructor(readonly suite: keyof typeof suites = "current") {}
 
   get limit() {
-    return this.suite === "challenge" ? 17 : 20;
+    return suites[this.suite].limit;
   }
 
   saved = 0;
@@ -87,14 +115,12 @@ export async function measureCurrent(
   budget = new CollectionBudget(),
   beforeRequests?: () => Promise<void>,
 ) {
-  const challenge = budget.suite === "challenge";
+  const frontier = budget.suite === "frontier";
   const root = join(".specagent-lab", budget.suite);
-  const concurrency = challenge ? 22 : 16;
-  const getAll: typeof getProbes = challenge
-    ? (await import("../src/lib/suite/challenge")).getChallenges
-    : getProbes;
-  const schema = challenge ? challengeHeader : currentHeader;
-  const readRecording = challenge ? readChallenge : readCurrent;
+  const { concurrency, schema, readRecording, load, main, contrasts } = suites[budget.suite];
+  const getAll: typeof getProbes = await load();
+  const cap = schema.shape.maxTokens.value;
+  const ok = responseSchema(cap);
   const template = {
     datasetVersion: schema.shape.datasetVersion.value,
     protocolVersion: schema.shape.protocolVersion.value,
@@ -118,25 +144,34 @@ export async function measureCurrent(
     for (let i = 0; i < 6 && !stopped; i++) {
       budget.reserve(allowance);
       let result: Response;
+      let raw: unknown;
+      const signal = AbortSignal.timeout(frontier ? 120_000 : 60_000);
       try {
         result = await fetch("https://api.openai.com/v1/chat/completions", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
           body,
           redirect: "error",
-          signal: AbortSignal.timeout(60000),
+          signal,
         });
-      } catch {
+        if (result.ok) raw = await result.json();
+      } catch (error) {
+        // Retain the full reservation on timeout, including interrupted response bodies.
+        const timedOut =
+          signal.aborted || (error instanceof Error && error.name === "TimeoutError");
+        if (frontier && i < 5 && timedOut) continue;
+        if (error instanceof SyntaxError) throw error;
         throw new CollectionError("Transport failed. Retry from the last local checkpoint.");
       }
       if (!result.ok) {
-        if (result.status < 500) budget.settle(allowance, 0);
+        const timeout = frontier && result.status === 408;
+        if (result.status < 500 && !timeout) budget.settle(allowance, 0);
         const quota = await result
           .json()
           .then((r) => r.error?.code === "insufficient_quota")
           .catch(() => false);
         if (quota) throw new CollectionError("Insufficient quota");
-        if ((result.status === 429 || result.status >= 500) && i < 5) {
+        if ((timeout || result.status === 429 || result.status >= 500) && i < 5) {
           await pause(
             Math.min(
               65000,
@@ -147,7 +182,6 @@ export async function measureCurrent(
         }
         throw new CollectionError("HTTP " + result.status + " on " + model);
       }
-      const raw = await result.json();
       const ms = round(performance.now() - started);
       const parsed = ok.safeParse(raw);
       if (!parsed.success || parsed.data.model !== model)
@@ -171,8 +205,8 @@ export async function measureCurrent(
   const finalize: Array<() => Promise<void>> = [];
   for (const locale of ["zh", "en"] as const) {
     const all = getAll(locale);
-    if (challenge && (all.length !== 150 || all.filter((p) => p.variant === "main").length !== 120))
-      throw new CollectionError("Expected 120 challenge turns and 30 contrasts");
+    if (all.length !== main + contrasts || all.filter((p) => p.variant === "main").length !== main)
+      throw new CollectionError("Expected " + main + " main turns and " + contrasts + " contrasts");
     const probes = new Map(all.map((p) => [p.id, p]));
     if (probes.size !== all.length) throw new CollectionError("Duplicate probe ID");
     const meta = { ...template, locale, datasetHash: await datasetFingerprint(all, locale) };
@@ -187,7 +221,7 @@ export async function measureCurrent(
     } else await writeFile(log, JSON.stringify(header) + "\n", { flag: "wx" });
     const answered = new Map<string, Row>();
     for (const line of saved) {
-      const { arm, row } = readCheckpoint(JSON.parse(line), probes);
+      const { arm, row } = readCheckpoint(JSON.parse(line), probes, cap);
       if (answered.has(arm + "/" + row.id)) throw new CollectionError("Duplicate checkpoint");
       answered.set(arm + "/" + row.id, row);
       for (const c of row.calls) budget.saved += cost(c.model, c.inputTokens, c.outputTokens);
@@ -233,7 +267,14 @@ export async function measureCurrent(
       );
     });
   }
-  console.log("Pending decisions", work.length, "concurrency", concurrency, "guard USD", budget.limit);
+  console.log(
+    "Pending decisions",
+    work.length,
+    "concurrency",
+    concurrency,
+    "guard USD",
+    budget.limit,
+  );
   if (work.length) await beforeRequests?.();
   let next = 0;
   let failure: unknown;

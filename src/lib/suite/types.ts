@@ -10,6 +10,7 @@ export const skillIds = [
 ] as const;
 export type Skill = (typeof skillIds)[number];
 export type Probe = {
+  bundle?: { instructions: string; table: string };
   checkout?: {
     instructions: string;
     columns: string;

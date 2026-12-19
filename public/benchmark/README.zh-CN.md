@@ -1,14 +1,32 @@
-# Core 30 数据集说明与评测协议
+# SpecAgent Lab 数据集说明与评测协议
 
 [English](README.md) · [项目首页](../../README.zh-CN.md) · [实验报告](../../docs/zh/core-30.md)
 
+## Frontier 32 · 跨店组合采购
+
+[单模型榜](https://spec-agent-lab.vercel.app/leaderboard?tasks=zh)和[模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?board=teams&tasks=zh)默认显示 `frontier-32-v1` 独立实测。协议为 `bundle-low-v1`，推理强度 low，输出上限 1,536 token（含推理）。可通过评测批次切换回早期榜单。
+
+32 道模拟订单各有十轮用户需求和一次单条件追加修改。三家店提供多组商品，每组恰选一项。每家店商品小计达门槛减免一次，再加该店费用一次。整套需同时满足总载荷、最慢到货时间、店铺与不兼容条件。按指定顺序比较价格与速度，仍并列时取组合码字典序最小者。按组号顺序只输出选项字母，无解返回 `NONE`。
+
+| 语言 | 模型可见输入 | 金标 | 调用记录 |
+| --- | --- | --- | --- |
+| 中文 | [题面](frontier-inputs-zh.jsonl) | [答案](frontier-gold-zh.jsonl) | [实测](frontier-zh.json) |
+| 英文 | [题面](frontier-inputs-en.jsonl) | [答案](frontier-gold-en.jsonl) | [实测](frontier-en.json) |
+
+- 四档规模在过滤前分别有 27、64、256、625 个候选组合，每档 8 题。八个品类提供情境，计算结构相同，不能据此判断专业品类知识。中英文共享商品与约束。
+- 默认权重为第 4 轮 20%、第 7 轮 30%、第 10 轮与改题双过 50%。原始通过率按 128 轮等权统计。时间和费用包含被替换的首答与兜底调用。详见[排名方法与配对结果](../../docs/zh/leaderboard.md)。
+- [固定生成器](../../src/lib/suite/frontier.ts)仅按目录与可行集筛选题目，确保改题改变最优答案。[独立校验程序](../../tests/frontier-gold.test.ts)从模型可见文本出发核对全部组合。尚未经过独立人工审题。公开后适用于回归评测。
+- 执行 `corepack pnpm suite:frontier-export` 重新生成题面与金标。执行 `corepack pnpm suite:frontier-report` 离线复核数据指纹并重算两种语言的成绩。
+
+## Core 30 · 单件购物
+
 这套公开回归题的版本为 `core-30-v1`。用户连续调整选购要求时，模型能否利用完整历史，从给定目录选出任一满足条件的商品，或在无解时明确拒绝推荐？
 
-[单模型榜与模型组合榜](../../docs/zh/leaderboard.md)采用 `sku-low-v2` 推理配置。[中文](current-zh.json)与[英文](current-en.json)记录保留完整决策中的每次调用，包括被替换的首答。运行 `corepack pnpm suite:rankings` 可离线校验并复算两份记录。下文介绍的原始协议 `sku-replay-v1` 与新配置共用题面与金标，两个批次分别排名。
+[Core 30 的 GPT-6 批次](../../docs/zh/leaderboard.md)采用 `sku-low-v2` 推理配置。[中文](current-zh.json)与[英文](current-en.json)记录保留完整决策中的每次调用，包括被替换的首答。运行 `corepack pnpm suite:rankings` 可离线校验并复算两份记录。下文介绍的原始协议 `sku-replay-v1` 与新配置共用题面与金标，两个批次分别排名。
 
 ## Challenge 30 与加权排名
 
-[默认榜](https://spec-agent-lab.vercel.app/leaderboard?tasks=zh)给原主测 300 轮分配 20% 权重，进阶题第 3、5、8 轮共 90 项占 50%，进阶第 10 轮与改题组成的 30 组双过占 30%。每组两题都答对才得分。原主测的对照题仍可单独查看。支持网页自定义权重或切回[仅原主测](https://spec-agent-lab.vercel.app/leaderboard?tasks=zh&weights=core)。详见[计分方法与对照报告](../../docs/zh/leaderboard.md)。
+[上一版榜单](https://spec-agent-lab.vercel.app/leaderboard?run=challenge&tasks=zh)给原主测 300 轮分配 20% 权重，进阶题第 3、5、8 轮共 90 项占 50%，进阶第 10 轮与改题组成的 30 组双过占 30%。每组两题都答对才得分。原主测的对照题仍可单独查看。支持网页自定义权重或切回[仅原主测](https://spec-agent-lab.vercel.app/leaderboard?tasks=zh&weights=core)。详见[计分方法与对照报告](../../docs/zh/leaderboard.md)。
 
 独立发布的进阶题版本为 `challenge-30-v1`，协议为 `checkout-low-v1`。每题包含十轮用户需求和一次追加的单条件修改。[生成器](../../src/lib/suite/challenge.ts)固定 8 至 10 个报价、库存、到货时间、费用、满减与功能要求。按最新优先级选出唯一最优商品，无解时返回 `NONE`。两种语言共享合成数据，采用同一套采购流程。金标已通过独立程序复核，未经过独立人工审题。
 

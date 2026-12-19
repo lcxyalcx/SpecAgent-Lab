@@ -10,32 +10,39 @@ import { labelFor, prices } from "@/lib/suite/current";
 import {
   readChallenge,
   readCurrent,
+  readFrontier,
   type CurrentFile,
   type ChallengeFile,
+  type FrontierFile,
 } from "@/lib/suite/current-record";
 import { messagesFor } from "@/lib/suite/protocol";
 import css from "./evidence.module.css";
 
 type Trace = { pair: Pair; reading: CurrentFile["runs"][number]["rows"][number] };
-type View = "all" | "failure" | "handoff" | "kept" | "contrast" | "advanced" | "paired";
+type View =
+  "all" | "failure" | "handoff" | "kept" | "contrast" | "advanced" | "paired" | "t4" | "t7";
+type Dataset = "core" | "challenge" | "frontier";
 
 function TraceViewer({
   traces,
   team,
   language,
-  challenge,
+  dataset,
 }: {
   traces: Trace[];
   team: boolean;
   language: Locale;
-  challenge: boolean;
+  dataset: Dataset;
 }) {
   const { t } = useLocale();
-  const [filter, setFilter] = useState<View>(challenge ? "all" : team ? "handoff" : "all");
+  const frontier = dataset === "frontier";
+  const [filter, setFilter] = useState<View>(dataset === "core" && team ? "handoff" : "all");
   const [cursor, setCursor] = useState(0);
   const groups = {
     all: traces,
     failure: traces.filter((x) => !x.pair.large.pass),
+    t4: traces.filter((x) => x.pair.probe.turn === 4),
+    t7: traces.filter((x) => x.pair.probe.turn === 7),
     advanced: traces.filter((x) => x.pair.probe.turn !== 10),
     paired: traces.filter((x) => x.pair.probe.turn === 10),
     handoff: traces.filter((x) => x.reading.calls.length === 2),
@@ -63,6 +70,8 @@ function TraceViewer({
   const labels: Record<View, string> = {
     all: t("All", "全部"),
     failure: t("Failed", "答错"),
+    t4: t("Turn 4", "第 4 轮"),
+    t7: t("Turn 7", "第 7 轮"),
     advanced: t("Advanced · T3/5/8", "进阶 · 3/5/8 轮"),
     paired: t("T10 + edit", "第十轮与改题"),
     handoff: t("Escalated", "已接手"),
@@ -84,15 +93,20 @@ function TraceViewer({
   return (
     <div className={css.viewer}>
       <small>
-        {challenge
+        {frontier
           ? t(
-              "90 advanced turns and 30 pairs (60 decisions). Both answers in each pair must pass.",
-              "90 轮进阶和 30 组对照（60 轮）。每组两次回答均正确才算双过。",
+              "32 tasks with four decisions each. Joint pass requires both turn 10 and the edit to pass.",
+              "每题 4 轮，共 32 题。第 10 轮和改题均答对才算双过。",
             )
-          : t(
-              "300 Core turns and 30 edits. Core edits are diagnostic only.",
-              "300 轮原主测和 30 道原改题。原改题只用于诊断。",
-            )}
+          : dataset === "challenge"
+            ? t(
+                "90 advanced turns and 30 pairs (60 decisions). Both answers in each pair must pass.",
+                "90 轮进阶和 30 组对照（60 轮）。每组两次回答均正确才算双过。",
+              )
+            : t(
+                "300 Core turns and 30 edits. Core edits are diagnostic only.",
+                "300 轮原主测和 30 道原改题。原改题只用于诊断。",
+              )}
       </small>
       <div className={css.bar}>
         <select
@@ -104,7 +118,12 @@ function TraceViewer({
           }}
         >
           {(Object.keys(groups) as View[])
-            .filter((k) => challenge || (k !== "advanced" && k !== "paired"))
+            .filter((k) => {
+              if (k === "t4" || k === "t7") return frontier;
+              if (k === "advanced") return dataset === "challenge";
+              if (k === "paired") return dataset !== "core";
+              return true;
+            })
             .filter((k) => team || !(k === "kept" || k === "handoff"))
             .map((k) => (
               <option key={k} value={k} disabled={!groups[k].length}>
@@ -163,25 +182,35 @@ function TraceViewer({
         </details>
         {team && (
           <p className={css.reason}>
-            {!two
+            {frontier && !two
               ? t(
-                  "A catalog ID was returned in the first five turns. Luna’s answer was kept.",
-                  "前五轮返回了目录内编号，沿用 Luna 的回答。",
+                  "Luna gave a catalog bundle code at turn 4. The router kept it without checking feasibility.",
+                  "第 4 轮 Luna 返回了目录内组合码。路由只检查组合码格式，直接保留这次回答。",
                 )
-              : probe.history.length >= 5
+              : !two
                 ? t(
-                    "Sixth or later request. The second model answered independently.",
-                    "已到第六次或更晚的请求，由第二款模型独立重答。",
+                    "A catalog ID was returned in the first five turns. Luna’s answer was kept.",
+                    "前五轮返回了目录内编号，沿用 Luna 的回答。",
                   )
-                : reading.calls[0].answer.trim() === "NONE"
+                : probe.history.length >= 5
                   ? t(
-                      "Luna abstained. The second model checked independently.",
-                      "Luna 返回 NONE，由第二款模型独立重答。",
+                      "Sixth or later request. The second model answered independently.",
+                      "已到第六次或更晚的请求，由第二款模型独立重答。",
                     )
-                  : t(
-                      "No exact catalog ID. The second model answered independently.",
-                      "未返回有效目录编号，由第二款模型独立重答。",
-                    )}
+                  : reading.calls[0].answer.trim() === "NONE"
+                    ? t(
+                        "Luna abstained. The second model checked independently.",
+                        "Luna 返回 NONE，由第二款模型独立重答。",
+                      )
+                    : frontier
+                      ? t(
+                          "The bundle code was invalid. The second model answered independently.",
+                          "组合码无效，由第二款模型独立重答。",
+                        )
+                      : t(
+                          "No exact catalog ID. The second model answered independently.",
+                          "未返回有效目录编号，由第二款模型独立重答。",
+                        )}
           </p>
         )}
         {reading.calls.map((call, i) => (
@@ -200,7 +229,7 @@ function TraceViewer({
           {t("Accepted answers", "可接受答案")} ·{" "}
           <code>{probe.validSkus.join(" / ") || "NONE"}</code>
         </p>
-        {challenge && (
+        {dataset !== "core" && (
           <div className={css.checks}>
             {probe.checks.map((check) => (
               <p key={check}>{check}</p>
@@ -224,17 +253,18 @@ function TraceViewer({
 function Recording({
   row,
   language,
-  challenge,
+  dataset,
 }: {
   row: LeaderRow;
   language: Locale;
-  challenge: boolean;
+  dataset: Dataset;
 }) {
   const { t } = useLocale();
   const [traces, setTraces] = useState<Trace[]>();
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
-  const source = challenge ? row.weighted : row;
+  const source = dataset === "challenge" ? row.weighted : row;
+  const read = { core: readCurrent, challenge: readChallenge, frontier: readFrontier }[dataset];
   async function load() {
     if (!row.live || !source || busy || traces) return;
     setBusy(true);
@@ -242,10 +272,8 @@ function Recording({
     try {
       const res = await fetch("/benchmark/" + source.file);
       if (!res.ok) throw new Error();
-      const raw: CurrentFile | ChallengeFile = await res.json();
-      const verified = challenge
-        ? await readChallenge(raw, language)
-        : await readCurrent(raw, language);
+      const raw: CurrentFile | ChallengeFile | FrontierFile = await res.json();
+      const verified = await read(raw, language);
       const run = verified.find((r) => r.live.id === row.live?.id);
       if (!run || run.createdAt !== source.createdAt) throw new Error();
       const records = new Map(
@@ -267,16 +295,18 @@ function Recording({
       }}
     >
       <summary>
-        {challenge
-          ? t("Inspect Challenge calls", "查看进阶逐轮调用记录")
-          : t("Inspect Core calls", "查看原主测逐轮调用记录")}
+        {dataset === "frontier"
+          ? t("Inspect Frontier calls", "查看跨店采购逐轮记录")
+          : dataset === "challenge"
+            ? t("Inspect Challenge calls", "查看进阶逐轮调用记录")
+            : t("Inspect Core calls", "查看原主测逐轮调用记录")}
       </summary>
       {traces ? (
         <TraceViewer
           traces={traces}
           team={row.live.kind === "team"}
           language={language}
-          challenge={challenge}
+          dataset={dataset}
         />
       ) : error ? (
         <button type="button" onClick={() => void load()}>
@@ -292,8 +322,8 @@ function Recording({
 export function CallEvidence({ row, language }: { row: LeaderRow; language: Locale }) {
   return (
     <section className="min-w-0">
-      <Recording row={row} language={language} challenge />
-      <Recording row={row} language={language} challenge={false} />
+      {row.weighted && <Recording row={row} language={language} dataset="challenge" />}
+      <Recording row={row} language={language} dataset={row.frontier ? "frontier" : "core"} />
     </section>
   );
 }

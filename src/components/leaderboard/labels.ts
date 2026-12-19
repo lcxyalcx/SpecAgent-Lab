@@ -47,7 +47,7 @@ export function csv(
   if (!rows.length) return;
   const board = rows[0].live?.kind ?? "legacy";
   const legacy = board === "legacy";
-  const { preset, values, decisions } = scoring;
+  const { preset, values, decisions, frontier } = scoring;
   const keys = Object.keys(rows[0].categories);
   const header = [
     "language",
@@ -59,21 +59,28 @@ export function csv(
     "environment",
     ...(legacy
       ? []
-      : [
-          "weight_preset",
-          "core_weight",
-          "advanced_weight",
-          "paired_weight",
-          "ability_score_100",
-          "advanced_pass_rate",
-          "advanced_joint_pass",
-          "timed_turns",
-          "challenge_recorded_at",
-          "challenge_source",
-        ]),
-    "pass_rate",
-    "turns_1_5",
-    "turns_6_10",
+      : frontier
+        ? [
+            "weight_preset",
+            "t4_weight",
+            "t7_weight",
+            "paired_weight",
+            "ability_score_100",
+            "timed_turns",
+          ]
+        : [
+            "weight_preset",
+            "core_weight",
+            "advanced_weight",
+            "paired_weight",
+            "ability_score_100",
+            "advanced_pass_rate",
+            "advanced_joint_pass",
+            "timed_turns",
+            "challenge_recorded_at",
+            "challenge_source",
+          ]),
+    ...(frontier ? ["raw_pass_rate"] : ["pass_rate", "turns_1_5", "turns_6_10"]),
     "joint_pass",
     "solvable",
     "abstain",
@@ -84,7 +91,9 @@ export function csv(
     "escalation_rate",
     legacy ? "truncated_main_answers" : "truncated_answers",
     ...keys,
-    ...Array.from({ length: 10 }, (_, i) => "t" + (i + 1)),
+    ...(frontier
+      ? ["t4", "t7", "t10", "contrast"]
+      : Array.from({ length: 10 }, (_, i) => "t" + (i + 1))),
     "recorded_at",
     "source",
   ];
@@ -98,21 +107,22 @@ export function csv(
     cloud(row) ? "api" : "local",
     ...(legacy
       ? []
-      : [
-          preset,
-          values.overall,
-          values.advanced,
-          values.paired,
-          row.score ?? row.overall * 100,
-          row.weighted?.advanced,
-          row.weighted?.paired,
-          decisions,
-          row.weighted?.createdAt,
-          row.weighted?.file,
-        ]),
+      : frontier
+        ? [preset, values.overall, values.advanced, values.paired, row.score, decisions]
+        : [
+            preset,
+            values.overall,
+            values.advanced,
+            values.paired,
+            row.score ?? row.overall * 100,
+            row.weighted?.advanced,
+            row.weighted?.paired,
+            decisions,
+            row.weighted?.createdAt,
+            row.weighted?.file,
+          ]),
     row.overall,
-    row.early,
-    row.late,
+    ...(frontier ? [] : [row.early, row.late]),
     row.joint,
     row.solvable,
     row.abstain,
@@ -134,7 +144,7 @@ export function csv(
   );
   const link = document.createElement("a");
   link.href = url;
-  link.download = `core-30-${language}-${board}-leaderboard.csv`;
+  link.download = `${frontier ? "frontier-32" : "core-30"}-${language}-${board}-leaderboard.csv`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

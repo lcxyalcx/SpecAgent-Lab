@@ -4,8 +4,10 @@ import { prices } from "./current";
 import {
   readChallenge,
   readCurrent,
+  readFrontier,
   type ChallengeFile,
   type CurrentFile,
+  type FrontierFile,
   type LiveSummary,
 } from "./current-record";
 import { pinnedModels } from "./inference";
@@ -18,6 +20,14 @@ export const weights: Record<WeightPreset, ScoreWeights> = {
   standard: { overall: 0.2, advanced: 0.5, paired: 0.3 },
   challenge: { overall: 0, advanced: 0.6, paired: 0.4 },
   core: { overall: 1, advanced: 0, paired: 0 },
+};
+/** Frontier uses the three controls for T4, T7 and the final pair, respectively. */
+export const frontierWeights: ScoreWeights = { overall: 0.2, advanced: 0.3, paired: 0.5 };
+type FrontierMetric = "t4" | "t7" | "paired" | "t10" | "contrast" | "raw";
+type FrontierSummary = Record<FrontierMetric, number> & {
+  t4Categories: Record<string, number>;
+  t7Categories: Record<string, number>;
+  pairedCategories: Record<string, number>;
 };
 
 type Measurements = {
@@ -46,6 +56,8 @@ export type LeaderRow = {
   size: string;
   live?: LiveSummary;
   weighted?: WeightedSummary;
+  cohort?: "frontier";
+  frontier?: FrontierSummary;
   score?: number;
   overall: number;
   early: number;
@@ -64,7 +76,7 @@ type NumericColumn = {
 }[keyof LeaderRow];
 type LiveMetric = "cost" | "calls" | "escalation";
 export type RankMetric =
-  NumericColumn | LiveMetric | "score" | "advanced" | "paired" | `category:${string}`;
+  NumericColumn | LiveMetric | FrontierMetric | "score" | "advanced" | `category:${string}`;
 
 function scores(pairs: Pair[], side: Side) {
   const main = pairs.filter(({ probe }) => probe.variant === "main");
@@ -211,6 +223,98 @@ function percent(fraction: number) {
   return rounded / 100 === fraction ? rounded : fraction * 100;
 }
 
+function frontierRates(pairs: Pair[], expected: number): Record<FrontierMetric, number> {
+  const end = contrastScores(pairs, "large");
+  if (end.count !== expected || end.unmatched || pairs.length !== expected * 4) {
+    throw new Error("Incomplete Frontier task set");
+  }
+  const rate = (turn: number, variant: "main" | "contrast" = "main") => {
+    const part = pairs.filter(({ probe }) => probe.turn === turn && probe.variant === variant);
+    if (part.length !== expected) throw new Error("Incomplete Frontier turn");
+    return passRate(part, "large")!;
+  };
+  return {
+    t4: rate(4),
+    t7: rate(7),
+    t10: rate(10),
+    contrast: rate(10, "contrast"),
+    paired: end.both / end.count,
+    raw: passRate(pairs, "large")!,
+  };
+}
+
+export function frontierScore(w: ScoreWeights, t4: number, t7: number, paired: number) {
+  return t4 * percent(w.overall) + t7 * percent(w.advanced) + paired * percent(w.paired);
+}
+
+function frontierScores(f: FrontierSummary, w: ScoreWeights) {
+  const categories = Object.fromEntries(
+    Object.keys(f.t4Categories).map((key) => [
+      key,
+      frontierScore(w, f.t4Categories[key], f.t7Categories[key], f.pairedCategories[key]) / 100,
+    ]),
+  );
+  return { score: frontierScore(w, f.t4, f.t7, f.paired), categories };
+}
+
+/** The two T10 decisions form one scored outcome but each counts towards raw accuracy
+ * and resource use. Neither the Core nor the Challenge suite participates. */
+export async function buildFrontierLeaderboard(
+  raw: unknown,
+  locale: SuiteRun["locale"],
+): Promise<LeaderRow[]> {
+  const runs = await readFrontier(raw, locale);
+  return runs.map(({ pairs, live, createdAt }) => {
+    const decisions = (raw as FrontierFile).runs.find((r) => r.id === live.id)!.rows;
+    const { latency, p95, usage } = measure(decisions);
+    const frontier: FrontierSummary = {
+      ...frontierRates(pairs, 32),
+      t4Categories: {},
+      t7Categories: {},
+      pairedCategories: {},
+    };
+    const categories = new Set(pairs.map((p) => p.probe.target.category));
+    if (categories.size !== 8) throw new Error("Expected eight Frontier categories");
+    for (const key of categories) {
+      const rates = frontierRates(
+        pairs.filter((p) => p.probe.target.category === key),
+        4,
+      );
+      frontier.t4Categories[key] = rates.t4;
+      frontier.t7Categories[key] = rates.t7;
+      frontier.pairedCategories[key] = rates.paired;
+    }
+    const { t4, t7, t10, contrast, paired } = frontier;
+    return {
+      cohort: "frontier",
+      model: live.id,
+      size: live.id,
+      file: `frontier-${locale}.json`,
+      createdAt,
+      live: { ...live, ...usage },
+      frontier,
+      ...frontierScores(frontier, frontierWeights),
+      overall: frontier.raw,
+      early: t4,
+      late: t7,
+      joint: paired,
+      solvable:
+        passRate(
+          pairs.filter((p) => p.probe.validSkus.length),
+          "large",
+        ) ?? 0,
+      abstain:
+        passRate(
+          pairs.filter((p) => !p.probe.validSkus.length),
+          "large",
+        ) ?? 0,
+      trajectory: [t4, t7, t10, contrast],
+      latency,
+      p95,
+    };
+  });
+}
+
 /** Each corpus contains the same number of tasks. Use a common denominator for
  * the 10 Core turns, 3 advanced turns and one joint outcome so ties survive sorting. */
 export function weightedScore(w: ScoreWeights, rates: ScoreWeights, tasks = 30) {
@@ -225,8 +329,12 @@ export function weightedScore(w: ScoreWeights, rates: ScoreWeights, tasks = 30) 
   );
 }
 
-export function applyWeights(rows: LeaderRow[], preset: WeightPreset | ScoreWeights): LeaderRow[] {
-  const w = typeof preset === "string" ? weights[preset] : preset;
+export function applyWeights(
+  rows: LeaderRow[],
+  preset: WeightPreset | "frontier" | ScoreWeights,
+): LeaderRow[] {
+  const w =
+    preset === "frontier" ? frontierWeights : typeof preset === "string" ? weights[preset] : preset;
   if (
     !w ||
     ![w.overall, w.advanced, w.paired].every((x) => Number.isFinite(x) && x >= 0 && x <= 1) ||
@@ -236,6 +344,11 @@ export function applyWeights(rows: LeaderRow[], preset: WeightPreset | ScoreWeig
   }
   const scope = w.overall === 1 ? "core" : w.overall === 0 ? "challenge" : "standard";
   return rows.map((row) => {
+    if (row.frontier) {
+      const selected = typeof preset === "string" ? frontierWeights : w;
+      return { ...row, ...frontierScores(row.frontier, selected) };
+    }
+    if (preset === "frontier") return row;
     if (!row.live || !row.weighted || (scope === "core" && row.score === undefined)) return row;
     const { weighted, live } = row;
     const { usage, latency, p95 } = weighted.measurements[scope];
@@ -319,13 +432,20 @@ export function lowerIsBetter(metric: RankMetric) {
 }
 
 export function valueFor(row: LeaderRow, metric: RankMetric): number {
-  const value = isLiveMetric(metric)
-    ? row.live?.[metric]
-    : metric === "advanced" || metric === "paired"
-      ? row.weighted?.[metric]
-      : metric.startsWith("category:")
-        ? row.categories[metric.slice("category:".length)]
-        : row[metric as NumericColumn | "score"];
+  let value: number | undefined;
+  if (isLiveMetric(metric)) value = row.live?.[metric];
+  else if (metric === "paired") value = row.frontier?.paired ?? row.weighted?.paired;
+  else if (metric === "advanced") value = row.weighted?.advanced;
+  else if (
+    metric === "t4" ||
+    metric === "t7" ||
+    metric === "t10" ||
+    metric === "contrast" ||
+    metric === "raw"
+  )
+    value = row.frontier?.[metric];
+  else if (metric.startsWith("category:")) value = row.categories[metric.slice("category:".length)];
+  else value = row[metric as NumericColumn | "score"];
   if (value === undefined || !Number.isFinite(value)) {
     throw new Error("Unknown leaderboard metric: " + metric);
   }
@@ -334,6 +454,15 @@ export function valueFor(row: LeaderRow, metric: RankMetric): number {
 
 /** Competition ranking (1, 1, 3) uses unrounded measurements. Ties retain input order. */
 export function rankRows(rows: readonly LeaderRow[], metric: RankMetric) {
+  if (
+    rows.some(
+      (row) =>
+        row.cohort !== rows[0].cohort ||
+        (row.frontier && (row.file !== rows[0].file || row.createdAt !== rows[0].createdAt)),
+    )
+  ) {
+    throw new Error("Rank each Frontier language and recording batch separately");
+  }
   if (rows.some((row) => row.live?.kind !== rows[0].live?.kind)) {
     throw new Error("Rank individual models, teams and historical recordings separately");
   }
