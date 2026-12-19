@@ -217,7 +217,7 @@ function Sidebar({ section, close }: { section: Section; close?: () => void }) {
             </Link>
           );
         })}
-        <span>{tr("Shopping evaluation", "商品选型评测")}</span>
+        <span>{tr("Shopping assistant", "购物助手")}</span>
         {item("overview")}
         {item("history")}
         {item("compare")}
@@ -292,7 +292,7 @@ export function Frame({
                 ? tr("Workspace", "工作区")
                 : section === "settings"
                   ? tr("Settings", "设置")
-                  : tr("Shopping evaluation", "商品选型评测")}
+                  : tr("Shopping assistant", "购物助手")}
               <ChevronRight size={13} />
             </span>
             <strong>{makeSections(tr)[section].title}</strong>

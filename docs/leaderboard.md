@@ -2,6 +2,78 @@
 
 [简体中文](zh/leaderboard.md) · [Single models](https://spec-agent-lab.vercel.app/leaderboard) · [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) · [Dataset card](../public/benchmark/README.md)
 
+## Frontier 100 · Hidden test
+
+December 20, 2026 · [Single models](https://spec-agent-lab.vercel.app/leaderboard) · [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) · [Protocol committed before collection](https://github.com/lcxyalcx/SpecAgent-Lab/blob/8f3e06a15d28879ae06c27c0b1a04e060ade88cf/docs/frontier-100-protocol.md)
+
+**Sol led all three runs.** Sol got 272 of 300 decisions right and Astra got 251. Luna → Sol led the team board at 76.00%. A different team won each run, in order Luna → Sol, Luna → Terra and Luna → Astra.
+
+### 100 tasks, 3 runs
+
+Each entry made 300 decisions. The 50 Chinese and 50 English tasks use different orders. We rank by accuracy over all decisions. Language subsets describe performance on those specific orders. “Always right” counts tasks that passed every run. “Mixed” counts tasks with both a pass and a failure.
+
+| Entry | Rank | Accuracy | Correct per run | Always right | Mixed | Chinese | English | Truncated finals |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sol | 1 | 90.67% | 90 / 89 / 93 | 81% | 18% | 91.33% | 90.00% | 0 |
+| Astra | 2 | 83.67% | 83 / 81 / 87 | 69% | 26% | 86.00% | 81.33% | 0 |
+| Terra | 3 | 74.67% | 71 / 77 / 76 | 56% | 35% | 78.00% | 71.33% | 4 |
+| Luna | 4 | 31.00% | 28 / 34 / 31 | 8% | 47% | 34.67% | 27.33% | 70 |
+| Luna → Sol | 1 | 76.00% | 77 / 75 / 76 | 55% | 38% | 79.33% | 72.67% | 0 |
+| Luna → Terra | 2 | 73.67% | 72 / 79 / 70 | 54% | 36% | 76.00% | 71.33% | 3 |
+| Luna → Astra | 3 | 73.33% | 70 / 72 / 78 | 54% | 38% | 76.67% | 70.00% | 0 |
+
+### How large is the lead?
+
+A win means the first entry answered a task correctly more often than the second. Equal counts are ties. Gaps and intervals are in percentage points.
+
+| Comparison | Gap | Wins / ties / losses | Paired 95% CI | Adjusted for nine pairs | Adjusted permutation p |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Sol − Astra | +7.00 | 24 / 67 / 9 | [+2.33, +11.67] | [+0.67, +14.00] | 0.143 |
+| Luna → Sol − Luna → Terra | +2.33 | 17 / 68 / 15 | [-3.00, +7.67] | [-5.00, +9.67] | 1.000 |
+
+Sol led Astra by 7, 8 and 6 percentage points across runs. The adjusted bootstrap interval stays above zero, while the supplementary permutation test gives an adjusted p of 0.143. The strength of the evidence depends on the assumptions of the test. All three adjusted team intervals include zero.
+
+**How often do the previous leaders split a decision?** On the final edit in Frontier 32, exactly one of Sol and Astra passed 8 of 64 times (12.50%). Here the counts were 19, 26 and 10, or 55/300 (18.33%). With Luna answering first, they split 6/64 (9.38%) and 76/300 (25.33%), respectively. The earlier languages shared catalogs. This panel uses distinct tasks and a different team gate. These rates describe the two panels.
+
+We removed one type of change at a time and recomputed the same gap on the remaining 80 tasks. Positive values favor the first entry.
+
+| Comparison | Omit budget | Omit priorities | Omit load | Omit store | Omit rollback |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Sol − Astra | +5.83 | +8.33 | +8.33 | +7.92 | +4.58 |
+| Luna → Sol − Luna → Terra | +1.67 | +5.83 | +0.42 | +2.08 | +1.67 |
+
+### Cost and latency
+
+Luna → Sol saved 18.76% compared with Sol alone. Mean response time rose from 5.84 to 14.39 seconds and accuracy fell 14.67 percentage points. Most of that gap came from the 134 accepted drafts. Luna got 85 of those right. Sol alone got 127 right on the corresponding tasks and runs. The one-item check missed errors requiring a wider search.
+
+| Entry | Fallbacks | Mean (s) | P95 (s) | USD per 1,000 decisions |
+| --- | ---: | ---: | ---: | ---: |
+| Sol | — | 5.84 | 10.73 | 3.930 |
+| Astra | — | 6.47 | 11.56 | 10.275 |
+| Terra | — | 8.26 | 13.93 | 3.663 |
+| Luna | — | 10.40 | 13.40 | 0.676 |
+| Luna → Sol | 166/300 | 14.39 | 22.93 | 3.193 |
+| Luna → Terra | 171/300 | 15.81 | 26.44 | 3.083 |
+| Luna → Astra | 177/300 | 14.65 | 24.22 | 7.106 |
+
+| Team vs second model alone | Accuracy gap (pp) | Mean time change | Cost change |
+| --- | ---: | ---: | ---: |
+| Luna → Sol vs Sol | -14.67 | +146.51% | -18.76% |
+| Luna → Terra vs Terra | -1.00 | +91.51% | -15.85% |
+| Luna → Astra vs Astra | -10.33 | +126.31% | -30.84% |
+
+The 2,100 decisions involved 2,614 calls with recorded usage. At [standard token prices](https://developers.openai.com/api/docs/pricing), these cost about USD 9.58 including discarded drafts. Five further requests returned HTTP 400 without usage data. Each was retried. Of 309 calls that reached the completion cap, 77 produced final answers and were scored as failures. Mean and P95 use the sum of sequential call times per decision, including network latency. The estimate can differ from the actual bill.
+
+### Task design and analysis
+
+- Each synthetic order has 625 or 1,024 possible kits. Stores apply fees and discounts separately. Ten requests change compatibility, total budget, delivery, load and store constraints. The last change always alters the correct answer. Each of 20 strata has five tasks, crossing two languages, two sizes and five changes. All ten infeasible orders come from a budget cut, limiting what they tell us about abstention in general.
+- Every single model and team made fresh calls. Each request replays all ten user turns and scores only the final code or `NONE`. We used low reasoning effort, a 1,536-token completion limit and up to 24 concurrent jobs. Frontier 32 includes intermediate turns and has a different scoring rule.
+- Teams call Luna first. A truncated answer, `NONE`, a malformed or infeasible kit, or an improvement from any one-item swap triggers an independent answer by the second model. This check has structured access to the order and final constraints, with no access to the reference. It can miss improvements requiring several swaps.
+- We took 20,000 stratified paired bootstrap samples, drawing whole tasks with replacement within each stratum and keeping every entry and repeat together. Percentile intervals for the six single-model pairs and three team pairs use Bonferroni adjustment. They capture variation across tasks conditional on these runs. The combined board is primary. Each stratum has only five tasks, so subgroup results are descriptive.
+- Two supplementary checks leave rankings unchanged. Besides omitting one group at a time, we computed a two-sided permutation test on task-level hit-count differences under within-task label exchangeability, adjusting for nine pairs.
+
+Download the [anonymous records](../public/benchmark/hidden-observations.json) and [results](../public/benchmark/hidden.json). Run `corepack pnpm suite:hidden-report` to reproduce the statistics offline. The orders, reference answers and raw responses remain private.
+
 ## Frontier 32 · Cross-store orders
 
 [English singles](https://spec-agent-lab.vercel.app/leaderboard?run=frontier&tasks=en) · [English teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams&run=frontier&tasks=en) · [Chinese singles](https://spec-agent-lab.vercel.app/leaderboard?run=frontier&tasks=zh) · [Chinese teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams&run=frontier&tasks=zh)

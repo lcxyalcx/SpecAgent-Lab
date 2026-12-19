@@ -118,7 +118,7 @@ function Routing({ runs }: { runs: ReportRun[] }) {
     <Panel title={routed ? t("Which model answered?", "各轮如何分配？") : t("What happened to each draft?", "草稿如何处理？")}>
       {!total ? <p className={styles.blank}>{routed ? t("No routed turns recorded.", "没有路由记录。") : t("No draft turns recorded.", "没有草稿轮次记录。")}</p> : (
         <div className={styles.routing}>
-          <p><b>{largeTurns} / {total}</b> {routed ? t("turns used the large model", "轮有大模型介入") : t("turns reviewed", "轮确认送审")}</p>
+          <p><b>{largeTurns} / {total}</b> {routed ? t("turns used the large model", "轮有大模型介入") : t("turns reviewed", "轮经过校验")}</p>
           <div className={styles.stack} aria-hidden>
             {keys.map(k => <i key={k} data-route={k} style={{ width: pct(counts[k] / total) }} />)}
           </div>
@@ -129,7 +129,7 @@ function Routing({ runs }: { runs: ReportRun[] }) {
             {t("Large model involvement", "大模型介入率")} {largeRate == null ? "—" : pct(largeRate)}
             {capable ? t(
               `. Checked ${checks} initial answers. Large-model retries took ${seconds(rescueMs)} in total. Each turn counts once. Final answers flagged · ${riskCount ?? "—"}`,
-              `。首答质检 ${checks} 轮，大模型重答累计 ${seconds(rescueMs)}。每轮最多计一次介入。最终回答仍有风险的轮次为 ${riskCount ?? "—"}。`,
+              `。已检查 ${checks} 轮的首次回答，大模型重答共用时 ${seconds(rescueMs)}。每轮最多计一次介入。仍有 ${riskCount ?? "—"} 轮的最终回答需要复核。`,
             ) : guarded ? t(
               `. Checked ${checks} answers. Large-model retries took ${seconds(rescueMs)} in total. Each turn counts once.`,
               `。共质检 ${checks} 次，大模型重答累计 ${seconds(rescueMs)}。每轮最多计一次介入。`,
@@ -167,10 +167,10 @@ function Evidence({ data, runs }: { data: DashboardPayload; runs: ReportRun[] })
   const profiles = new Map(runs.map(r => [JSON.stringify(r.modelProfile), r.modelProfile]));
   return (
     <details className={"ev-panel " + styles.details}>
-      <summary>{t("Release criteria and evidence", "上线目标与评测依据")} <span>{t("6 checks", "6 项检查")}</span></summary>
+      <summary>{t("Release checks", "上线检查")} <span>{t("6 checks", "6 项检查")}</span></summary>
       <div className="ev-scroll">
         <table>
-          <thead><tr>{[t("Metric", "指标"), t("Target", "目标"), t("Observed", "当前证据"), t("Status", "状态")].map(h => <th key={h}>{h}</th>)}</tr></thead>
+          <thead><tr>{[t("Metric", "指标"), t("Target", "目标"), t("Observed", "当前结果"), t("Status", "状态")].map(h => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>{targets.map(([name, target, observed, ok]) => (
             <tr key={name}><td>{name}</td><td>{target}</td><td>{observed}</td>
               <td>{ok == null ? <Tag>{t("Open", "待验证")}</Tag> : ok ? <Tag tone="good">{t("Met", "达到")}</Tag> : <Tag tone="bad">{t("Missed", "未达到")}</Tag>}</td>
@@ -178,8 +178,8 @@ function Evidence({ data, runs }: { data: DashboardPayload; runs: ReportRun[] })
           ))}</tbody>
         </table>
       </div>
-      <p className="ev-foot">{t("The workflow check covers paired quality and speed. Release also needs billing, context and human review evidence. Simulations leave all six checks open.",
-        "工作流对照只检查配对质量和速度。上线还需账单、上下文用量和人工复核证据。模拟批次的六项目标均保留为待验证。")}</p>
+      <p className="ev-foot">{t("Compare quality and speed on the same tasks. Before release, also check the bill, context usage and independent reviews. All six checks stay open for simulated runs.",
+        "两组用同一批题比较回答质量和耗时。上线前还需核对账单、上下文用量和人工评分。模拟运行的六项检查都标为待验证。")}</p>
       <div className="ev-scroll">
         <table>
           <thead><tr><th>{t("Tool errors / calls", "工具错误 / 调用")}</th><th>{names.baseline}</th><th>{names.draft_verifier}</th></tr></thead>
@@ -235,7 +235,7 @@ export function AnalyticsDashboard({ payload: data }: { payload: DashboardPayloa
         <h1>{t("Workflow results", "工作流评测结果")}</h1>
         <div className="ev-row ev-wrap">
           {selected && <Action onClick={() => exportReport(data)}><Download size={15} />{t("Export JSON", "导出 JSON")}</Action>}
-          <Link className="ev-btn ev-primary" href="/benchmark"><Plus size={16} />{t("New batch", "新建批测")}</Link>
+          <Link className="ev-btn ev-primary" href="/benchmark"><Plus size={16} />{t("New batch", "新建批次")}</Link>
         </div>
       </div>
       <div className={styles.scope}>
@@ -254,8 +254,8 @@ export function AnalyticsDashboard({ payload: data }: { payload: DashboardPayloa
       {data.databaseMessage && <p role="alert">{t("Database unavailable. ", "数据库不可用。")}{data.databaseMessage}</p>}
       {storage.ephemeral && <p role="alert">{storage.message}</p>}
       {!selected || data.missing ? (
-        <Panel title={t("Batch unavailable", "无法定位批次")}>
-          <p className={styles.blank}>{t("This link does not identify a unique result in the latest 250 records. Choose a saved batch or ", "此链接无法从最近 250 条记录中唯一定位结果。请选择已保存批次，或")}
+        <Panel title={t("Batch unavailable", "找不到这个批次")}>
+          <p className={styles.blank}>{t("No unique match for this link in the latest 250 records. Choose a saved batch or ", "凭此链接无法在最近 250 条记录中确定是哪一批。请从已保存的批次中选择，或")}
             <Link href="/dashboard" className="ev-link">{t("open the latest results", "打开最新结果")}<ArrowRight size={14} /></Link></p>
         </Panel>
       ) : <>
@@ -285,7 +285,7 @@ export function AnalyticsDashboard({ payload: data }: { payload: DashboardPayloa
         <TaskReview pairs={pairs} demo={demo} single={singleMode} labels={routeLabels(t)} routingPolicy={selected.routingPolicy} qualityGate={selected.qualityGate} capabilityRouting={selected.capabilityRouting} />
       </>}
       {data.recentRuns.length > 0 && <details className={"ev-panel " + styles.details}>
-        <summary><History size={16} />{t("Recent runs across batches", "跨批次最近运行")}</summary>
+        <summary><History size={16} />{t("Recent runs across batches", "近期运行记录")}</summary>
         {data.recentRuns.map(row => <Link key={row.id} prefetch={false} className={styles.recent} href={"/runs/" + encodeURIComponent(row.id)}>
           <span>{row.name} · {workflowNames(t, row.routingPolicy, row.qualityGate, row.capabilityRouting)[row.mode]}</span>
           <span>{row.provider} · {date.format(new Date(row.createdAt))} UTC · {row.failed ? t("Failed", "失败")

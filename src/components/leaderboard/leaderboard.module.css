@@ -739,6 +739,9 @@
   .table[data-columns="9"] tbody tr {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .table[data-columns="6"] tbody tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .table[data-columns="10"] tbody tr {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
@@ -849,6 +852,11 @@
   .switch,
   .switch button {
     flex: 1;
+  }
+  .switch:has(button:nth-child(3)) button {
+    flex: 1 1 auto;
+    padding-inline: 6px;
+    font-size: 13px;
   }
   .caption {
     font-size: 11px;

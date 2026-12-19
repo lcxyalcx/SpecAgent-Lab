@@ -2,9 +2,22 @@
 
 [简体中文](README.zh-CN.md) · [Project home](../../README.md) · [Recorded comparison](../../docs/core-30.md)
 
+## Frontier 100 · Hidden tasks
+
+The [single-model](https://spec-agent-lab.vercel.app/leaderboard) and [team](https://spec-agent-lab.vercel.app/leaderboard?board=teams) boards combine 50 Chinese and 50 English orders. Each order appears in one language. The final change always alters the correct answer. The model reads all ten user turns in one request and returns a single final code or `NONE` if no kit qualifies.
+
+| Design | Details |
+| --- | --- |
+| Catalog | Four groups of five options or five groups of four give 625 or 1,024 possible kits before filtering. |
+| Last change | A new budget, swapped price and speed priorities, lower load limit, excluded store or restored limits. Each appears in 20 tasks. |
+| Checks | A [generator](../../scripts/hidden/tasks.ts) draws fresh catalogs. An [independent solver](../../scripts/hidden/verify.ts) reads the displayed orders and checks 164,900 combinations across turns nine and ten. Ten final orders are infeasible. |
+| Scoring | Every attempt has equal weight. An exact match on a normally completed response passes. Truncation fails. Teams earn credit on the last answer and pay for every call in the sequence. |
+
+The [protocol and dataset fingerprint](../../docs/frontier-100-protocol.md) were committed before the first request. We keep the questions, reference answers and responses private. [Anonymous records](hidden-observations.json) include task strata, pass flags, models, times, token counts and finish reasons. Run `corepack pnpm suite:hidden-report` to reproduce the [rankings and intervals](hidden.json) offline. Checking the underlying grades requires the private tasks. See the [report](../../docs/leaderboard.md).
+
 ## Frontier 32 · Cross-store orders
 
-The [single-model](https://spec-agent-lab.vercel.app/leaderboard) and [model team](https://spec-agent-lab.vercel.app/leaderboard?board=teams) boards open on `frontier-32-v1`. This independent run uses `bundle-low-v1`, low reasoning effort and a completion limit of 1,536 tokens including reasoning. Earlier boards remain under the run selector.
+The [single-model](https://spec-agent-lab.vercel.app/leaderboard?run=frontier) and [model team](https://spec-agent-lab.vercel.app/leaderboard?board=teams&run=frontier) archives retain `frontier-32-v1`. This independent run uses `bundle-low-v1`, low reasoning effort and a completion limit of 1,536 tokens including reasoning.
 
 Each of 32 synthetic orders has ten user turns and a single subsequent edit. The buyer picks one option per group across three stores. A store-level discount applies once when its subtotal reaches the threshold, then its fee applies once. Total load, slowest delivery, store limits and incompatible items interact. Price or speed takes priority as specified, with the other objective second and ascending combination code last. Output the letters in group order, or `NONE` when infeasible.
 

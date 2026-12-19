@@ -17,7 +17,7 @@
 
 ## News
 
-**2026-12-20** · Frontier 32 tests cross-store purchases on the [single-model](https://spec-agent-lab.vercel.app/leaderboard) and [model team](https://spec-agent-lab.vercel.app/leaderboard?board=teams) leaderboards.
+**2026-12-20** · Frontier 100 compares [four models](https://spec-agent-lab.vercel.app/leaderboard) and [three teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) across repeated runs on 100 hidden tasks.
 
 ## Can a model revise one decision without losing the rest of the brief?
 
@@ -29,8 +29,8 @@ SpecAgent Lab maps **102 bilingual tasks** to eight skills. **Core 30** turns th
 
 | Workspace | What to inspect |
 | --- | --- |
-| [Single models](https://spec-agent-lab.vercel.app/leaderboard) | Compare GPT-6 Luna, GPT-6.1 Terra, GPT-6.2 Sol and GPT-6.3 Astra on the same changing orders. Adjust the weights and inspect disagreements between the top two. [Previous rankings](https://spec-agent-lab.vercel.app/leaderboard?run=challenge) |
-| [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) | Compare Luna paired with Terra, Sol or Astra. Inspect the first answer, handoff trigger, final answer and all call costs. [Ranking method](docs/leaderboard.md) |
+| [Single models](https://spec-agent-lab.vercel.app/leaderboard) | Compare Luna, Terra, Sol and Astra by task type and run. Check how often each model answers consistently. [Frontier 32](https://spec-agent-lab.vercel.app/leaderboard?run=frontier) retains the public questions and answers. |
+| [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) | When does Luna need a second opinion? Select a team to compare its accuracy, time and cost with the second model answering alone. [Results and methods](docs/leaderboard.md) |
 | [Coverage & gold](http://localhost:3000/suite) | Trace a skill to the original task, active conditions, acceptance checks and contrast. Search for `holdout-01` to try the laptop example. |
 | [Model profiles](http://localhost:3000/suite?view=profiles) | Compare recorded Qwen3 0.6B and 4B responses, direct checks, paired intervals and quality, latency and cost trade-offs. |
 | [Failure review](http://localhost:3000/suite?view=failures) | Inspect clusters, previous requirements and per-turn evidence. Export failed IDs for replay. |

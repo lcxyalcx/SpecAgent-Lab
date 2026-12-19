@@ -37,53 +37,53 @@ function getCards(tr: ReturnType<typeof translate>) {
     add: {
       icon: CirclePlus,
       note: tr(
-        "Find a light laptop, then factor in battery life.",
-        "先挑一台轻便的笔记本，再加入续航要求。",
+        "I need a light laptop that lasts the whole train ride.",
+        "笔记本要轻。火车上没插座，续航也得长。",
       ),
     },
     replace: {
       icon: ArrowLeftRight,
       note: tr(
-        "Switch from over-ear headphones to a headset for calls.",
-        "把头戴式的要求换成通话清晰。",
+        "I’ll use the headphones for meetings. Any style is fine.",
+        "耳机要能开会用，不一定得是头戴式。",
       ),
     },
     remove: {
       icon: CircleMinus,
-      note: tr("An adapter makes the HDMI port optional.", "已有转接头，不再要求自带 HDMI 接口。"),
+      note: tr("I have an adapter now. Drop the HDMI requirement.", "有转接头了，投影仪不用带 HDMI 接口。"),
     },
     no_match: {
       icon: SearchX,
-      note: tr("Handle a budget below the cheapest option.", "预算低于最低价，还能推荐吗？"),
+      note: tr("Can I still get a projector for ¥370?", "买完幕布只剩 370 元，还能买到投影仪吗？"),
     },
     partial: {
       icon: ListChecks,
       note: tr(
-        "Catch a missing feature on an otherwise good fit.",
-        "核对看似合适的商品还缺哪项功能。",
+        "That monitor has two inputs. Does it also support 4K?",
+        "这台显示器有两个输入口，也支持 4K 吗？",
       ),
     },
   };
   const scenarios: Record<string, Card> = {
     "travel-planning": {
       icon: Map,
-      note: tr("Adjust a family trip after a flight change.", "航班改签后，重新安排全家行程。"),
+      note: tr("Can we take the train during our child’s nap?", "想让孩子在新干线上午睡，该买几点的票？"),
     },
     "customer-support": {
       icon: Headset,
-      note: tr("Work out a refund for a gift card purchase.", "用礼品卡付款，退款该怎么处理？"),
+      note: tr("Where does the refund go if the gift card expired?", "礼品卡过期了，退货时钱退到哪儿？"),
     },
     "product-requirement-clarification": {
       icon: ClipboardList,
-      note: tr("Define when a return needs a human review.", "明确哪些退货申请需要人工审核。"),
+      note: tr("Which returns need a human review?", "哪些退货申请需要人工审核？"),
     },
     "data-analysis": {
       icon: ChartNoAxesCombined,
-      note: tr("Trace a conversion drop to its source.", "找到转化率下降的原因。"),
+      note: tr("Conversion fell 18%. Is the new channel to blame?", "转化率降了 18%，是新渠道的原因吗？"),
     },
     "product-recommendation": {
       icon: ShoppingBag,
-      note: tr("Choose an air purifier for a home with pets.", "给养宠物的家庭挑一台空气净化器。"),
+      note: tr("We have a baby and two cats. Which air purifier should we buy?", "家里有宝宝和两只猫，怎么选空气净化器？"),
     },
   };
   const changes = Object.keys(abilities) as Change[];
@@ -359,12 +359,12 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
             <p>
               {countLabel(cases.length + benchmarkTaskLibrary.length, "task")}
               {tr(
-                `, ${minTurns}+ turns each. Compare agent workflows or check shopping decisions against the catalog.`,
-                `，每题至少 ${minTurns} 轮。可以对比两种智能体工作流，也可以按商品目录核验选品。`,
+                ` with at least ${minTurns} turns each. Preview the conversation, then choose a model to test.`,
+                `，每题至少 ${minTurns} 轮。可以先预览对话，再选模型测试。`,
               )}
             </p>
               <Link className="ev-link mt-3 inline-flex items-center gap-1" href="/suite" prefetch={false}>
-                {tr("Explore coverage and compare models", "进入评测中心，查看能力覆盖与模型对照")}
+                {tr("Skills covered by each task", "查看各题考查的能力")}
                 <ArrowUpRight size={15} aria-hidden />
               </Link>
           </div>
@@ -374,7 +374,7 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
             aria-label={tr("Scout · Open sample shopping report", "小谱 · 查看购物示例报告")}
           >
             <span>
-              {tr("Shopping sample", "购物示例")}
+              {tr("Sample report", "示例报告")}
               <ArrowUpRight size={15} />
             </span>
             <i aria-hidden="true" />
@@ -384,17 +384,17 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
           <h2 id="news-heading">News</h2>
           <time dateTime="2026-12-20">2026.12.20</time>
           <span>
-            {tr("Frontier 32 tests cross-store purchases on the ", "Frontier 32 跨店组合采购实测已更新至")}
-            <Link href="/leaderboard" prefetch={false}>{tr("single-model", "单模型榜")}</Link>
+            {tr("Frontier 100 compares ", "Frontier 100 用 100 道隐藏题复测了 4 个模型和 3 个组合，结果见")}
+            <Link href="/leaderboard" prefetch={false}>{tr("4 models", "单模型榜")}</Link>
             {tr(" and ", "和")}
-            <Link href="/leaderboard?board=teams" prefetch={false}>{tr("model team", "模型组合榜")}</Link>
-            {tr(" leaderboards.", "。")}
+            <Link href="/leaderboard?board=teams" prefetch={false}>{tr("3 teams", "模型组合榜")}</Link>
+            {tr(" across repeated runs on 100 hidden tasks.", "。")}
           </span>
         </section>
         <section className="ev-scenarios" aria-label={tr("Workflow evaluation", "工作流评测")}>
           <div className="ev-shelf">
             <h2>{tr("Workflow evaluation", "工作流评测")}</h2>
-            <span>{tr("Single agent vs. draft and verify", "单代理与草稿加校验")}</span>
+            <span>{tr("Direct answers vs. reviewed drafts", "比较直接回答和草稿校验两种流程")}</span>
             <a href={scenarioUrl("all")}>
               {tr("View all", "查看全部")} {countLabel(benchmarkTaskLibrary.length, "task")}{" "}
               <ArrowRight size={15} />
@@ -411,7 +411,7 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
         <section aria-label={tr("Shopping assistant", "购物助手")}>
           <div className="ev-shelf">
             <h2>{tr("Shopping assistant", "购物助手")}</h2>
-            <span>{tr("By capability", "按能力")}</span>
+            <span>{tr("Changing requirements", "看模型能否跟上需求变化")}</span>
             <a href={shopUrl("all")}>
               {tr("View all", "查看全部")} {countLabel(cases.length, "task")}{" "}
               <ArrowRight size={15} />
@@ -493,8 +493,8 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
                     "用开发集调试方案。每轮都正确才算通过。",
                   )
                 : tr(
-                    "Reserve these tasks for evaluation. If you tune on them, verify the change on new tasks.",
-                    "留出集用于验证。若根据这些题调整过方案，请换新题复测。",
+                    "Save these public tasks for a final check. If you used them for tuning, test on new tasks.",
+                    "这组题公开可见，建议留到最后验证。若已用来调试，请换新题复测。",
                   )}
             </p>
           </div>
@@ -525,8 +525,8 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
         <div className="ev-library-range">
           <p className="ev-muted">
             {tr(
-              "Compare direct answers with drafts checked by a verifier. Open Results to review saved batches.",
-              "对比直接回答与草稿校验两种流程。已保存的批次可在「评测结果」查看。",
+              "Test both workflows on the same tasks. Saved batches appear in Results.",
+              "用同一批题比较两种回答方式。保存后可在「评测结果」查看。",
             )}
           </p>
           {others.length > 0 && others.length <= MAX_BENCHMARK_TASKS && (

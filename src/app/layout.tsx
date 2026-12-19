@@ -13,8 +13,8 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(getPublicAppUrl()),
     title: zh ? "SpecAgent Lab · 多轮智能体评测" : "SpecAgent Lab · Multi-turn Agent Evaluation",
     description: zh
-      ? "用多轮任务比较智能体，查看工具调用、定位失败原因，独立盲评回答。"
-      : "Compare agents on multi-turn tasks. Inspect decisions, trace tool calls and review answers blind.",
+      ? "在同一组多轮任务上比较单模型和模型组合的答题表现、耗时与费用。可用公开题库复测，逐轮核对回答。"
+      : "Compare individual models and teams on accuracy, latency and cost. Run public tasks and check each turn against the user’s requirements.",
   };
 }
 

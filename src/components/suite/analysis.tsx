@@ -113,8 +113,8 @@ function Export({ ids, locale }: { ids: string[]; locale: SuiteRun["locale"] }) 
         <summary>{t("Rerun this set", "复测这组样本")}</summary>
         <p>
           {t(
-            "Place failed.json in the project root. Subsets support diagnostics only.",
-            "将 failed.json 放到项目根目录。子集复测仅用于诊断。",
+            "Save failed.json in the project root. Use a partial run to check specific errors only.",
+            "把 failed.json 放在项目根目录。只复测部分题目时，结果仅供排查错误。",
           )}
         </p>
         <code>
@@ -140,9 +140,9 @@ function Checks({ selected, main }: { selected: Pair[]; main: Pair[] }) {
   const small = checkRates(selected, "small", main);
   const large = checkRates(selected, "large", main);
   const checks = {
-    format: [t("Valid syntax ↑", "格式合规 ↑"), t("All responses", "全部返回")],
-    catalog: [t("SKU in catalog ↑", "目录命中 ↑"), t("SKU-shaped answers", "SKU 形式的返回")],
-    none: [t("NONE share", "NONE 比例"), t("All responses", "全部返回")],
+    format: [t("Valid syntax ↑", "格式合规 ↑"), t("All responses", "全部回答")],
+    catalog: [t("SKU in catalog ↑", "目录命中 ↑"), t("SKU-shaped answers", "符合 SKU 格式的回答")],
+    none: [t("NONE share", "NONE 比例"), t("All responses", "全部回答")],
     falseRefusal: [t("False refusal ↓", "误拒率 ↓"), t("Eligible item exists", "有解轮次")],
     falseAccept: [t("False recommendation ↓", "误荐率 ↓"), t("No eligible item", "无解轮次")],
     budget: [t("Within budget ↑", "预算合规 ↑"), t("Catalog selections", "已选目录内 SKU")],
@@ -154,11 +154,11 @@ function Checks({ selected, main }: { selected: Pair[]; main: Pair[] }) {
   };
   return (
     <div className={s.checks}>
-      <h3>{t("Direct checks · selected turns", "逐项验收 · 所选轮次")}</h3>
+      <h3>{t("Checks by requirement", "各项要求的通过情况")}</h3>
       <p>
         {t(
-          "Syntax accepts NONE or a single SKU-shaped string. Only in-catalog selections count as recommendations. Excludes request failures.",
-          "格式允许 NONE 或单个 SKU 形式的字符串。仅目录内选择计为推荐。各项均排除请求失败。",
+          "A correctly formatted answer is NONE or a single product code. Only codes in the catalog count as recommendations. These checks exclude failed requests.",
+          "格式合格的回答只能是 NONE 或一个商品编号（SKU）。编号在目录内才算推荐。以下各项都排除了请求失败的轮次。",
         )}
       </p>
       <div className={s.scroll}>
@@ -197,8 +197,8 @@ function Checks({ selected, main }: { selected: Pair[]; main: Pair[] }) {
       </div>
       <p>
         {t(
-          "A stale answer passes the preceding reference and fails the current one. Only turns with an available preceding reference and a changed eligible set count.",
-          "上轮残留指回答符合上一轮金标却未通过本轮。只统计有相邻上轮且可选集合发生变化的轮次。",
+          "“Valid only on prior turn” means the answer would have passed one turn earlier. We count only turns where we can verify that the set of eligible products changed.",
+          "“仅符合上轮”指回答满足上一轮的要求，但不符合本轮的要求。只统计有上一轮参考答案且可选商品发生变化的轮次。",
         )}
       </p>
     </div>
@@ -239,8 +239,8 @@ function Profiles({ run }: { run: SuiteRun }) {
         </div>
         <p>
           {t(
-            "Pass rate on tagged main turns. Tags overlap. Empty cells have no observations.",
-            "统计带有该能力标签的主序列轮次通过率。标签可重叠，空值表示没有观测。",
+            "Each row shows the pass rate for one skill. A turn can test several skills. Blank cells mean no main turns matched.",
+            "按能力统计主测轮次的通过率。同一轮可以考查多项能力，空白表示没有对应的轮次。",
           )}
         </p>
         <div className={s.scroll}>
@@ -291,8 +291,8 @@ function Profiles({ run }: { run: SuiteRun }) {
         <h2>{t("Minimal contrast pairs", "最小对照题")}</h2>
         <p>
           {t(
-            "Each pair links turn 10 to one additional edit with a disjoint answer set. Count a pair as correct only when both answers pass.",
-            "第 10 轮与单次条件变更后的答案集合互不相交。两次都答对才计入双过。",
+            "After turn 10, one requirement changes. None of the valid answers from turn 10 still qualify. Both answers must be correct for the pair to pass.",
+            "第 10 轮后只改一个条件，原来的正确答案随之失效。改动前后都答对才算双过。",
           )}
         </p>
         <div className={s.scroll}>
@@ -304,7 +304,7 @@ function Profiles({ run }: { run: SuiteRun }) {
                 <th>{t("Pass → fail", "对 → 错")}</th>
                 <th>{t("Fail → pass", "错 → 对")}</th>
                 <th>{t("Both fail", "双错")}</th>
-                <th>{t("Missing anchor", "缺锚点")}</th>
+                <th>{t("Turn 10 missing", "缺第 10 轮")}</th>
               </tr>
             </thead>
             <tbody>
@@ -344,7 +344,7 @@ function Intervals({
   const { t } = useLocale();
   return (
     <section className={s.panel}>
-      <h2>{t("Paired differences · main turns", "主序列配对差异")}</h2>
+      <h2>{t("Paired differences · main turns", "主测结果逐题对比")}</h2>
       {!stats ? (
         <p>
           {t("Intervals require a complete, compatible run.", "仅对完整且兼容的两组数据计算区间。")}
@@ -353,8 +353,8 @@ function Intervals({
         <>
           <p>
             {t(
-              "All 300 main turns. Resample 30 whole tasks together across models, 2,000 fixed-seed bootstrap draws.",
-              "全部 300 个主序列轮次。将同题两组回答一同抽样，以 30 道整题为单位，固定种子自助抽样 2,000 次。",
+              "Intervals cover 300 main turns across 30 tasks. We resample whole tasks 2,000 times with a fixed seed, keeping both models’ answers together.",
+              "区间根据 30 道题的 300 轮主测结果计算。固定随机种子，按整题有放回地抽样 2,000 次，每次保留同一题的两组回答。",
             )}
           </p>
           <div className={s.scroll}>
@@ -431,7 +431,7 @@ function Frontier({ run }: { run: SuiteRun }) {
   return (
     <section className={s.panel}>
       <div className={s.header}>
-        <h2>{t("Pareto frontier · main turns", "主序列 Pareto 前沿")}</h2>
+        <h2>{t("Pareto frontier · main turns", "主测结果 · Pareto 前沿")}</h2>
         {points.length > 0 && (
           <div className={s.pills}>
             {(["cost", "latency"] as const).map((key) => (
@@ -449,15 +449,15 @@ function Frontier({ run }: { run: SuiteRun }) {
       </div>
       <p>
         {t(
-          "A point is dominated when another has at least its pass rate, at most its mean time and cost, and improves one of the three.",
-          "若另一策略的通过率、平均延迟和平均相对成本均不差，且至少一项更好，当前策略就被支配。",
+          "On the frontier, improving pass rate, mean latency or mean cost requires a trade-off on another metric.",
+          "对前沿上的策略来说，提高通过率、缩短平均耗时或降低平均成本，都要以牺牲另一项指标为代价。",
         )}
       </p>
       {!points.length ? (
         <p>
           {t(
             "Requires measured main turns with complete usage data.",
-            "需要可用的主序列和完整计量。",
+            "请导入含完整耗时和用量记录的主测结果。",
           )}
         </p>
       ) : (
@@ -489,8 +489,8 @@ function Frontier({ run }: { run: SuiteRun }) {
             {t("Pass rate vs. ", "纵轴为通过率，横轴为")}
             {columns[axis]} ·{" "}
             {t(
-              "Green marks the three-metric frontier. T denotes a replay cutoff.",
-              "绿色为三项指标的前沿点。T 表示离线回放截止轮次。",
+              "Green marks the frontier. In a replay, T is the last turn handled by the small model.",
+              "绿色标出前沿上的策略。T 表示回放中小模型回答的最后一轮。",
             )}
           </p>
           <div className={s.scroll}>
@@ -545,8 +545,8 @@ function Frontier({ run }: { run: SuiteRun }) {
       )}
       <p>
         {t(
-          "Replay uses recorded small calls up to the cutoff, then large calls. It excludes switching overhead and adds no fallback calls.",
-          "离线回放使用截止轮次前（含）的实测小模型调用，之后使用大模型调用。未计切换开销，无额外兜底调用。",
+          "Replay uses recorded answers from the small model through turn T and the large model after that. It excludes switching costs and makes no extra calls.",
+          "离线回放在第 T 轮及之前使用小模型的实测记录，之后改用大模型的记录。回放不计切换开销，也不额外调用模型兜底。",
         )}
       </p>
     </section>
@@ -622,7 +622,7 @@ function Evidence({
         {result(right, after)}
       </div>
       <details>
-        <summary>{t("History, checks and catalog", "完整历史、验收点与候选目录")}</summary>
+        <summary>{t("History, checks and catalog", "历次提问、评分标准和商品目录")}</summary>
         <ol>
           {[...probe.history, probe.prompt].map((line, i) => (
             <li key={i}>{line}</li>
@@ -712,7 +712,7 @@ function Failures({ run }: { run: SuiteRun }) {
       <section className={s.panel}>
         <div className={s.header}>
           <h2>
-            {t("Failure clusters", "失败案例聚类")} · {incidents.length} / {run.pairs.length}
+            {t("Errors by type", "错误分类")} · {incidents.length} / {run.pairs.length}
           </h2>
           <SidePicker
             value={side}
@@ -726,8 +726,8 @@ function Failures({ run }: { run: SuiteRun }) {
         </div>
         <p>
           {t(
-            "Each failed turn belongs to one group by primary error and constraint change. Previous-turn matches show observable behavior only.",
-            "按首要错误与条件变化分组，每个失败轮次仅归入一组。符合上轮条件只反映可观察行为。",
+            "Each failed turn appears once, grouped by its main error and what changed. A match with the previous turn alone cannot explain why the model got it wrong.",
+            "按主要错误和条件变化分组，每个出错的轮次只计一次。即使回答符合上一轮的条件，也无法单凭这一点判断出错原因。",
           )}
         </p>
         <details>
@@ -735,7 +735,7 @@ function Failures({ run }: { run: SuiteRun }) {
           <p>
             {t(
               "Priority order is request, format, unknown SKU, false recommendation, false refusal, previous match, budget and tags. Tightening adds a tag or lowers the budget. A simultaneous relaxation counts as a replacement.",
-              "依次优先识别请求失败、格式、目录外 SKU、误荐、误拒、符合上轮、预算、标签。新增标签或预算下调为收紧，同时存在放宽时记为替换。",
+              "按请求失败、格式不符、目录外 SKU、误荐、误拒、仅符合上轮、超预算、缺少标签的顺序检查，取首个匹配项。新增标签或下调预算算收紧，同时放宽其他条件算替换。",
             )}
           </p>
         </details>
@@ -762,7 +762,7 @@ function Failures({ run }: { run: SuiteRun }) {
         </div>
         <div className={s.filters}>
           <label className={s.field}>
-            {t("All clusters", "全部案例簇")}
+            {t("Error group", "错误分组")}
             <select value={cluster} onChange={(event) => setCluster(event.target.value)}>
               <option value="">
                 {t("All", "全部")} ({clusters.length})
@@ -797,7 +797,7 @@ function Failures({ run }: { run: SuiteRun }) {
       <section className={s.panel}>
         <div className={s.header}>
           <h2>
-            {t("Turn evidence", "逐轮证据")} · {rows.length}
+            {t("Turn details", "逐轮详情")} · {rows.length}
           </h2>
           <Export ids={rows.map((row) => row.probe.id)} locale={run.locale} />
         </div>
@@ -835,7 +835,7 @@ function Release({ run, baseline }: { run: SuiteRun; baseline: SuiteRun | null }
     persistent: t("Still failing", "持续失败"),
     stable: t("Both pass", "均通过"),
     critical: t("New false recommendation", "新增误荐"),
-    failed: t("All candidate failures", "候选全部失败"),
+    failed: t("All candidate failures", "候选版未通过的轮次"),
   };
   const gatesText = {
     complete: t(
@@ -844,7 +844,7 @@ function Release({ run, baseline }: { run: SuiteRun; baseline: SuiteRun | null }
     ),
     measured: t("Both calls measured and free of runtime errors", "两侧各轮计量完整，无运行错误"),
     quality: t("Pass rate Δ lower 95% bound ≥ 0", "通过率差值的 95% 区间下界 ≥ 0"),
-    contrasts: t("No decline in double passes", "最小对照双过数不降"),
+    contrasts: t("No fewer pairs with both answers correct", "对照题中两次都答对的题数不减少"),
     falseAccepts: t("Zero new no-match recommendations", "无解时零新增误荐"),
     latency: t("Lower mean latency", "平均延迟下降"),
     cost: t("Lower mean relative cost", "平均相对成本下降"),
@@ -877,16 +877,16 @@ function Release({ run, baseline }: { run: SuiteRun; baseline: SuiteRun | null }
   return (
     <>
       <section className={s.panel}>
-        <h2>{t("Release review", "版本准入")}</h2>
+        <h2>{t("Release check", "上线检查")}</h2>
         <p>
           {baseline
             ? t(
                 "Compare the uploaded baseline and selected candidate.",
-                "对比上传的基线与当前候选。",
+                "逐题比较导入的基线版本和当前候选版本。",
               )
             : t(
-                "Both sides use the same run. Select another baseline run to measure version changes.",
-                "当前在同一轮实验中比较两侧模型。选择另一份基线可分析版本差异。",
+                "Both models come from the same run. Import a previous run as the baseline to compare versions.",
+                "当前比较同一次评测中的两个模型。要查看版本差异，请导入上一次的结果作为基线。",
               )}
         </p>
         <div className={s.choices}>
@@ -941,8 +941,8 @@ function Release({ run, baseline }: { run: SuiteRun; baseline: SuiteRun | null }
         </ul>
         <p>
           {t(
-            "All checks must pass. Mean latency, cost and pass rate use main turns. New false recommendations include contrasts. This review does not deploy anything.",
-            "所有条件均需通过。平均延迟、成本和通过率使用主序列，新增误荐包含对照轮次。建议仅用于离线评审，不触发发布。",
+            "All checks must pass. Mean latency, cost and pass rate cover main turns. New false recommendations also include contrast tasks. This check never deploys a model.",
+            "所有检查都要通过。平均延迟、成本和通过率只看主测轮次，新增误荐还包括对照题。检查结果仅供参考，不会自动发布。",
           )}
         </p>
       </section>
@@ -958,7 +958,7 @@ function Release({ run, baseline }: { run: SuiteRun; baseline: SuiteRun | null }
           <p>
             {t(
               "Counts use matched turns, including contrasts. New false recommendations and all candidate failures overlap the other filters.",
-              "统计所有已配对轮次，含最小对照。新增误荐与候选全部失败会和其他筛选项重叠。",
+              "统计两组都测过的轮次，包括对照题。“新增误荐”和“候选版未通过的轮次”可能与其他筛选结果重复。",
             )}
           </p>
           <div className={s.pills}>

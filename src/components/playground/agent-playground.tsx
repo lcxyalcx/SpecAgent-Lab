@@ -373,9 +373,9 @@ export function AgentPlayground({ defaultProvider }: AgentPlaygroundProps) {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={t("Scenario tools", "工作流工具")}
+        eyebrow={t("Workflow evaluation", "工作流评测")}
         title={t("Playground", "试用台")}
-        description={t("Try a sample or write a prompt, then inspect the answer and tool calls.", "选择示例或输入提示词，查看回答和工具调用过程。")}
+        description={t("Run a sample or ask your own question to see how the model uses tools.", "用示例或自己的问题测试模型，看看它调用了哪些工具。")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className="rounded-md border-primary/25 bg-primary/5 px-2.5 py-1 text-primary">
@@ -395,7 +395,7 @@ export function AgentPlayground({ defaultProvider }: AgentPlaygroundProps) {
               <Bot className="size-4 text-primary" aria-hidden="true" />
               {t("Run settings", "运行设置")}
             </CardTitle>
-            <CardDescription>{t("Use the defaults or customize the prompts, models and tools.", "可直接运行，也可调整提示词、模型和工具。")}</CardDescription>
+            <CardDescription>{t("Start with the defaults or change the prompt, model and tools.", "可以先用默认设置试一次，再调整提示词、模型和工具。")}</CardDescription>
           </CardHeader>
           <CardContent>
             <form className="grid gap-5" onSubmit={handleSubmit}>
@@ -691,7 +691,7 @@ export function AgentPlayground({ defaultProvider }: AgentPlaygroundProps) {
               <Sparkles className="size-4" aria-hidden="true" />
               <AlertTitle>{t("How the local run works", "本地运行原理")}</AlertTitle>
               <AlertDescription>
-                {t("Fixed rules generate responses and tool calls. Timing and usage estimates cannot predict live performance.", "本地使用固定规则生成回答和工具调用。耗时和用量均为估算，不能据此预测真实模型的表现。")}
+                {t("Fixed rules generate responses and tool calls. Timing and usage estimates cannot predict live performance.", "Lab Sim 按固定规则回答和调用工具。耗时和用量是模拟值，不能预测真实模型表现。")}
               </AlertDescription>
             </Alert>
           ) : null}
@@ -807,7 +807,7 @@ export function AgentPlayground({ defaultProvider }: AgentPlaygroundProps) {
                       </CardHeader>
                       <CardContent className="space-y-4">
                         <div className="rounded-lg border border-border bg-background p-4 text-sm leading-7 text-foreground whitespace-pre-wrap">
-                          {runResult.output || t("The model returned no answer.", "模型没有返回回答。")}
+                          {runResult.output || t("The model returned no answer.", "模型返回了空白内容。")}
                         </div>
 
                         {"workflow" in runResult.result ? (

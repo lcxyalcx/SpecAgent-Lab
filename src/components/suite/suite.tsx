@@ -24,11 +24,11 @@ import { JudgeLab } from "./judge-lab";
 import css from "./suite.module.css";
 
 const views = [
-  ["coverage", "Coverage & gold", "覆盖与金标", Library],
-  ["profiles", "Model profiles", "能力画像", ChartNoAxesCombined],
-  ["failures", "Failure review", "失败归因", ScanSearch],
+  ["coverage", "Tasks & answers", "题目与答案", Library],
+  ["profiles", "Model comparison", "模型对比", ChartNoAxesCombined],
+  ["failures", "Error analysis", "错误分析", ScanSearch],
   ["judge", "Judge Lab", "Judge Lab 盲评", UsersRound],
-  ["release", "Release check", "版本准入", GitCompareArrows],
+  ["release", "Release check", "上线检查", GitCompareArrows],
 ] as const;
 
 type Source = { run: SuiteRun; name: string };
@@ -81,14 +81,14 @@ function ImportRun({
             change(null);
           }}
         >
-          {baseline ? t("Clear baseline", "移除基线") : t("Restore sample", "恢复内置评测")}
+          {baseline ? t("Clear baseline", "移除基线") : t("Restore sample", "恢复示例")}
         </button>
       )}
       {error && (
         <span role="alert">
           {t(
-            "Import failed. Check the run format, version, fingerprint, IDs and 5 MB limit. The previous selection is still active.",
-            "导入失败，已保留原选择。请检查评测格式、版本、指纹、样本 ID 和 5 MB 大小限制。",
+            "Import failed. Check the format, version, fingerprint and task IDs. Files must be 5 MB or smaller. Your current selection is unchanged.",
+            "导入失败，当前选择不变。请核对文件格式、版本、指纹和题号，文件不能超过 5 MB。",
           )}
         </span>
       )}
@@ -101,14 +101,14 @@ function Resources() {
   const links = [
     ["tasks", t("Task index", "题目标签")],
     ["inputs", t("Model inputs", "模型输入")],
-    ["gold", t("Answer keys", "金标与验收点")],
+    ["gold", t("Answer keys", "参考答案与评分标准")],
     ["manifest", t("Manifest", "版本清单")],
   ];
   return (
     <details className={css.resources}>
       <summary>
         <ArrowDownToLine size={16} />
-        {t("Data & reproduction", "数据与复现")}
+        {t("Data & scoring", "下载数据与复算")}
         <ChevronDown size={13} />
       </summary>
       <div>
@@ -125,7 +125,7 @@ function Resources() {
             </a>
           </section>
         ))}
-        <p>{t("Score locally after installing dependencies", "安装依赖后可离线复算")}</p>
+        <p>{t("After installing dependencies, run this command to check the scores", "安装依赖后，运行以下命令即可离线复算得分")}</p>
         <code>corepack pnpm suite --score public/benchmark/qwen-{locale}.json</code>
         <a download href={`/benchmark/README${locale === "zh" ? ".zh-CN" : ""}.md`}>
           {t("Dataset card & protocol · Markdown", "数据集说明与评测协议 · Markdown")}
@@ -170,11 +170,11 @@ export function Suite() {
           <div className={css.eyebrow}>
             SPECAGENT LAB <span>/</span> {datasetVersion}
           </div>
-          <h1>{t("Multi-turn benchmark", "多轮能力评测中心")}</h1>
+          <h1>{t("Multi-turn benchmark", "多轮对话评测")}</h1>
           <p>
             {t(
-              "Trace a decision from the original request to the answer key, model evidence and release criteria.",
-              "从原题和逐轮金标出发，核对模型表现、失败证据与上线条件。",
+              "Each of the 30 core shopping tasks spans ten turns. Check both models’ choices against the answer key at each step.",
+              "核心集有 30 道购物题，每题 10 轮。逐轮对照参考答案，检查两个模型的推荐是否符合用户要求。",
             )}
           </p>
         </div>
@@ -200,7 +200,7 @@ export function Suite() {
           <section className={css.toolbar} aria-label={t("Run selection", "选择评测记录")}>
             <div className={css.info}>
               <strong>
-                {candidate ? t("Imported", "已导入") : t("Recorded inference", "内置实测")}
+                {candidate ? t("Imported", "已导入") : t("Sample run", "实测示例")}
                 {run && (
                   <>
                     {" "}
@@ -223,12 +223,12 @@ export function Suite() {
               <small>
                 {blind
                   ? t(
-                      "For independent review, open this tab directly before inspecting results.",
-                      "独立盲评请直接打开本页，提交前避免查阅结果。",
+                      "Start here for a blind review. Wait until you’ve submitted your grades to check the results.",
+                      "盲评请从本页开始，提交评分后再查看模型结果。",
                     )
                   : t(
-                      "Imports stay in this tab. Changing the interface language switches the built-in data.",
-                      "导入的记录仅留在当前页面。切换界面语言会同步切换内置实测。",
+                      "Imported files stay in this tab. The sample follows the language you select.",
+                      "导入的记录只在当前标签页可用。切换界面语言时，示例也会切换。",
                     )}
               </small>
             </div>
@@ -252,7 +252,7 @@ export function Suite() {
             <p role="alert">
               {t(
                 "Could not verify the sample. Use localhost or HTTPS for browser verification.",
-                "无法验证内置评测。浏览器验证需要使用 localhost 或 HTTPS。",
+                "示例校验失败。请用 localhost 或 HTTPS 打开此页。",
               )}{" "}
               <button
                 className="underline"

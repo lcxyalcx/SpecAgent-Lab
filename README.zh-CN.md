@@ -17,7 +17,7 @@
 
 ## News
 
-**2026-12-20** · Frontier 32 跨店组合采购实测已更新至[单模型榜](https://spec-agent-lab.vercel.app/leaderboard)和[模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?board=teams)。
+**2026-12-20** · Frontier 100 用 100 道隐藏题复测了 4 个模型和 3 个组合，结果见[单模型榜](https://spec-agent-lab.vercel.app/leaderboard)和[模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?board=teams)。
 
 ## 用户只改了一个条件，模型能选对另一款商品吗？
 
@@ -29,8 +29,8 @@ SpecAgent Lab 用八项能力标记 **102 道双语任务**。其中 **30 道核
 
 | 评测中心 | 可以验证什么 |
 | --- | --- |
-| [单模型榜](https://spec-agent-lab.vercel.app/leaderboard) | 分语言比较 GPT-6 Luna、GPT-6.1 Terra、GPT-6.2 Sol 和 GPT-6.3 Astra 在跨店采购中的表现。可调权重、检查前两名的分歧回合，也可切回[上轮评测](https://spec-agent-lab.vercel.app/leaderboard?run=challenge)。 |
-| [模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?board=teams) | 比较 Luna 搭配 Terra、Sol 或 Astra 的实测效果，逐轮查看首答、接手原因、最终答案与全部调用开销。[排名方法](docs/zh/leaderboard.md) |
+| [单模型榜](https://spec-agent-lab.vercel.app/leaderboard) | 比较 Luna、Terra、Sol 和 Astra 的正确率。按题型或复测轮次查看分差，也可回到 [Frontier 32](https://spec-agent-lab.vercel.app/leaderboard?run=frontier) 核对公开题和答案。 |
+| [模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?board=teams) | Luna 先答，哪些题还要交给第二个模型？点击组合名，比较这套流程和第二个模型直接作答的正确率、耗时与费用。[实测报告](docs/zh/leaderboard.md) |
 | [覆盖与金标](http://localhost:3000/suite) | 从能力定位题目，核对生效条件、可接受答案和最小对照。搜索 `holdout-01` 即可查看上面的笔记本案例。 |
 | [能力画像](http://localhost:3000/suite?view=profiles) | 查看 Qwen3 0.6B 和 4B 的真实回答、逐项验收率、配对统计区间与质量、延迟、成本之间的取舍。 |
 | [失败归因](http://localhost:3000/suite?view=failures) | 按错误类型与条件变化聚类，核对前后两轮证据，导出失败编号重跑。 |

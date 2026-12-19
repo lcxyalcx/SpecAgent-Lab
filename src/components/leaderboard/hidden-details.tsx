@@ -1,0 +1,312 @@
+import { ArrowUpRight, BookOpenText, ChevronRight, Download } from "lucide-react";
+import { useLocale } from "@/components/locale";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import hidden from "../../../public/benchmark/hidden.json";
+import type { HiddenPair, HiddenRow } from "./hidden";
+import styles from "./leaderboard.module.css";
+import chart from "./hidden.module.css";
+
+const { repeats } = hidden;
+const signed = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(2);
+const range = (ci: number[]) => "[" + ci.map((x) => x.toFixed(2)).join(", ") + "]";
+const probability = (p: number) => (p < 0.0001 ? p.toExponential(2) : p.toFixed(4));
+const short = (row: HiddenRow) =>
+  row.name
+    .split(" → ")
+    .map((part) => part.split(" ").at(-1))
+    .join(" → ");
+
+export function HiddenRules() {
+  const { locale, t } = useLocale();
+  const docs = locale === "zh" ? "zh/leaderboard.md" : "leaderboard.md";
+  return (
+    <Dialog>
+      <DialogTrigger className={styles.action}>
+        <BookOpenText size={16} />
+        {t("How we rank", "排名规则")}
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-xl max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]">
+        <DialogTitle>{t("How we rank", "排名规则")}</DialogTitle>
+        <DialogDescription>Frontier 100 · {t("Hidden test", "隐藏测试集")}</DialogDescription>
+        <div className={styles.notes}>
+          <p>
+            <b>{t("100 cross-store orders", "100 道跨店采购题")}</b>
+            {t(
+              "Each order has 625 or 1,024 possible bundles. The model reads ten requests and picks the best bundle, or answers NONE if no bundle qualifies. The 50 Chinese and 50 English tasks are distinct. We keep the tasks and answers private.",
+              "每题有 625 或 1,024 种候选组合。模型读完十轮需求，选出最优方案，无解时答 NONE。中文和英文各 50 题，题目互不重复。为保留复测价值，题面与答案不公开。",
+            )}
+          </p>
+          <p>
+            <b>{t("Accuracy and repeats", "正确率与复测")}</b>
+            {t(
+              `Each model and team answers every task ${repeats} times. We score the final turn only. Each answer counts equally. Truncated answers fail. Equal scores share a rank. Time and cost do not affect accuracy.`,
+              `每个模型和组合独立作答 ${repeats} 次，只评最后一轮。每次作答权重相同，最终回答截断算错。正确率相同则并列，耗时和费用不计入分数。`,
+            )}
+          </p>
+          <p>
+            <b>{t("Second calls", "何时调用第二个模型")}</b>
+            {t(
+              "Luna answers first. NONE and invalid answers always go to the second model. For a valid bundle, we try swapping one item at a time. If any swap improves it, the second model gets the original task. We score the final answer and include both calls in the totals.",
+              "Luna 先答。若返回 NONE、答案格式有误或违反条件，第二个模型会独立重答。对于可行方案，逐件尝试替换，只要换一件就有更优解，也会交给第二个模型。只评最终答案，首答和重答都计入耗时与费用。",
+            )}
+          </p>
+          <p>
+            <b>{t("Reading the intervals", "怎样看置信区间")}</b>
+            {t(
+              "We draw 20,000 paired bootstrap samples, keeping each task’s repeats together and preserving the mix of languages, changes and catalogue sizes. The comparison panel adjusts for nine pairs across the two boards in the selected view.",
+              "按题目语言、变更类型和候选组合数分层，配对重采样 20,000 次。每次都保留同一题的全部复测结果。比较正确率差距时，对当前语言范围内两个榜单的 9 组比较做 Bonferroni 校正。",
+            )}
+          </p>
+        </div>
+        <div className={styles.links}>
+          <a
+            href={"https://github.com/lcxyalcx/SpecAgent-Lab/blob/main/docs/" + docs}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t("Full report", "完整报告")} <ArrowUpRight size={15} />
+          </a>
+          <a href="/benchmark/hidden.json" download>
+            <Download size={15} /> {t("Summary data", "汇总数据")}
+          </a>
+          <a href="/benchmark/hidden-observations.json" download>
+            <Download size={15} /> {t("Anonymized results", "匿名作答记录")}
+          </a>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function HiddenModel({
+  row,
+  n,
+  reference,
+}: {
+  row: HiddenRow;
+  n: number;
+  reference?: HiddenRow;
+}) {
+  const { t } = useLocale();
+  const count = n * repeats;
+  const correct = (r: HiddenRow) => Math.round((r.score * count) / 100);
+  const stats = [
+    [t("Correct answers", "答对次数"), `${correct(row)}/${count}`],
+    [t("Accuracy", "正确率"), row.score.toFixed(2) + "%"],
+    [t("95% CI", "95% 置信区间"), row.ci.join("–") + "%"],
+    [t("Always right", "每次都对"), row.stable + "%"],
+    [t("Mixed", "有对有错"), row.variable + "%"],
+    [t("Always wrong", "每次都错"), 100 - row.stable - row.variable + "%"],
+    [t("Mean time", "平均耗时"), (row.mean / 1000).toFixed(2) + " s"],
+    [t("Cost per 1k", "每千次费用"), "$" + row.cost.toFixed(3)],
+    [t("Truncated finals", "最终回答截断"), `${row.truncated}/${count}`],
+  ];
+  return (
+    <Dialog>
+      <DialogTrigger className={styles.model}>
+        <span>
+          <b>{row.name}</b>
+          <ChevronRight size={15} />
+        </span>
+        <small>
+          {t("95% CI", "95% 区间")} {row.ci.join("–")}%
+        </small>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-lg max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]">
+        <DialogTitle>{row.name}</DialogTitle>
+        <DialogDescription>
+          Frontier 100 · {t(`${n} tasks × ${repeats} runs`, `${n} 道题 × ${repeats} 次作答`)}
+        </DialogDescription>
+        <dl className={styles.stats + " " + chart.summary}>
+          {stats.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {reference && (
+          <section className={styles.comparison}>
+            <h3>
+              {t(
+                "Compared with " + reference.name + " alone",
+                "与 " + reference.name + " 单独作答相比",
+              )}
+            </h3>
+            <dl className={styles.stats}>
+              <div>
+                <dt>{t("Accuracy", "正确率")}</dt>
+                <dd>
+                  {signed(((correct(row) - correct(reference)) * 100) / count)}
+                  {t(" pp", " 个百分点")}
+                </dd>
+              </div>
+              <div>
+                <dt>{t("Second calls", "兜底次数")}</dt>
+                <dd>
+                  {Math.round((row.escalation * count) / 100)}/{count}
+                </dd>
+              </div>
+              <div>
+                <dt>{t("Mean time", "平均耗时")}</dt>
+                <dd>{signed((row.mean - reference.mean) / 1000)} s</dd>
+              </div>
+              <div>
+                <dt>{t("Cost", "费用")}</dt>
+                <dd>{signed((row.cost / reference.cost - 1) * 100)}%</dd>
+              </div>
+            </dl>
+          </section>
+        )}
+        <section className={styles.modelDetail}>
+          <h3>{t("Accuracy by run", "每次复测的正确率")}</h3>
+          {row.rounds.map((score, i) => (
+            <div key={i}>
+              <span>{t(`Run ${i + 1}`, `第 ${i + 1} 次`)}</span>
+              <span aria-hidden className={styles.track}>
+                <i style={{ width: score + "%" }} />
+              </span>
+              <strong>{score}%</strong>
+            </div>
+          ))}
+        </section>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function HiddenComparison({
+  models,
+  pairs,
+  index,
+  select,
+  groupLabels,
+}: {
+  models: HiddenRow[];
+  pairs: HiddenPair[];
+  index: number;
+  select: (index: number) => void;
+  groupLabels: Record<string, string>;
+}) {
+  const { t } = useLocale();
+  const pair = pairs[index];
+  const label = (id: string) => short(models.find((row) => row.id === id)!);
+  const a = label(pair.a);
+  const b = label(pair.b);
+  const uncertain = pair.adjusted[0] <= 0 && pair.adjusted[1] >= 0;
+  const more = [
+    [a, pair.wins],
+    [t("Tie", "持平"), pair.ties],
+    [b, pair.losses],
+  ] as const;
+  return (
+    <section id="accuracy-gap" tabIndex={-1} className={styles.trends + " " + chart.panel}>
+      <div className={chart.heading}>
+        <h2>{t("Accuracy gap", "正确率差距")}</h2>
+        <div className={styles.filters}>
+          <label>
+            {t("Compare", "对比对象")}
+            <select value={index} onChange={(e) => select(Number(e.target.value))}>
+              {pairs.map(({ a, b }, i) => (
+                <option key={a + b} value={i}>
+                  {label(a)} − {label(b)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </div>
+      <div className={chart.comparison} aria-live="polite">
+        <div className={chart.gap}>
+          <strong>
+            {signed(pair.gap)} <small>{t("percentage points", "个百分点")}</small>
+          </strong>
+          <p>
+            {uncertain
+              ? t(
+                  "The adjusted interval includes zero. The lead is uncertain.",
+                  "校正后的区间包含 0，暂时无法确认谁能稳定领先。",
+                )
+              : pair.adjustedP >= 0.05
+                ? t(
+                    `The adjusted interval favors ${a}. The paired permutation test is less conclusive (adjusted p = ${probability(pair.adjustedP)}).`,
+                    `校正后的区间支持 ${a} 领先。配对置换检验的证据较弱，校正后 p = ${probability(pair.adjustedP)}。`,
+                  )
+                : t(
+                    a + " leads on this set even after adjustment.",
+                    "校正后，" + a + " 在这批题上仍有优势。",
+                  )}
+          </p>
+          <dl className={chart.intervals}>
+            <div>
+              <dt>{t("Paired 95% CI", "配对 95% 区间")}</dt>
+              <dd>{range(pair.ci)}</dd>
+            </div>
+            <div>
+              <dt>{t("Adjusted 95% CI", "校正后 95% 区间")}</dt>
+              <dd>{range(pair.adjusted)}</dd>
+            </div>
+          </dl>
+        </div>
+        <div>
+          <h3>{t("Who got each task right more often?", "同一道题，谁答对的次数更多？")}</h3>
+          <div className={chart.bar} aria-hidden>
+            {more.map(([name, count]) => (
+              <i key={name} style={{ flex: count }} />
+            ))}
+          </div>
+          <dl className={chart.counts}>
+            {more.map(([name, count]) => (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd>{t(`${count} ${count === 1 ? "task" : "tasks"}`, `${count} 题`)}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+      <p className={chart.note}>
+        {t(
+          "Intervals use 20,000 paired resamples. We keep repeat answers together and adjust for all nine comparisons across both boards.",
+          "按题目配对重采样 20,000 次，保留同一题的全部作答记录。校正范围包括两个榜单内的 9 组比较。",
+        )}
+      </p>
+      <details className={chart.checks}>
+        <summary>
+          {t("Gaps after omitting a group and paired test", "去掉一类题后的分差与配对检验")}
+        </summary>
+        <p>
+          {t(
+            `We omit each group in turn and compare accuracy on the remaining ${pair.omitGroup[0].n} tasks. Each gap is ${a} minus ${b}, in percentage points.`,
+            `每次去掉一类题，用其余 ${pair.omitGroup[0].n} 题重算正确率。下表为 ${a} 减去 ${b} 的差值，单位为百分点。`,
+          )}
+        </p>
+        <dl>
+          {pair.omitGroup.map(({ name, score }) => (
+            <div key={name}>
+              <dt>{t("Omit " + groupLabels[name], "去掉" + groupLabels[name] + "题")}</dt>
+              <dd>{signed(score)}</dd>
+            </div>
+          ))}
+        </dl>
+        <p>
+          {t(
+            "As a separate check, we run an exact two-sided paired permutation test. It assumes the two model labels are exchangeable within each task, keeping repeated answers together.",
+            "另做双侧配对置换检验。假设同一题上双方的模型标签可以互换，每次交换都保留这道题的整组复测结果。",
+          )}
+        </p>
+        <p>
+          <b>p = {probability(pair.permutationP)}</b> ·{" "}
+          {t("Bonferroni (9 pairs)", "Bonferroni 校正（9 组）")}{" "}
+          <b>p = {probability(pair.adjustedP)}</b>
+        </p>
+      </details>
+    </section>
+  );
+}

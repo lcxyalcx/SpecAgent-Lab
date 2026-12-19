@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, unlinkSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { credential } from "../openai-credential";
@@ -20,8 +20,8 @@ const response = z.object({
   model: z.string(),
   choices: z.tuple([
     z.object({
-      message: z.object({ content: z.string() }),
-      finish_reason: z.enum(["stop", "length"]),
+      message: z.object({ content: z.string().nullable() }),
+      finish_reason: z.enum(["stop", "length", "content_filter"]),
     }),
   ]),
   usage: z.object({
@@ -31,6 +31,16 @@ const response = z.object({
 });
 async function main() {
   const { tasks, datasetHash } = plan();
+  // A single writer must own the running spend and the append-only journal.
+  const lock = journal + ".lock";
+  try {
+    writeFileSync(lock, String(process.pid), { flag: "wx", mode: 0o600 });
+  } catch {
+    console.error("Check the collector PID in the private journal lock before resuming.");
+    process.exitCode = 1;
+    return;
+  }
+  process.once("exit", () => unlinkSync(lock));
   if (!existsSync(journal))
     writeFileSync(journal, JSON.stringify({ datasetHash }) + "\n", { flag: "wx", mode: 0o600 });
   const bill = ledger(datasetHash);
@@ -89,7 +99,8 @@ async function main() {
         const { choices, usage, id: request } = parsed.data;
         const value: Result = {
           model,
-          answer: choices[0].message.content,
+          answer:
+            choices[0].finish_reason === "content_filter" ? "" : (choices[0].message.content ?? ""),
           finish: choices[0].finish_reason,
           input: usage.prompt_tokens,
           output: usage.completion_tokens,
@@ -105,7 +116,8 @@ async function main() {
       console.log("Interrupted", code, model);
       if (
         (raw as { error?: { code?: string } })?.error?.code === "insufficient_quota" ||
-        (code && code !== 408 && code !== 429 && code < 500)
+        // Identical payloads can receive an isolated 400 during parallel collection.
+        (code && code !== 408 && code !== 429 && code < 500 && !(code === 400 && retry < 2))
       )
         throw Error("api");
       await sleep(
@@ -154,7 +166,7 @@ async function main() {
     status();
     if (stopped) throw Error("stopped");
     console.log("Completed wave", r);
-    if (r === 2 && bill.used * 1.53 + bill.reserved > protocol.limit) {
+    if (r === 2 && !bill.runThirdWave) {
       console.log("Skipping wave 3 by pre-specified cost rule");
       break;
     }

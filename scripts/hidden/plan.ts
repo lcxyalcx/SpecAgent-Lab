@@ -56,7 +56,7 @@ export type Result = {
   input: number;
   output: number;
   ms: number;
-  finish: "stop" | "length";
+  finish: "stop" | "length" | "content_filter";
   request: string;
 };
 export type Event =
@@ -67,9 +67,10 @@ export const cost = (model: CurrentModel, input: number, output: number) =>
   (prices[model].input * input + prices[model].output * output) / 1e6;
 export const keyFor = (r: number, t: Task, arm: string, stage: number) =>
   [r, t.id, arm, stage].join("/");
-export function ledger(datasetHash: string) {
+export function ledger(datasetHash: string, file = journal) {
   const completed = new Map<string, Result>();
   const pending = new Map<number, Extract<Event, { reserve: number }>>();
+  let startedThirdWave = false;
   let attempts = 0,
     used = 0,
     reserved = 0;
@@ -77,6 +78,7 @@ export function ledger(datasetHash: string) {
     if ("reserve" in e) {
       if (++attempts !== e.attempt || completed.has(e.key) || !(e.reserve > 0))
         throw Error("Invalid reservation");
+      if (e.key.startsWith("3/")) startedThirdWave = true;
       pending.set(attempts, e);
       reserved += e.reserve;
     } else {
@@ -94,14 +96,19 @@ export function ledger(datasetHash: string) {
       } else if (e.status >= 400 && e.status < 500 && e.status !== 408) reserved -= req.reserve;
     }
   }
-  if (existsSync(journal)) {
-    const [header, ...rows] = readFileSync(journal, "utf8").trimEnd().split("\n");
+  if (existsSync(file)) {
+    const [header, ...rows] = readFileSync(file, "utf8").trimEnd().split("\n");
     if (JSON.parse(header).datasetHash !== datasetHash) throw Error("Wrong journal");
     for (const row of rows) apply(JSON.parse(row));
   }
   return {
     completed,
     apply,
+    // Once a third-wave request exists, the pre-wave budget decision was made.
+    // A restart still checks the absolute limit before each new reservation.
+    get runThirdWave() {
+      return startedThirdWave || used * 1.53 + reserved <= protocol.limit;
+    },
     get attempts() {
       return attempts;
     },
