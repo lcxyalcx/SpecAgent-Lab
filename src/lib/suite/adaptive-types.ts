@@ -56,6 +56,7 @@ export type RouteRelease = {
   recordHash: string;
   decisions: number;
   calls: number;
+  interruptions: number;
   tokens: number;
   totalUsd: number;
   repeats: number;

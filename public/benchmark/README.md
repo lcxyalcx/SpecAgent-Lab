@@ -2,6 +2,26 @@
 
 [简体中文](README.zh-CN.md) · [Project home](../../README.md) · [Recorded comparison](../../docs/core-30.md)
 
+## Route 120 · Adaptive routing
+
+[Results by level](../../docs/leaderboard.md) · [Frozen protocol](../../docs/route-120-protocol.md) · [Single models](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) · [Teams](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams)
+
+`route-120-v1` uses the Graded 120 task format with fresh catalogs. Each level has 20 Chinese and 20 English orders, including four infeasible orders. Four models cover 15 configurations, each run independently three times. The exact final ID or a correct NONE earns one point. Compact entries test systems that extract current constraints from the conversation. The four full-history singles measure unassisted multi-turn performance.
+
+- [Tasks and protocol parameters](adaptive-tasks.json) include original and compact requests, references, roster, request settings and official prices. The live router only receives the original messages.
+- [Observations](adaptive-observations.json) record usage, time and sanitized IDs at each stage, including discarded drafts and fallback. Invalid outputs become null. The interruption log uses status 0 when no usable HTTP response arrived.
+- [Per-task hits](adaptive-items.json) and [stratified results](adaptive.json) rebuild offline. Fees use model-specific input and output rates per call. Times include retry waits. Interrupted requests without usage cannot be priced.
+
+Run from the repository root for offline verification. The report also shows mean times after removing whole tasks affected by interruptions as a sensitivity check. Rankings include all 120 tasks.
+
+```sh
+corepack pnpm suite:route-export
+corepack pnpm suite:route-report
+git diff --exit-code -- public/benchmark
+```
+
+For a paid run, use a separate checkout. Run `corepack pnpm suite:route` with `PARATERA_API_KEY` or the hidden prompt. Then run `corepack pnpm suite:route-report --from-journal` to replace the public results in that checkout with the new measurements.
+
 ## Graded 120 · Public tasks
 
 [Singles](https://spec-agent-lab.vercel.app/leaderboard?run=graded) · [Teams](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams) · [Protocol](../../docs/graded-120-protocol.md) · [Results](../../docs/leaderboard.md)

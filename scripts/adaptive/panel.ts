@@ -5,6 +5,7 @@ import { hash } from "../hidden/plan";
 import { batch } from "../hidden/para";
 import { generate, messages, prompt } from "../graded/tasks";
 import { parseRequest, verify } from "../graded/verify";
+import { verifyCompact } from "./verify-compact";
 import { arms, prices, compactInput } from "./router";
 
 export const version = "route-120-v1";
@@ -25,6 +26,7 @@ export function manifest() {
     const compact = compactInput(parseRequest(input));
     return { ...t, messages: messages(t), input, compactInput: compact };
   });
+  verifyCompact(requests);
   const settings = {
     ...batch,
     arms,

@@ -35,6 +35,8 @@ jobs:
           pnpm suite:hidden-report
           pnpm suite:graded-export
           pnpm suite:graded-report
+          pnpm suite:route-export
+          pnpm suite:route-report
           git diff --exit-code -- public/benchmark
       - run: pnpm run eval --split dev
       - run: pnpm run eval --split holdout

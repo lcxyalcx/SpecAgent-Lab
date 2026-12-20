@@ -17,6 +17,8 @@
 
 ## News
 
+**2026-12-20** · [Route 120](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) compares single models and [routing strategies](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams#adaptive-comparison) on 120 fresh tasks, counting both the discarded draft and the fallback in [time and cost](docs/leaderboard.md).
+
 **2026-12-20** · Graded 120 adds three difficulty levels for [single models](https://spec-agent-lab.vercel.app/leaderboard?run=graded) and [teams](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams), with [Frontier 100](https://spec-agent-lab.vercel.app/leaderboard) remaining a separate hidden test.
 
 **2026-12-20** · Frontier 100 now covers [12 models](https://spec-agent-lab.vercel.app/leaderboard) and [9 teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams), including a [same-vendor and cross-vendor comparison](https://spec-agent-lab.vercel.app/leaderboard?board=teams#vendor-comparison).

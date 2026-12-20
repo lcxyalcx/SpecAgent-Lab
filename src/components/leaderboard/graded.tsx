@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowDown, Info } from "lucide-react";
+import { ArrowDown, ArrowRight, Info } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import type { Grade, Language } from "@/lib/suite/graded-types";
 import release from "../../../public/benchmark/graded.json";
@@ -14,7 +14,8 @@ import {
   GradeSeparation,
   GradedVendors,
 } from "./graded-details";
-import { GradedTasks, grades } from "./graded-tasks";
+import { GradedTasks } from "./graded-tasks";
+import { Difficulty, grades, useDifficulty } from "./difficulty";
 import styles from "./leaderboard.module.css";
 import css from "./graded.module.css";
 
@@ -121,18 +122,7 @@ export default function GradedLeaderboard({
   const singles = rows.filter((r) => !r.team);
   const combinations = rows.filter((r) => r.team);
   const board = teams ? combinations : singles;
-  const titles = {
-    all: t("All levels", "全部难度"),
-    L1: t("Single item", "单件筛选"),
-    L2: t("Revised constraints", "条件变更"),
-    L3: t("Bundles", "组合采购"),
-  };
-  const subtitles = {
-    all: t("Equal weights", "三档等权"),
-    L1: t("3 turns · 5 items", "3 轮 · 5 选 1"),
-    L2: t("6 turns · 8 items", "6 轮 · 8 选 1"),
-    L3: t("8 turns · 9 bundles", "8 轮 · 9 种组合"),
-  };
+  const { titles, subtitles } = useDifficulty();
   const title = level === "all" ? titles.all : level + " · " + titles[level];
   type Column = { id: Metric; title: string; note: string; lower?: boolean };
   const columns: Column[] = [
@@ -239,22 +229,7 @@ export default function GradedLeaderboard({
         className={styles.panel}
         aria-label={teams ? t("Model teams", "模型组合榜") : t("Single models", "单模型榜")}
       >
-        <nav className={css.levels} aria-label={t("Difficulty", "题目难度")}>
-          {(["all", ...grades] as const).map((g) => (
-            <Link
-              key={g}
-              href={href("level", g === "all" ? "" : g)}
-              scroll={false}
-              aria-current={level === g ? "page" : undefined}
-            >
-              <b>
-                {g !== "all" && <span>{g}</span>}
-                {titles[g]}
-              </b>
-              <small>{subtitles[g]}</small>
-            </Link>
-          ))}
-        </nav>
+        <Difficulty run="graded" level={level} />
         <div className={styles.controls}>
           <div className={css.context}>
             <strong>{t(`${n} tasks`, `${n} 题`)}</strong>
@@ -285,6 +260,9 @@ export default function GradedLeaderboard({
               {t("Same vs. cross-vendor", "同厂与跨厂")} <ArrowDown size={14} />
             </a>
           )}
+          <Link className={styles.compare} href={href("run", "adaptive")} scroll={false}>
+            {t("Route 120 · Routing comparison", "Route 120 · 路由对照")} <ArrowRight size={14} />
+          </Link>
           <span>
             {t("Recorded", "采集于")} {createdAt.slice(0, 10)} UTC
           </span>

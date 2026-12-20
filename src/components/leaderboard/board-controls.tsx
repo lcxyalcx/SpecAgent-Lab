@@ -5,7 +5,7 @@ import { ArrowRight, Box, Download, Layers, Trophy } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import styles from "./leaderboard.module.css";
 
-type Run = "graded" | "hidden" | "frontier" | "challenge" | "legacy";
+type Run = "adaptive" | "graded" | "hidden" | "frontier" | "challenge" | "legacy";
 
 export function useBoardLinks(run: Run) {
   const search = useSearchParams();
@@ -15,7 +15,7 @@ export function useBoardLinks(run: Run) {
     else params.delete(key);
     if (key === "run") {
       params.delete("weights");
-      params.delete("level");
+      if (value !== "graded" && value !== "adaptive") params.delete("level");
     }
     if (key === "weights") params.set("run", run);
     if (key === "board" && value === "teams" && run === "legacy") {
@@ -45,6 +45,7 @@ export function BoardHeader({
   const teams = useSearchParams().get("board") === "teams";
   const href = useBoardLinks(run);
   const names = {
+    adaptive: "Route 120",
     graded: "Graded 120",
     hidden: "Frontier 100",
     frontier: "Frontier 32",
@@ -57,11 +58,13 @@ export function BoardHeader({
         <div>
           <div className={styles.kicker}>
             <Trophy size={15} /> {names[run]} <span>/</span>
-            {run === "hidden"
-              ? t("Hidden test", "隐藏测试集")
-              : run === "graded"
-                ? t("Three difficulty levels", "分级测试集")
-                : "SpecAgent Lab"}
+            {run === "adaptive"
+              ? t("Routing comparison", "路由对照")
+              : run === "hidden"
+                ? t("Hidden test", "隐藏测试集")
+                : run === "graded"
+                  ? t("Three difficulty levels", "分级测试集")
+                  : "SpecAgent Lab"}
           </div>
           <h1>{t("Model leaderboard", "模型榜单")}</h1>
           <p>{summary}</p>
@@ -89,7 +92,7 @@ export function BoardHeader({
           {t("Model teams", "模型组合榜")}
           <span aria-hidden>{combinations}</span>
         </Link>
-        {(run === "graded" || run === "hidden") && (
+        {(run === "graded" || run === "hidden" || run === "adaptive") && (
           <Link
             className={styles.otherRun}
             href={href("run", run === "graded" ? "" : "graded")}
@@ -133,7 +136,7 @@ export function BoardFilters({
             window.history.replaceState(null, "", href("tasks", value === "all" ? "" : value));
           }}
         >
-          {(run === "hidden" || run === "graded") && (
+          {(run === "hidden" || run === "graded" || run === "adaptive") && (
             <option value="all">{t("Both", "中英合计")}</option>
           )}
           <option value="zh">{t("Chinese", "中文")}</option>
@@ -149,6 +152,7 @@ export function BoardFilters({
             onRunChange?.();
           }}
         >
+          <option value="adaptive">Route 120</option>
           <option value="graded">Graded 120</option>
           <option value="hidden">Frontier 100</option>
           <option value="frontier">Frontier 32</option>
