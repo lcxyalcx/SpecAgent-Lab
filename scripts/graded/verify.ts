@@ -40,7 +40,11 @@ function best(selections: Item[][], fees: Record<string, number>, limits: Rules)
   return { count, winner: feasible.map((x) => x.id).sort()[0] ?? "NONE" };
 }
 
-export function solve(wire: Prompt, displayed?: Prompt): Omit<Task, "id"> {
+// The live router can read the request without running either gold solver.
+export function parseRequest(
+  wire: Prompt,
+  displayed?: Prompt,
+): Omit<Task, "id" | "previous" | "answer"> {
   // Split the actual transcript on numbered turns. Reconstruct the UI version
   // independently to catch missing, reordered or changed lines on either side.
   assert.deepEqual(
@@ -119,14 +123,12 @@ export function solve(wire: Prompt, displayed?: Prompt): Omit<Task, "id"> {
   });
   const width = level === "L1" ? 5 : level === "L2" ? 8 : 3;
   const groups = kit ? ["A", "B"] : ["A"];
-  let selections: Item[][] = [[]];
   for (const letter of groups) {
     const options = items.filter((x) => x.id.startsWith(letter));
     assert.deepEqual(
       options.map((x) => x.id).sort(),
       Array.from({ length: width }, (_, i) => letter + (i + 1)),
     );
-    selections = selections.flatMap((cart) => options.map((x) => [...cart, x]));
   }
   assert.equal(items.length, groups.length * width);
 
@@ -186,12 +188,24 @@ export function solve(wire: Prompt, displayed?: Prompt): Omit<Task, "id"> {
   } else {
     assert.deepEqual(final.tail, [reminder]);
   }
+  return { level, lang: zh ? "zh" : "en", items, fees, before, after, change };
+}
+
+export function solve(wire: Prompt, displayed?: Prompt): Omit<Task, "id"> {
+  const order = parseRequest(wire, displayed);
+  const { level, items, fees, before, after } = order;
+  const kit = level === "L3";
+  let selections: Item[][] = [[]];
+  for (const letter of kit ? ["A", "B"] : ["A"]) {
+    const options = items.filter((x) => x.id.startsWith(letter));
+    selections = selections.flatMap((cart) => options.map((x) => [...cart, x]));
+  }
   const { winner: previous } = best(selections, fees, before);
   const { winner: answer, count } = best(selections, fees, after);
   assert.notEqual(previous, "NONE", "No feasible option before last turn");
   assert.notEqual(answer, previous, "Last turn must change the optimal answer");
   if (kit) assert.notEqual(count, 1, "Solvable bundles must have multiple feasible kits");
-  return { level, lang: zh ? "zh" : "en", items, fees, before, after, change, previous, answer };
+  return { ...order, previous, answer };
 }
 
 export function verify(tasks: readonly Task[]): void {

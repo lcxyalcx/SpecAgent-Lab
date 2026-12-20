@@ -17,6 +17,8 @@
 
 ## News
 
+**2026-12-20** · [Route 120](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) 用 120 道新题对比单模型和[新旧路由](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams#adaptive-comparison)，[耗时与费用](docs/zh/leaderboard.md)均计入未采纳的初答和大模型兜底。
+
 **2026-12-20** · Graded 120 上线，按三档难度对比[单模型](https://spec-agent-lab.vercel.app/leaderboard?run=graded)和[模型组合](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams)，[Frontier 100](https://spec-agent-lab.vercel.app/leaderboard) 保留为头部模型的独立隐藏测试。
 
 **2026-12-20** · Frontier 100 已复测 [12 个单模型](https://spec-agent-lab.vercel.app/leaderboard)和 [9 个模型组合](https://spec-agent-lab.vercel.app/leaderboard?board=teams)，新增[同厂商与跨厂商对照](https://spec-agent-lab.vercel.app/leaderboard?board=teams#vendor-comparison)。

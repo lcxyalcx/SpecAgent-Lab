@@ -14,6 +14,7 @@ export function RankingTable<R extends { rank: number | null }, M extends string
   sort,
   scale,
   heatmap,
+  nameHeading,
   keyFor,
   model,
   value,
@@ -27,6 +28,7 @@ export function RankingTable<R extends { rank: number | null }, M extends string
   sort: (id: M) => void;
   scale: number;
   heatmap?: boolean;
+  nameHeading?: string;
   keyFor: (row: R) => string;
   model: (row: R) => ReactNode;
   value: (row: R, id: M) => number | null;
@@ -39,7 +41,8 @@ export function RankingTable<R extends { rank: number | null }, M extends string
         <tr>
           <th scope="col">{t("Rank", "排名")}</th>
           <th scope="col">
-            {teams ? t("First → second model", "首答模型 → 兜底模型") : t("Model", "模型")}
+            {nameHeading ??
+              (teams ? t("First → second model", "首答模型 → 兜底模型") : t("Model", "模型"))}
           </th>
           {columns.map((c) => (
             <th
@@ -86,7 +89,7 @@ export function RankingTable<R extends { rank: number | null }, M extends string
                   </strong>
                   {active && score != null && (
                     <span aria-hidden className={styles.track}>
-                      <i style={{ width: (score / scale) * 100 + "%" }} />
+                      <i style={{ width: (scale ? (score / scale) * 100 : 0) + "%" }} />
                     </span>
                   )}
                 </td>

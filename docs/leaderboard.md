@@ -2,6 +2,64 @@
 
 [简体中文](zh/leaderboard.md) · [Single models](https://spec-agent-lab.vercel.app/leaderboard) · [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) · [Dataset card](../public/benchmark/README.md)
 
+## Route 120 · Adaptive routing
+
+2026-12-20 · [Single models](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) · [Teams](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams) · [Paired comparison](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams#adaptive-comparison) · [Protocol frozen before collection](https://github.com/lcxyalcx/SpecAgent-Lab/blob/d6427f5262cb2047ef35dfb064a6684b5c984455/docs/route-120-protocol.md)
+
+**Adaptive · Compact reduced estimated cost. The evidence does not establish lower mean latency at equal or better accuracy.** Against V1 Flash → Max, cost per thousand decisions fell 48.8% and mean time fell 28.9%. Against full-history GLM-5.2, cost fell 29.0% and mean time rose 76.3%. Both accuracy intervals include losses. This run does not support a general switch.
+
+### Results on 120 fresh orders
+
+We used Graded 120 to choose the policy and the two primary controls, then replaced every catalog while retaining the three task formats. Each level has 20 Chinese and 20 English orders. Every entry answered every order independently three times. Accuracy requires an exact final choice. Full-history entries see the entire conversation. Compact entries extract the current constraints, retain every option and include shipping in each L2 price. A second implementation parsed the compact text, checked 880 candidate choices and confirmed the same optimum on all 120 orders. Compact results measure the model and input processing together.
+
+| Model or route | Accuracy % | L1 % | L2 % | L3 % | Mean s | P95 s | USD/1k | Fallbacks/360 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Qwen3.8-Max · Compact | 54.72 | 78.33 | 62.50 | 23.33 | 3.194 | 11.753 | 0.7137 | 0 |
+| GLM-5.2 | 49.17 | 76.67 | 50.00 | 20.83 | 1.050 | 1.173 | 0.3799 | 0 |
+| Qwen3.8-Max | 45.00 | 80.00 | 39.17 | 15.83 | 0.959 | 1.068 | 0.4718 | 0 |
+| GLM-5.2 · Compact | 44.17 | 65.83 | 49.17 | 17.50 | 1.137 | 1.823 | 0.2098 | 0 |
+| GLM-4.5-AirX | 26.67 | 52.50 | 15.83 | 11.67 | 0.456 | 0.897 | 0.2987 | 0 |
+| GLM-4.5-AirX · Compact | 26.39 | 41.67 | 33.33 | 4.17 | 1.800 | 9.530 | 0.5717 | 0 |
+| Qwen3.8-Flash | 12.78 | 21.67 | 5.00 | 11.67 | 1.518 | 7.196 | 0.0762 | 0 |
+| Level only · Compact | 55.56 | 80.83 | 70.00 | 15.83 | 1.846 | 2.407 | 0.2621 | 0 |
+| Adaptive · Compact | 53.61 | 76.67 | 72.50 | 11.67 | 1.851 | 2.785 | 0.2699 | 38 |
+| Adaptive | 49.17 | 85.83 | 39.17 | 22.50 | 0.958 | 1.278 | 0.4435 | 24 |
+| Level only | 48.89 | 80.83 | 40.00 | 25.83 | 0.924 | 1.161 | 0.4365 | 0 |
+| V1 · Qwen3.8-Flash → GLM-5.2 | 47.22 | 78.33 | 41.67 | 21.67 | 2.539 | 7.657 | 0.4462 | 351 |
+| V1 · Qwen3.8-Flash → Qwen3.8-Max | 47.22 | 84.17 | 40.83 | 16.67 | 2.604 | 8.487 | 0.5268 | 342 |
+| V1 · GLM-4.5-AirX → GLM-5.2 | 45.28 | 65.00 | 47.50 | 23.33 | 1.172 | 1.710 | 0.5542 | 241 |
+| V1 · GLM-4.5-AirX → Qwen3.8-Max | 38.89 | 60.83 | 38.33 | 17.50 | 1.172 | 1.793 | 0.6252 | 246 |
+
+### When does a first attempt pay off?
+
+- **L1 single items.** On Graded 120, AirX got 32/60 capacity edits right and 20/60 ranking edits right. At the earlier mean speeds of AirX and Max, sequential fallback would save time only above 41.45% acceptance. Adaptive therefore tries AirX only on capacity edits. The checker scans all candidates for feasibility, a better option or a tie-break violation. It accepts NONE only if every item falls short. This can verify optimality on these structured tasks. It never supplies an answer. Max independently retries a rejected draft and its answer stands.
+- **L2 constraint changes.** Both adaptive variants send these directly to Max. Compact input raised accuracy from 39.17% to 72.50%, a paired gain of 33.33 points with a 95% interval of [15.00, 50.83]. Identical inputs and model choices are sampled independently across entries and can yield different scores.
+- **L3 two-item orders.** GLM-5.2 led this level in calibration. Its adaptive accuracy fell from 22.50% to 11.67% with compact input. The difference interval was [-23.33, 0.83] points. Testing compaction on L2 alone is a candidate for a new run. Level-specific results are exploratory.
+
+**The AirX step changed dispatch on just 20 orders.** Of 60 compact drafts, 22 passed and all 22 were correct. The gate rejected 18 false abstentions, 14 invalid choices and six dominated choices. Max got 34 of those 38 right, bringing the total to 56/60. Direct Max got 57/60. Estimates on this subset were $0.2268 and $0.1822 per thousand decisions, respectively. A draft cost about 61% of a direct Max call on average and only 36.67% were accepted. With the full transcript, 36/60 drafts passed. The choice of input affects the value of a first attempt.
+
+### Paired differences
+
+Values are Adaptive · Compact minus the comparator with 95% intervals. We resampled whole tasks 20,000 times within level and language, keeping all configurations and repetitions together. Intervals are pointwise with no adjustment for multiple comparisons. Each of the two prespecified controls in the first two rows must have a nonnegative lower bound for accuracy and negative upper bounds for both mean latency and cost. The remaining rows compare the highest-scoring compact single, removing the AirX step and retaining full history.
+
+| Comparator | Accuracy difference (points) | Mean time difference (ms) | Cost difference (USD/1k) |
+| --- | ---: | ---: | ---: |
+| GLM-5.2 | +4.44 [-3.61, +12.50] | +800.87 [+14.08, +2245.95] | -0.1100 [-0.1313, -0.0910] |
+| V1 · Qwen3.8-Flash → Qwen3.8-Max | +6.39 [-1.67, +14.44] | -752.68 [-1745.48, +841.57] | -0.2569 [-0.2763, -0.2367] |
+| Qwen3.8-Max · Compact | -1.11 [-6.39, +4.17] | -1342.71 [-1542.18, -1155.42] | -0.4438 [-0.4859, -0.3987] |
+| Level only · Compact | -1.94 [-5.28, +1.11] | +4.54 [-122.38, +119.39] | +0.0078 [-0.0106, +0.0258] |
+| Adaptive | +4.44 [-3.89, +12.50] | +892.71 [+98.97, +2340.82] | -0.1737 [-0.1910, -0.1558] |
+
+**Slow requests shifted the means.** In wave two, three compact Max requests on R007 took about 239 seconds each including a retry. With all tasks retained, medians for Adaptive · Compact, GLM-5.2 and V1 Flash → Max were 0.957, 1.015 and 1.503 seconds respectively. Removing all three repetitions of R007 from every configuration in a post-hoc check gave means of 1.167, 1.050 and 2.615 seconds over the remaining 119 tasks. GLM-5.2 was still faster on average.
+
+### Accounting and reproduction
+
+Paratera returned 6,642 completed calls for 5,400 decisions, including 1,242 fallbacks. The 38 fallback calls for Adaptive · Compact contributed 789.36 ms per decision and $0.01931 per thousand. The corresponding figures for the 342 V1 Flash → Max fallbacks were 1,033.76 ms and $0.44954. Totals include discarded drafts, fallback, local processing and checks. Concurrency was capped at 40. Time waiting for a worker is excluded.
+
+The 1,764,176 reported tokens cost an estimated $2.2630 at standard uncached rates. We priced inputs and outputs per model and stage, using Beijing rates for Qwen. Local CPU, discounts and unreported usage for three interrupted attempts are excluded. The gateway invoice may differ. Prices come from [Z.AI](https://docs.z.ai/guides/overview/pricing) · [Qwen3.8-Flash](https://www.alibabacloud.com/help/en/model-studio/qwen3-8-flash) · [Qwen3.8-Max](https://www.alibabacloud.com/help/en/model-studio/qwen3-8-max).
+
+[Observations and reproduction](../public/benchmark/README.md) · [Routing and checks](../scripts/adaptive/router.ts) · [Statistics](../src/lib/suite/adaptive-stats.ts)
+
 ## Graded 120 · Three difficulty levels
 
 December 20, 2026 · [Single models](https://spec-agent-lab.vercel.app/leaderboard?run=graded) · [Teams](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams) · [Protocol frozen before collection](https://github.com/lcxyalcx/SpecAgent-Lab/blob/5f2ed4ea857c5ce5196b14f06ba04bdbdd1cc681/docs/graded-120-protocol.md)

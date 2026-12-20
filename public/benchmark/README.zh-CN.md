@@ -2,6 +2,26 @@
 
 [English](README.md) · [项目首页](../../README.zh-CN.md) · [实验报告](../../docs/zh/core-30.md)
 
+## Route 120 · 自适应路由对照
+
+[分档结果](../../docs/zh/leaderboard.md) · [冻结协议](../../docs/route-120-protocol.md) · [单模型榜](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) · [组合榜](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams)
+
+`route-120-v1` 沿用 Graded 120 的题型，使用新商品表。三个难度各 40 题，中英文各半，每档有 4 道无解题。四款模型、15 个配置各自独立作答三轮。按最终编号或正确的 NONE 精确计分。精简输入由程序根据对话计算当前条件，属于系统能力测试。四个保留原始对话的单模型条目可用于比较多轮理解能力。
+
+- [题目与协议参数](adaptive-tasks.json)含原始对话、精简输入、参考答案、模型、采样设置和官方单价。采集时只向路由传入原始消息。
+- [逐次记录](adaptive-observations.json)含两阶段调用、首答与兜底用量、时间、清洗后的选项和中断索引。无效输出存为 null。状态 0 表示未获得可用的 HTTP 响应。
+- [逐题命中数](adaptive-items.json)和[分档统计](adaptive.json)可离线重建。每千次费用按各次调用的输入和输出分别计价，保留重试等待时间。中断未返回用量，无法计算该部分费用。
+
+在仓库根目录执行以下命令即可离线复核。报告同时输出按题排除所有受中断影响样本的敏感性分析，正式排名保留全部 120 题。
+
+```sh
+corepack pnpm suite:route-export
+corepack pnpm suite:route-report
+git diff --exit-code -- public/benchmark
+```
+
+如需付费重跑，请在单独的工作副本中运行 `corepack pnpm suite:route`，按提示输入并行科技密钥或设置 `PARATERA_API_KEY`。完成后运行 `corepack pnpm suite:route-report --from-journal`，用本地采集记录替换该副本中的公开结果。
+
 ## Graded 120 · 公开分级题集
 
 [单模型榜](https://spec-agent-lab.vercel.app/leaderboard?run=graded) · [组合榜](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams) · [冻结协议](../../docs/graded-120-protocol.md) · [实测结果](../../docs/zh/leaderboard.md)

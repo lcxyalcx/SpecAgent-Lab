@@ -70,6 +70,18 @@ export async function collect() {
     keep: (t, a) => acceptDraft(t.order, a),
   });
 }
+type ChatInput = { role: string; content: string }[];
+type Policy = {
+  start: (
+    input: ChatInput,
+    id: string,
+  ) => {
+    model: ExtraModel;
+    input: ChatInput;
+    next: (draft: ExtraResult) => ExtraModel | undefined;
+  };
+  timing: (key: string, ms: number) => void;
+};
 export async function collectPanel<T extends { id: string }>({
   tasks,
   datasetHash,
@@ -77,6 +89,7 @@ export async function collectPanel<T extends { id: string }>({
   arms,
   prompt,
   keep,
+  policy,
 }: {
   tasks: T[];
   datasetHash: string;
@@ -84,6 +97,7 @@ export async function collectPanel<T extends { id: string }>({
   arms: typeof extraArms;
   prompt: (t: T) => { role: string; content: string }[];
   keep: (t: T, a: string) => boolean;
+  policy?: Policy;
 }) {
   const keyFor = (r: number, t: T, arm: string, stage: number) => [r, t.id, arm, stage].join("/");
   const lock = log + ".lock";
@@ -109,7 +123,7 @@ export async function collectPanel<T extends { id: string }>({
   status();
   const secret = await credential("PARATERA_API_KEY");
   let stop = false;
-  const call = async (model: ExtraModel, task: T, key: string): Promise<ExtraResult> => {
+  const call = async (model: ExtraModel, input: ChatInput, key: string): Promise<ExtraResult> => {
     const prior = state.completed.get(key);
     if (prior) {
       if (prior.model !== model) throw Error("checkpoint");
@@ -117,7 +131,7 @@ export async function collectPanel<T extends { id: string }>({
     }
     const payload = JSON.stringify({
       model,
-      messages: prompt(task),
+      messages: input,
       max_tokens: batch.max_tokens,
       ...batch.options,
     });
@@ -185,9 +199,23 @@ export async function collectPanel<T extends { id: string }>({
           const t = tasks[(n + 37 * (r - 1)) % tasks.length];
           const arm = arms[(i + n + r) % arms.length];
           try {
-            const draft = await call(arm.models[0], t, keyFor(r, t, arm.id, 0));
-            if (arm.models.length === 2 && (draft.finish !== "stop" || !keep(t, draft.answer)))
-              await call(arm.models[1], t, keyFor(r, t, arm.id, 1));
+            const key = keyFor(r, t, arm.id, 0);
+            const input = prompt(t);
+            if (policy) {
+              const start = performance.now();
+              const decision = policy.start(input, arm.id);
+              const prep = performance.now() - start;
+              const draft = await call(decision.model, decision.input, key);
+              const checkStart = performance.now();
+              const next = decision.next(draft);
+              const localMs = prep + (performance.now() - checkStart);
+              if (next) await call(next, decision.input, keyFor(r, t, arm.id, 1));
+              policy.timing(key, localMs);
+            } else {
+              const draft = await call(arm.models[0], input, key);
+              if (arm.models.length === 2 && (draft.finish !== "stop" || !keep(t, draft.answer)))
+                await call(arm.models[1], input, keyFor(r, t, arm.id, 1));
+            }
           } catch {
             if (!stop) console.log("Paused at", arm.id);
             stop = true;

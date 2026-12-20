@@ -9,7 +9,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { ModelMarks } from "./model-marks";
-import { GradedTasks, grades } from "./graded-tasks";
+import { GradedTasks } from "./graded-tasks";
+import { grades } from "./difficulty";
 import styles from "./leaderboard.module.css";
 import css from "./graded.module.css";
 
