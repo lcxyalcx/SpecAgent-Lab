@@ -4,6 +4,7 @@ import type { Grade, Language } from "@/lib/suite/graded-types";
 import release from "../../../public/benchmark/graded.json";
 import { useLocale } from "@/components/locale";
 import { grades } from "./difficulty";
+import type { RoutingRun } from "./board-controls";
 import {
   Dialog,
   DialogContent,
@@ -21,12 +22,13 @@ type Example = {
   items: { id: string; store: string; price: number; days: number; capacity: number }[];
   input: { role: string; content: string }[];
   compactInput?: { role: string; content: string }[];
+  retryInput?: { role: string; content: string }[];
   messages: { content: string }[];
   previous: string;
   answer: string;
 };
 type TaskSource = {
-  run: "graded" | "adaptive";
+  run: "graded" | RoutingRun;
   datasetHash: string;
   recordHash: string;
   repeats: number;
@@ -275,6 +277,16 @@ function TaskDetails({ task, teams, source }: { task: Item; teams: boolean; sour
           ))}
         </details>
       )}
+      {task.retryInput && (
+        <details>
+          <summary>
+            {t("Hybrid fallback input if needed", "混合输入质检未通过时的兜底输入")}
+          </summary>
+          {task.retryInput.map(({ role, content }) => (
+            <pre key={role}>{role + "\n" + content}</pre>
+          ))}
+        </details>
+      )}
     </div>
   );
 }
@@ -297,15 +309,20 @@ export function GradedTasks(props: BrowserProps) {
       <DialogContent className={"sm:max-w-2xl max-h-[90dvh] bg-[#fffefa] " + css.browser}>
         <DialogTitle>{t("Browse tasks", "逐题浏览")}</DialogTitle>
         <DialogDescription>
-          {props.source?.run === "adaptive"
+          {props.source?.run === "hybrid"
             ? t(
-                "These orders are separate from Graded 120. Disagreements use the four single models with the original input, with two correct answers out of three required to pass.",
-                "本批题目与 Graded 120 独立。分歧题只比较使用原始输入的四款单模型，每题三次答对至少两次算通过。",
+                "These orders are separate from Graded 120 and Route 120. A disagreement means some of the four original-input models passed at least two of three trials and others did not.",
+                "本批题与 Graded 120、Route 120 独立。四款单模型用原文各答三次，答对至少两次算通过。分歧题指有的模型通过、有的未通过。",
               )
-            : t(
-                "A disagreement means some single models answered correctly at least twice in three runs and others did not.",
-                "同一题三次作答中至少答对两次算通过。分歧题指四个单模型中有的通过、有的未通过。",
-              )}
+            : props.source?.run === "adaptive"
+              ? t(
+                  "These orders are separate from Graded 120. Disagreements use the four single models with the original input, with two correct answers out of three required to pass.",
+                  "本批题目与 Graded 120 独立。分歧题只比较使用原始输入的四款单模型，每题三次答对至少两次算通过。",
+                )
+              : t(
+                  "A disagreement means some single models answered correctly at least twice in three runs and others did not.",
+                  "同一题三次作答中至少答对两次算通过。分歧题指四个单模型中有的通过、有的未通过。",
+                )}
         </DialogDescription>
         <Browser {...props} />
         <div className={styles.links}>

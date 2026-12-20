@@ -78,9 +78,11 @@ type Policy = {
   ) => {
     model: ExtraModel;
     input: ChatInput;
-    next: (draft: ExtraResult) => ExtraModel | undefined;
+    next: (draft: ExtraResult) => ExtraModel | { model: ExtraModel; input: ChatInput } | undefined;
+    inspectFallback?: (response: ExtraResult) => void;
+    checked?: boolean;
   };
-  timing: (key: string, ms: number) => void;
+  timing: (key: string, ms: number, checkMs: number) => void;
 };
 export async function collectPanel<T extends { id: string }>({
   tasks,
@@ -208,9 +210,18 @@ export async function collectPanel<T extends { id: string }>({
               const draft = await call(decision.model, decision.input, key);
               const checkStart = performance.now();
               const next = decision.next(draft);
-              const localMs = prep + (performance.now() - checkStart);
-              if (next) await call(next, decision.input, keyFor(r, t, arm.id, 1));
-              policy.timing(key, localMs);
+              let elapsed = performance.now() - checkStart;
+              if (next) {
+                const retry =
+                  typeof next === "string" ? { model: next, input: decision.input } : next;
+                const second = await call(retry.model, retry.input, keyFor(r, t, arm.id, 1));
+                if (decision.inspectFallback) {
+                  const secondStart = performance.now();
+                  decision.inspectFallback(second);
+                  elapsed += performance.now() - secondStart;
+                }
+              }
+              policy.timing(key, prep + elapsed, decision.checked ? elapsed : 0);
             } else {
               const draft = await call(arm.models[0], input, key);
               if (arm.models.length === 2 && (draft.finish !== "stop" || !keep(t, draft.answer)))

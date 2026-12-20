@@ -2,6 +2,24 @@
 
 [简体中文](README.zh-CN.md) · [Project home](../../README.md) · [Recorded comparison](../../docs/core-30.md)
 
+## Hybrid 120 · Mixed inputs and L3 checks
+
+[Protocol](../../docs/hybrid-120-protocol.md) · [Results](../../docs/leaderboard.md) · [Check and fallback costs](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-routes)
+
+`hybrid-120-v1` keeps the Graded 120 structure and excludes all Graded, Route 120 and pilot catalogs. Each level has 20 Chinese and 20 English orders, including four infeasible cases. Each configuration runs independently three times. Only a normal stop and an exact final ID or correct NONE score one. The boards distinguish full, compact and mixed input. The L3 checker can verify optimality for these tasks. It only decides whether to retry. The retry receives the full original order plus a fixed review reminder. The final answer stands unchanged.
+
+- [Tasks](hybrid-tasks.json) include original, compact and L3 retry inputs, references and collection settings. The live router only receives the original messages.
+- [Observations](hybrid-observations.json) contain sanitized choices, model, usage and latency per stage. Check time is part of local time. Invalid outputs become null.
+- [Per-task hits](hybrid-items.json) and [both rankings with paired intervals](hybrid.json) rebuild offline as shown below. Components are spread over all decisions and already included in total time and cost.
+
+```sh
+corepack pnpm suite:hybrid-export
+corepack pnpm suite:hybrid-report
+git diff --exit-code -- public/benchmark
+```
+
+For a paid run in a separate checkout, run `corepack pnpm suite:hybrid` with the hidden prompt or `PARATERA_API_KEY`. Run `corepack pnpm suite:hybrid-report --from-journal` to replace that checkout’s public results with the collected observations.
+
 ## Route 120 · Adaptive routing
 
 [Results by level](../../docs/leaderboard.md) · [Frozen protocol](../../docs/route-120-protocol.md) · [Single models](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) · [Teams](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams)

@@ -5,7 +5,8 @@ import { ArrowRight, Box, Download, Layers, Trophy } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import styles from "./leaderboard.module.css";
 
-type Run = "adaptive" | "graded" | "hidden" | "frontier" | "challenge" | "legacy";
+export type RoutingRun = "adaptive" | "hybrid";
+type Run = RoutingRun | "graded" | "hidden" | "frontier" | "challenge" | "legacy";
 
 export function useBoardLinks(run: Run) {
   const search = useSearchParams();
@@ -15,7 +16,7 @@ export function useBoardLinks(run: Run) {
     else params.delete(key);
     if (key === "run") {
       params.delete("weights");
-      if (value !== "graded" && value !== "adaptive") params.delete("level");
+      if (value !== "graded" && value !== "adaptive" && value !== "hybrid") params.delete("level");
     }
     if (key === "weights") params.set("run", run);
     if (key === "board" && value === "teams" && run === "legacy") {
@@ -45,6 +46,7 @@ export function BoardHeader({
   const teams = useSearchParams().get("board") === "teams";
   const href = useBoardLinks(run);
   const names = {
+    hybrid: "Hybrid 120",
     adaptive: "Route 120",
     graded: "Graded 120",
     hidden: "Frontier 100",
@@ -58,13 +60,15 @@ export function BoardHeader({
         <div>
           <div className={styles.kicker}>
             <Trophy size={15} /> {names[run]} <span>/</span>
-            {run === "adaptive"
-              ? t("Routing comparison", "路由对照")
-              : run === "hidden"
-                ? t("Hidden test", "隐藏测试集")
-                : run === "graded"
-                  ? t("Three difficulty levels", "分级测试集")
-                  : "SpecAgent Lab"}
+            {run === "hybrid"
+              ? t("Routing and verification", "混合输入与质量检查")
+              : run === "adaptive"
+                ? t("Routing comparison", "路由对照")
+                : run === "hidden"
+                  ? t("Hidden test", "隐藏测试集")
+                  : run === "graded"
+                    ? t("Three difficulty levels", "分级测试集")
+                    : "SpecAgent Lab"}
           </div>
           <h1>{t("Model leaderboard", "模型榜单")}</h1>
           <p>{summary}</p>
@@ -92,7 +96,7 @@ export function BoardHeader({
           {t("Model teams", "模型组合榜")}
           <span aria-hidden>{combinations}</span>
         </Link>
-        {(run === "graded" || run === "hidden" || run === "adaptive") && (
+        {(run === "graded" || run === "hidden" || run === "adaptive" || run === "hybrid") && (
           <Link
             className={styles.otherRun}
             href={href("run", run === "graded" ? "" : "graded")}
@@ -136,7 +140,7 @@ export function BoardFilters({
             window.history.replaceState(null, "", href("tasks", value === "all" ? "" : value));
           }}
         >
-          {(run === "hidden" || run === "graded" || run === "adaptive") && (
+          {(run === "hidden" || run === "graded" || run === "adaptive" || run === "hybrid") && (
             <option value="all">{t("Both", "中英合计")}</option>
           )}
           <option value="zh">{t("Chinese", "中文")}</option>
@@ -152,6 +156,7 @@ export function BoardFilters({
             onRunChange?.();
           }}
         >
+          <option value="hybrid">Hybrid 120</option>
           <option value="adaptive">Route 120</option>
           <option value="graded">Graded 120</option>
           <option value="hidden">Frontier 100</option>

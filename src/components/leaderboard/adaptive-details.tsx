@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/dialog";
 import { ModelMarks } from "./model-marks";
 import { grades, useDifficulty } from "./difficulty";
+import type { RoutingRun } from "./board-controls";
+import { HybridBreakdown, HybridRules, HybridRoutes } from "./hybrid-details";
 import styles from "./leaderboard.module.css";
 import graded from "./graded.module.css";
 import css from "./adaptive.module.css";
@@ -25,6 +27,8 @@ type Translate = ReturnType<typeof useLocale>["t"];
 const pct = (value: number) => value.toFixed(2) + "%";
 export function entryName(r: RouteArm, t: Translate) {
   if (r.kind === "v1") return "V1 · " + r.name;
+  if (r.kind === "hybrid") return t("Hybrid", "混合输入 · L3 质检");
+  if (r.kind === "mixed") return t("Mixed input", "混合输入 · 无质检");
   const name =
     r.kind === "single"
       ? r.models[0]
@@ -34,7 +38,7 @@ export function entryName(r: RouteArm, t: Translate) {
   return name + (r.compact ? t(" · Compact", " · 精简") : "");
 }
 
-export function RouteRules({ release }: { release: RouteRelease }) {
+export function RouteRules({ run, release }: { run: RoutingRun; release: RouteRelease }) {
   const { t } = useLocale();
   return (
     <Dialog>
@@ -45,7 +49,8 @@ export function RouteRules({ release }: { release: RouteRelease }) {
       <DialogContent className="sm:max-w-2xl max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]">
         <DialogTitle>{t("How we rank", "排名规则")}</DialogTitle>
         <DialogDescription>
-          Route 120 · {release.decisions.toLocaleString("en-US")} {t("decisions", "次决策")} ·{" "}
+          {run === "hybrid" ? "Hybrid 120" : "Route 120"} ·{" "}
+          {release.decisions.toLocaleString("en-US")} {t("decisions", "次决策")} ·{" "}
           {release.calls.toLocaleString("en-US")} {t("completed calls", "次已完成调用")}
         </DialogDescription>
         <div className={styles.notes}>
@@ -63,20 +68,26 @@ export function RouteRules({ release }: { release: RouteRelease }) {
               "原始输入包含逐轮需求。精简版先解析历史，保留所有候选和最终生效条件。L1 省去零运费，L2 把运费计入每件商品的总价，L3 保留各店运费。成绩包含这一步预处理的影响。",
             )}
           </p>
-          <p>
-            <b>{t("Routing policies", "路由方案")}</b>
-            {t(
-              "V1 checks format and hard constraints, sending NONE and failed checks to the second model. Level only sends L1 and L2 to Qwen3.8-Max and L3 to GLM-5.2. Adaptive uses AirX first for L1 capacity changes. Max answers independently if that draft fails the stricter check. Direct and fallback answers are final.",
-              "V1 检查格式和硬约束，首答为 NONE 或未通过检查时由第二个模型重答。仅按难度分配时，L1 和 L2 交给 Qwen3.8-Max，L3 交给 GLM-5.2。自适应版只在 L1 修改容量时让 AirX 先答，未通过更严格的检查则由 Max 独立重答。直答和兜底结果都不再重试。",
-            )}
-          </p>
-          <p>
-            <b>{t("Paired 95% intervals", "配对 95% 区间")}</b>
-            {t(
-              "We resample whole orders 20,000 times within language and level, keeping all calls and repeats together. The two main comparisons use Adaptive · Compact against the original GLM-5.2 and V1 Flash → Max. Other comparisons and subsets are exploratory. Intervals are unadjusted for multiple comparisons.",
-              "按语言和难度分层，整题重采样 20,000 次，保留同一题的全部配置和复测。主对照为精简自适应路由分别与原始输入 GLM-5.2、V1 Flash → Max 比较。其余对照和分组结果用于探索。区间未做多重比较校正。",
-            )}
-          </p>
+          {run === "hybrid" ? (
+            <HybridRules />
+          ) : (
+            <>
+              <p>
+                <b>{t("Routing policies", "路由方案")}</b>
+                {t(
+                  "V1 checks format and hard constraints, sending NONE and failed checks to the second model. Level only sends L1 and L2 to Qwen3.8-Max and L3 to GLM-5.2. Adaptive uses AirX first for L1 capacity changes. Max answers independently if that draft fails the stricter check. Direct and fallback answers are final.",
+                  "V1 检查格式和硬约束，首答为 NONE 或未通过检查时由第二个模型重答。仅按难度分配时，L1 和 L2 交给 Qwen3.8-Max，L3 交给 GLM-5.2。自适应版只在 L1 修改容量时让 AirX 先答，未通过更严格的检查则由 Max 独立重答。直答和兜底结果都不再重试。",
+                )}
+              </p>
+              <p>
+                <b>{t("Paired 95% intervals", "配对 95% 区间")}</b>
+                {t(
+                  "We resample whole orders 20,000 times within language and level, keeping all calls and repeats together. The two main comparisons use Adaptive · Compact against the original GLM-5.2 and V1 Flash → Max. Other comparisons and subsets are exploratory. Intervals are unadjusted for multiple comparisons.",
+                  "按语言和难度分层，整题重采样 20,000 次，保留同一题的全部配置和复测。主对照为精简自适应路由分别与原始输入 GLM-5.2、V1 Flash → Max 比较。其余对照和分组结果用于探索。区间未做多重比较校正。",
+                )}
+              </p>
+            </>
+          )}
           <p>
             <b>{t("Time and estimated cost", "耗时与估算费用")}</b>
             {t(
@@ -91,10 +102,15 @@ export function RouteRules({ release }: { release: RouteRelease }) {
               `本轮共记录 ${release.tokens.toLocaleString("en-US")} 个 token，按公开价格约合 ${release.totalUsd.toFixed(4)} 美元。`,
             )}
             {release.interruptions > 0 &&
-              t(
-                ` All ${release.interruptions} interruptions occurred on the second run of R007, with compact inputs to Qwen3.8-Max alone, Level only and Adaptive. Each affected Max call took about 239 seconds including retry waits. We kept these times. Interrupted attempts returned no token counts, so their cost is unknown.`,
-                `${release.interruptions} 次中断均发生在 R007 第二轮，涉及精简输入下的 Qwen3.8-Max 单模型、仅按难度分配和自适应路由。受影响的 Max 调用各耗时约 239 秒，含重试等待，全部计入延迟。中断请求未返回用量，无法计价。`,
-              )}
+              (run === "hybrid"
+                ? t(
+                    ` Latency includes retries for ${release.interruptions} interrupted requests. Their token counts and cost are unknown.`,
+                    `${release.interruptions} 次中断后的重试等待已计入延迟。中断请求未返回用量，无法计价。`,
+                  )
+                : t(
+                    ` All ${release.interruptions} interruptions occurred on the second run of R007, with compact inputs to Qwen3.8-Max alone, Level only and Adaptive. Each affected Max call took about 239 seconds including retry waits. We kept these times. Interrupted attempts returned no token counts, so their cost is unknown.`,
+                    `${release.interruptions} 次中断均发生在 R007 第二轮，涉及精简输入下的 Qwen3.8-Max 单模型、仅按难度分配和自适应路由。受影响的 Max 调用各耗时约 239 秒，含重试等待，全部计入延迟。中断请求未返回用量，无法计价。`,
+                  ))}
           </p>
           <table className={styles.prices}>
             <caption>
@@ -124,10 +140,10 @@ export function RouteRules({ release }: { release: RouteRelease }) {
         </div>
         <div className={styles.links}>
           {[
-            ["adaptive-tasks", t("Tasks and answers", "题面与答案")],
-            ["adaptive-observations", t("Decision records", "逐次记录")],
-            ["adaptive-items", t("Hits by task", "逐题命中")],
-            ["adaptive", t("Summary", "汇总数据")],
+            [run + "-tasks", t("Tasks and answers", "题面与答案")],
+            [run + "-observations", t("Decision records", "逐次记录")],
+            [run + "-items", t("Hits by task", "逐题命中")],
+            [run, t("Summary", "汇总数据")],
           ].map(([file, label]) => (
             <a key={file} href={"/benchmark/" + file + ".json"} download>
               <Download size={15} />
@@ -141,10 +157,12 @@ export function RouteRules({ release }: { release: RouteRelease }) {
 }
 
 export function RouteDetails({
+  run,
   row: r,
   count,
   title,
 }: {
+  run: RoutingRun;
   row: RouteRow;
   count: number;
   title: string;
@@ -159,7 +177,7 @@ export function RouteDetails({
     [t("Completed calls", "已完成调用"), count + fallback],
     [t("Fallbacks", "兜底次数"), fallback],
     [t("Mean time", "平均耗时"), r.mean + " ms"],
-    [t("P95 time", "P95 耗时"), r.p95 + " ms"],
+    [t("P95 time", "P95 耗时"), r.p95.toFixed(2) + " ms"],
     [t("Local time", "本地处理"), r.localMs + " ms"],
     [t("Tokens per decision", "每次 token"), r.tokens],
     [t("USD / 1k (est.)", "估算美元/千次"), "$" + r.cost.toFixed(4)],
@@ -183,8 +201,12 @@ export function RouteDetails({
           {name}
         </DialogTitle>
         <DialogDescription>
-          Route 120 · {title} ·{" "}
-          {r.compact ? t("Compact input", "精简输入") : t("Full history", "原始输入")}
+          {run === "hybrid" ? "Hybrid 120" : "Route 120"} · {title} ·{" "}
+          {r.kind === "hybrid" || r.kind === "mixed"
+            ? t("Only L2 uses compact input", "仅 L2 用精简输入")
+            : r.compact
+              ? t("Compact input", "精简输入")
+              : t("Full history", "原始输入")}
         </DialogDescription>
         <dl className={styles.stats}>
           {metrics.map(([label, v]) => (
@@ -206,13 +228,14 @@ export function RouteDetails({
             {fallback > 0 && (
               <div className={css.first}>
                 <span>
-                  {t("Fallback", "兜底")} · {r.models[1]}
+                  {t("Fallback", "兜底")} · {r.kind === "hybrid" ? "Qwen3.8-Max" : r.models[1]}
                 </span>
                 <b>{fallback}</b>
               </div>
             )}
           </div>
         )}
+        {run === "hybrid" && <HybridBreakdown row={r} fallback={fallback} />}
         <section className={styles.modelDetail}>
           <h3>{t("Accuracy by level", "分档正确率")}</h3>
           {grades.map((g) => (
@@ -251,21 +274,24 @@ function finding(t: Translate, { ci: [low, high] }: Contrast, accuracy = false) 
 }
 
 export function RouteReview({
+  run,
   report,
   count,
   title,
 }: {
+  run: RoutingRun;
   report: RouteReport;
   count: number;
   title: string;
 }) {
   const { t } = useLocale();
-  const [route, setRoute] = useState("adaptive-compact");
+  const hybrid = run === "hybrid";
+  const [route, setRoute] = useState(hybrid ? "hybrid" : "adaptive-compact");
   const [base, setBase] = useState("GLM-5.2");
   const singles = report.rows.filter((r) => !r.team);
   const previous = "Qwen3.8-Flash+Qwen3.8-Max";
   const strategies = report.rows
-    .filter((r) => r.kind === "v2")
+    .filter((r) => r.kind === (hybrid ? "hybrid" : "v2"))
     .sort((a, b) => Number(b.compact) - Number(a.compact));
   const a = strategies.find((r) => r.id === route)!;
   const b = report.rows.find((r) => r.id === base)!;
@@ -291,19 +317,9 @@ export function RouteReview({
           {entryName(r, t)}
         </option>
       ));
-  const [air, max, glm] = a.models;
-  const escalated = Math.round((count * a.escalation) / 100);
-  const attempts = a.first[air];
-  const accepted = attempts - escalated;
-  const paths = [
-    [t("AirX accepted", "采纳 AirX"), accepted],
-    [t("AirX → Max fallback", "AirX → Max 兜底"), escalated],
-    [t("Max direct", "Max 直答"), a.first[max]],
-    [t("GLM-5.2 direct", "GLM-5.2 直答"), a.first[glm]],
-  ] as const;
   return (
     <>
-      <section className={styles.trends} id="adaptive-comparison">
+      <section className={styles.trends} id={run + "-comparison"}>
         <h2>{t("Does routing save time and money?", "路由能否兼顾质量、速度和费用？")}</h2>
         <p>
           {title} ·{" "}
@@ -313,22 +329,26 @@ export function RouteReview({
           )}
         </p>
         <div className={styles.filters + " " + css.compare}>
-          <label>
-            {t("Route", "新版方案")}
-            <select
-              value={route}
-              onChange={(e) => {
-                if (e.target.value === base) setBase(route);
-                setRoute(e.target.value);
-              }}
-            >
-              {strategies.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {entryName(r, t)}
-                </option>
-              ))}
-            </select>
-          </label>
+          {hybrid ? (
+            <strong>{entryName(a, t)}</strong>
+          ) : (
+            <label>
+              {t("Route", "新版方案")}
+              <select
+                value={route}
+                onChange={(e) => {
+                  if (e.target.value === base) setBase(route);
+                  setRoute(e.target.value);
+                }}
+              >
+                {strategies.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {entryName(r, t)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
             {t("Compare with", "对照方案")}
             <select value={base} onChange={(e) => setBase(e.target.value)}>
@@ -338,11 +358,29 @@ export function RouteReview({
               </optgroup>
             </select>
           </label>
-          <button type="button" onClick={() => setBase(base === previous ? "GLM-5.2" : previous)}>
-            {base === previous
-              ? t("Compare GLM-5.2", "对照 GLM-5.2")
-              : t("Compare V1 Flash → Max", "对照 V1 Flash → Max")}
-          </button>
+          {hybrid ? (
+            <div className={css.shortcuts}>
+              {["GLM-5.2", "direct-compact", "adaptive-compact", "mixed"].map((id) => (
+                <button
+                  type="button"
+                  key={id}
+                  aria-pressed={id === base}
+                  onClick={() => setBase(id)}
+                >
+                  {entryName(
+                    report.rows.find((r) => r.id === id)!,
+                    t,
+                  )}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <button type="button" onClick={() => setBase(base === previous ? "GLM-5.2" : previous)}>
+              {base === previous
+                ? t("Compare GLM-5.2", "对照 GLM-5.2")
+                : t("Compare V1 Flash → Max", "对照 V1 Flash → Max")}
+            </button>
+          )}
         </div>
         <table className={graded.delta}>
           <thead>
@@ -398,54 +436,75 @@ export function RouteReview({
           )}
         </div>
       </section>
-      <section id="adaptive-routes" className={styles.trends}>
-        <h2>{t("Which orders go to AirX?", "哪些题先交给 AirX？")}</h2>
-        <p>
-          {title} · {entryName(a, t)} · {t(`${count} decisions`, `${count} 次决策`)}
-          {" · "}
-          {attempts
-            ? t(
-                `Kept ${accepted} of ${attempts} AirX drafts (${pct((100 * accepted) / attempts)})`,
-                `AirX 首答 ${attempts} 次，采纳 ${accepted} 次（${pct((100 * accepted) / attempts)}）`,
-              )
-            : t("No first calls to AirX", "本组未调用 AirX")}
-        </p>
-        <div className={css.bar} aria-hidden>
-          {paths.map(([name, n]) => (
-            <i key={name} style={{ width: (n / count) * 100 + "%" }} />
-          ))}
-        </div>
-        <dl className={css.key}>
-          {paths.map(([name, n]) => (
-            <div key={name}>
-              <dt>{name}</dt>
-              <dd>
-                {n} <small>{pct((100 * n) / count)}</small>
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <div className={css.notes}>
-          <div>
-            <h3>{t("What Graded 120 showed", "Graded 120 上的能力边界")}</h3>
-            <p>
-              {t(
-                "On L1, AirX needed about 356 ms and Max 860 ms. At those speeds, more than 41% of drafts must be kept to save time. AirX got 32/60 capacity changes right but only 20/60 ranking changes.",
-                "在此前的 L1 上，AirX 平均耗时约 356 毫秒，Max 约 860 毫秒。按当时的速度估算，首答采纳率需超过 41% 才能省时。AirX 在修改容量时答对 32/60 次，修改排序时仅答对 20/60 次。",
-              )}
-            </p>
-          </div>
-          <div>
-            <h3>{t("How the new check works", "新题如何分配和检查")}</h3>
-            <p>
-              {t(
-                "AirX goes first only on L1 capacity changes. The checker rejects incomplete, invalid or suboptimal choices. NONE passes only when no item meets capacity. Max handles rejected drafts, other L1 tasks and L2. GLM-5.2 handles L3.",
-                "只在 L1 修改容量时由 AirX 先答。若回答不完整、选项无效或存在更优选择，就交给 Max。仅在所有商品容量均不足时采纳 NONE。其余 L1 和 L2 由 Max 直答，L3 由 GLM-5.2 直答。",
-              )}
-            </p>
-          </div>
-        </div>
-      </section>
+      {hybrid ? (
+        <HybridRoutes row={a} count={count} title={title} />
+      ) : (
+        <AdaptiveRoutes row={a} count={count} title={title} />
+      )}
     </>
+  );
+}
+
+function AdaptiveRoutes({ row: a, count, title }: { row: RouteRow; count: number; title: string }) {
+  const { t } = useLocale();
+  const [air, max, glm] = a.models;
+  const escalated = Math.round((count * a.escalation) / 100);
+  const attempts = a.first[air];
+  const accepted = attempts - escalated;
+  const paths = [
+    [t("AirX accepted", "采纳 AirX"), accepted],
+    [t("AirX → Max fallback", "AirX → Max 兜底"), escalated],
+    [t("Max direct", "Max 直答"), a.first[max]],
+    [t("GLM-5.2 direct", "GLM-5.2 直答"), a.first[glm]],
+  ] as const;
+  return (
+    <section id="adaptive-routes" className={styles.trends}>
+      <h2>{t("Which orders go to AirX?", "哪些题先交给 AirX？")}</h2>
+      <p>
+        {title} · {entryName(a, t)} · {t(`${count} decisions`, `${count} 次决策`)}
+        {" · "}
+        {attempts
+          ? t(
+              `Kept ${accepted} of ${attempts} AirX drafts (${pct((100 * accepted) / attempts)})`,
+              `AirX 首答 ${attempts} 次，采纳 ${accepted} 次（${pct((100 * accepted) / attempts)}）`,
+            )
+          : t("No first calls to AirX", "本组未调用 AirX")}
+      </p>
+      <div className={css.bar} aria-hidden>
+        {paths.map(([name, n]) => (
+          <i key={name} style={{ width: (n / count) * 100 + "%" }} />
+        ))}
+      </div>
+      <dl className={css.key}>
+        {paths.map(([name, n]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>
+              {n} <small>{pct((100 * n) / count)}</small>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className={css.notes}>
+        <div>
+          <h3>{t("What Graded 120 showed", "Graded 120 上的能力边界")}</h3>
+          <p>
+            {t(
+              "On L1, AirX needed about 356 ms and Max 860 ms. At those speeds, more than 41% of drafts must be kept to save time. AirX got 32/60 capacity changes right but only 20/60 ranking changes.",
+              "在此前的 L1 上，AirX 平均耗时约 356 毫秒，Max 约 860 毫秒。按当时的速度估算，首答采纳率需超过 41% 才能省时。AirX 在修改容量时答对 32/60 次，修改排序时仅答对 20/60 次。",
+            )}
+          </p>
+        </div>
+        <div>
+          <h3>{t("How the new check works", "新题如何分配和检查")}</h3>
+          <p>
+            {t(
+              "AirX goes first only on L1 capacity changes. The checker rejects incomplete, invalid or suboptimal choices. NONE passes only when no item meets capacity. Max handles rejected drafts, other L1 tasks and L2. GLM-5.2 handles L3.",
+              "只在 L1 修改容量时由 AirX 先答。若回答不完整、选项无效或存在更优选择，就交给 Max。仅在所有商品容量均不足时采纳 NONE。其余 L1 和 L2 由 Max 直答，L3 由 GLM-5.2 直答。",
+            )}
+          </p>
+        </div>
+      </div>
+    </section>
   );
 }

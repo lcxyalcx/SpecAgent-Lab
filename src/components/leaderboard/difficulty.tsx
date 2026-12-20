@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Grade, Language } from "@/lib/suite/graded-types";
 import { useLocale } from "@/components/locale";
-import { useBoardLinks } from "./board-controls";
+import { useBoardLinks, type RoutingRun } from "./board-controls";
 import css from "./graded.module.css";
 
 export const grades = ["L1", "L2", "L3"] as const;
@@ -24,7 +24,7 @@ export function useDifficulty() {
   return { titles, subtitles };
 }
 
-export function Difficulty({ level, run }: { level: Level; run: "graded" | "adaptive" }) {
+export function Difficulty({ level, run }: { level: Level; run: "graded" | RoutingRun }) {
   const { t } = useLocale();
   const { titles, subtitles } = useDifficulty();
   const href = useBoardLinks(run);

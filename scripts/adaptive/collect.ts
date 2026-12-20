@@ -4,7 +4,7 @@ import { parateraModels, type ExtraModel } from "../hidden/roster";
 import { directory, panel, log, timings } from "./panel";
 import { check, route, arms } from "./router";
 
-function model(name: string): ExtraModel {
+export function model(name: string): ExtraModel {
   const m = parateraModels.find((x) => x === name);
   if (!m) throw Error("Unknown model");
   return m;

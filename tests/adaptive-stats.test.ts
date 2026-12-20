@@ -60,6 +60,8 @@ test("adaptive reports use all records, keep independent rankings and enumerate 
   const { all, zh, en } = result;
   assert.deepEqual([all.all.n, all.L1.n, zh.all.n, en.L3.n], [120, 40, 60, 20]);
   const { rows, pairs } = all.all;
+  assert.ok(rows.every((r) => !("checkMs" in r) && !("fallbackCost" in r)));
+  assert.ok(pairs.every((p) => !("joint" in p)));
   assert.deepEqual(
     rows.map((r) => [r.id, r.rank]),
     [
@@ -138,4 +140,124 @@ test("route analysis rejects missing, duplicate, inconsistent or unpriced decisi
   assert.throws(() => change({ cost: undefined }));
   for (const d of data) if (d.task === data[0].task) d.noSolution = false;
   assert.throws(() => analyzeRoutes(data, arms), /infeasible/);
+});
+
+const hybridArms: RouteArm[] = [
+  ...arms,
+  ...["time-tie", "cost-tie", "dearer", "uncertain"].map((id) => ({
+    id,
+    name: id,
+    models: [id],
+    kind: "single" as const,
+    compact: false,
+  })),
+  { id: "mixed", name: "Mixed input", models: ["A", "B"], kind: "mixed", compact: false },
+  { id: "hybrid", name: "Hybrid", models: ["A", "B"], kind: "hybrid", compact: false },
+];
+
+function hybridFixture(): RouteRecord[] {
+  const old = fixture();
+  const data = old.map((t) => {
+    const escalated = t.escalated || (t.arm === "adaptive" && t.level === "L1" && t.repeat === 2);
+    return {
+      ...t,
+      escalated,
+      checkMs: 0.015,
+      fallbackMs: escalated ? 90 : 0,
+      fallbackCost: escalated ? 0.003 : 0,
+      fallbackPass: escalated && t.pass,
+    };
+  });
+  for (const t of old.filter((r) => r.arm === "A")) {
+    for (const { id } of hybridArms.slice(arms.length)) {
+      const hybrid = id === "hybrid";
+      const bundle = t.level === "L3";
+      const escalated = hybrid && bundle && t.lang === "en" && t.repeat === 1;
+      data.push({
+        ...t,
+        arm: id,
+        first: hybrid || id === "mixed" ? (bundle ? "B" : "A") : id,
+        pass: id === "uncertain" ? Number(t.task.split("-")[2]) > 10 : t.pass,
+        ms: hybrid || id === "time-tie" ? 130 : 130.00001,
+        cost: hybrid || id === "cost-tie" ? 0.2 : id === "dearer" ? 0.1999999 : 0.2000001,
+        escalated,
+        checkMs: hybrid && bundle ? 0.075 : 0,
+        fallbackMs: escalated ? 90 : 0,
+        fallbackCost: escalated ? 0.003 : 0,
+        fallbackPass: escalated && t.pass,
+      });
+    }
+  }
+  return data;
+}
+
+test("Hybrid 120 reports all-arm overhead per decision and applies the three paired criteria before display rounding", () => {
+  const { all, en, zh } = analyzeRoutes(hybridFixture(), hybridArms);
+  const { pairs, rows } = all.all;
+  assert.equal(rows.length, 12);
+  assert.equal(pairs.length, 11);
+  assert.ok(pairs.every((p) => p.a === "hybrid" && p.b !== "hybrid"));
+  assert.deepEqual(
+    pairs.map((p) => p.b),
+    hybridArms.slice(0, -1).map((a) => a.id),
+  );
+  for (const report of [all, en, zh]) {
+    for (const slice of Object.values(report)) {
+      assert.ok(
+        slice.rows.every(
+          (r) =>
+            r.fallbackMs !== undefined &&
+            r.checkMs !== undefined &&
+            r.fallbackPass !== undefined &&
+            r.fallbackCost !== undefined,
+        ),
+      );
+    }
+  }
+  const h = rows.find((r) => r.id === "hybrid")!;
+  assert.deepEqual([h.mean, h.cost, h.localMs, h.checkMs], [130, 0.2, 0.1234, 0.025]);
+  assert.deepEqual([h.fallbackMs, h.fallbackCost, h.fallbackPass], [5, 0.000167, 10]);
+  assert.deepEqual(h.first, { A: 240, B: 120 });
+  const en3 = en.L3.rows.find((r) => r.id === "hybrid")!;
+  assert.deepEqual(
+    [en3.fallbackMs, en3.fallbackCost, en3.fallbackPass, en3.checkMs],
+    [30, 0.001, 10, 0.075],
+  );
+  assert.equal(zh.L3.rows.find((r) => r.id === "hybrid")!.fallbackMs, 0);
+  assert.equal(en.L1.rows.find((r) => r.id === "hybrid")!.checkMs, 0);
+  const v2 = all.L1.rows.find((r) => r.id === "adaptive")!;
+  assert.deepEqual([v2.fallbackMs, v2.fallbackCost, v2.fallbackPass], [30, 0.001, 20]);
+  const pair = (b: string) => pairs.find((p) => p.b === b)!;
+  // The two reported means round to the same value. The paired deltas do not.
+  const matched = pair("mixed");
+  assert.deepEqual(matched.score.ci, [0, 0]);
+  assert.deepEqual(matched.mean.ci, [-0.00001, -0.00001]);
+  assert.deepEqual(matched.cost.ci, [-1e-7, -1e-7]);
+  assert.equal(matched.joint, true);
+  for (const b of ["time-tie", "cost-tie", "dearer", "uncertain"])
+    assert.equal(pair(b).joint, false);
+  assert.equal(pair("dearer").cost.ci[1], 1e-7);
+  assert.equal(pair("uncertain").score.gap, 5);
+  assert.ok(pair("uncertain").score.ci[0] < 0);
+});
+
+test("Hybrid 120 requires complete, consistent timings and fallback costs, even for baseline arms", () => {
+  const data = hybridFixture();
+  const change = (arm: string, patch: Partial<RouteRecord>) => {
+    const i = data.findIndex((r) => r.arm === arm && (arm !== "hybrid" || r.escalated));
+    const records = data.slice();
+    records[i] = { ...data[i], ...patch };
+    return () => analyzeRoutes(records, hybridArms);
+  };
+  assert.throws(change("A", { checkMs: undefined }));
+  assert.throws(change("adaptive", { fallbackCost: undefined }));
+  assert.throws(change("A", { checkMs: 0.3 }), /outcome/);
+  assert.throws(change("mixed", { escalated: true }), /outcome/);
+  assert.throws(change("A", { fallbackMs: 0.01 }), /outcome/);
+  assert.throws(change("A", { fallbackCost: 0.01 }), /outcome/);
+  assert.throws(change("hybrid", { fallbackPass: false }), /outcome/);
+  assert.throws(change("hybrid", { fallbackCost: 0.201 }), /outcome/);
+  assert.throws(change("hybrid", { fallbackMs: 130 }), /outcome/);
+  assert.throws(change("hybrid", { checkMs: -1 }));
+  assert.throws(change("hybrid", { fallbackMs: Infinity }));
 });

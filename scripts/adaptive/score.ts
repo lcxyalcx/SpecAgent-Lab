@@ -7,7 +7,14 @@ import { batch, readLog } from "../hidden/para";
 import { publicCall } from "../graded/score";
 import { log, version, type panel } from "./panel";
 import { readTimes } from "./collect";
-import { prices, check, route, type Reason } from "./router";
+import { prices, check, route, air } from "./router";
+import * as hybrid from "../hybrid/router";
+import {
+  log as hybridLog,
+  version as hybridVersion,
+  type panel as hybridPanel,
+} from "../hybrid/panel";
+import { readTimings } from "../hybrid/collect";
 
 const call = z
   .object({
@@ -43,12 +50,25 @@ const recording = z
     decisions: z.array(trial),
   })
   .strict();
-type Panel = ReturnType<typeof panel>;
-type Trial = z.infer<typeof trial>;
+const checkedTrial = trial.extend({ checkMs: z.number().finite().nonnegative() });
+const checkedRecording = recording.extend({
+  version: z.literal(hybridVersion),
+  decisions: z.array(checkedTrial),
+});
+type Panel = ReturnType<typeof panel> | ReturnType<typeof hybridPanel>;
+type Trial = z.infer<typeof trial> | z.infer<typeof checkedTrial>;
+
+function schemaFor(p: Panel) {
+  if (p.version === hybridVersion) return checkedRecording;
+  if (p.version === version) return recording;
+  throw Error("Unknown routing protocol");
+}
 
 export function fromJournal(p: Panel) {
-  const { completed, retries, createdAt } = readLog(p.datasetHash, log);
-  const times = readTimes();
+  const isHybrid = p.version === hybridVersion;
+  const journal = isHybrid ? hybridLog : log;
+  const { completed, retries, createdAt } = readLog(p.datasetHash, journal);
+  const times = isHybrid ? readTimings() : readTimes();
   const decisions: Trial[] = [];
   let n = 0;
   for (const t of p.tasks)
@@ -57,20 +77,21 @@ export function fromJournal(p: Panel) {
         const key = [repeat, t.id, a.id].join("/");
         const first = completed.get(key + "/0"),
           next = completed.get(key + "/1"),
-          localMs = times.get(key + "/0");
-        if (!first || localMs === undefined) throw Error("Missing call or timing " + key);
+          timing = times.get(key + "/0");
+        if (!first || timing === undefined) throw Error("Missing call or timing " + key);
         const calls = next ? [publicCall(first), publicCall(next)] : [publicCall(first)];
         n += calls.length;
-        decisions.push({ task: t.id, arm: a.id, repeat, localMs, calls });
+        const local = typeof timing === "number" ? { localMs: timing } : timing;
+        decisions.push({ task: t.id, arm: a.id, repeat, ...local, calls });
       }
   if (n !== completed.size || times.size !== decisions.length)
     throw Error("Unexpected measurements");
-  return recording.parse({
-    version,
+  return schemaFor(p).parse({
+    version: p.version,
     createdAt,
     datasetHash: p.datasetHash,
     interruptions: retries,
-    attempts: readFileSync(log, "utf8")
+    attempts: readFileSync(journal, "utf8")
       .trimEnd()
       .split("\n")
       .slice(1)
@@ -90,10 +111,14 @@ export function rescore(
   t: Panel["tasks"][number],
   a: RouteArm,
   d: Trial,
-): RouteRecord & { reason: Reason } {
-  const step = route(t.input, a);
+): RouteRecord & { reason: string; finalReview?: string } {
+  const measured = "checkMs" in d;
+  const step = (measured ? hybrid.route : route)(t.input, a);
   const [first, next] = d.calls;
-  const result = check(step.t, a, first);
+  const result = (measured ? hybrid.check : check)(step.t, a, first);
+  const bundle = a.kind === "hybrid" && step.t.level === "L3";
+  if (measured && !bundle && !(a.kind === "v2" && step.first === air) && d.checkMs !== 0)
+    throw Error("Unexpected check time");
   if (
     first.model !== step.first ||
     next?.model !== result.next ||
@@ -102,6 +127,14 @@ export function rescore(
   )
     throw Error("Inconsistent live path for " + d.task + " " + d.arm);
   const final = next ?? first;
+  const pass = final.finish === "stop" && final.answer === t.answer;
+  const finalReview = bundle ? hybrid.audit(step.t, final) : undefined;
+  if (
+    bundle &&
+    ((finalReview === "pass") !== pass ||
+      (result.reason === "pass") !== (first.finish === "stop" && first.answer === t.answer))
+  )
+    throw Error("Independent answer key and live check disagree");
   return {
     task: t.id,
     arm: a.id,
@@ -109,7 +142,18 @@ export function rescore(
     lang: t.lang,
     repeat: d.repeat,
     first: first.model,
-    pass: final.finish === "stop" && final.answer === t.answer,
+    pass,
+    ...(measured
+      ? {
+          checkMs: d.checkMs,
+          fallbackMs: next?.ms ?? 0,
+          fallbackCost: next ? price(next) : 0,
+          fallbackPass: !!next && pass,
+          fallbackFalseNone:
+            next?.finish === "stop" && next.answer === "NONE" && t.answer !== "NONE",
+          finalReview,
+        }
+      : {}),
     noSolution: t.answer === "NONE",
     truncated: final.finish === "length",
     escalated: !!next,
@@ -121,7 +165,7 @@ export function rescore(
   };
 }
 export function replay(p: Panel, raw: unknown) {
-  const data = recording.parse(raw);
+  const data = schemaFor(p).parse(raw);
   if (data.datasetHash !== p.datasetHash) throw Error("Release mismatch");
   const stages = new Set(
     data.decisions.flatMap((d) => d.calls.map((_, i) => [d.repeat, d.task, d.arm, i].join("/"))),
@@ -141,7 +185,7 @@ export function replay(p: Panel, raw: unknown) {
   });
   const reports = analyzeRoutes(records, arms);
   const result: RouteRelease = {
-    version,
+    version: data.version,
     createdAt: data.createdAt,
     datasetHash: p.datasetHash,
     recordHash: hash(data),
