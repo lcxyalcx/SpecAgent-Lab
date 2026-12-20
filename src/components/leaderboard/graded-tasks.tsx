@@ -296,7 +296,7 @@ export function GradedTasks(props: BrowserProps) {
   return (
     <Dialog>
       <DialogTrigger
-        className={props.defaultMixed ? css.readMixed : css.read}
+        className={props.defaultMixed ? css.readMixed : styles.action}
         aria-label={
           props.defaultMixed
             ? props.level + " · " + t("Browse disagreements", "查看分歧题")

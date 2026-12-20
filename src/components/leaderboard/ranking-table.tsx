@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowDown, ArrowUp, Medal } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import styles from "./leaderboard.module.css";
 
@@ -66,10 +66,7 @@ export function RankingTable<R extends { rank: number | null }, M extends string
         {rows.map((row) => (
           <tr key={keyFor(row)}>
             <td className={styles.rank}>
-              <span data-place={row.rank}>
-                {row.rank != null && row.rank <= 3 && <Medal size={18} aria-hidden />}
-                {row.rank ?? "—"}
-              </span>
+              <span data-place={row.rank}>{row.rank ?? "—"}</span>
             </td>
             <th scope="row">{model(row)}</th>
             {columns.map((c) => {
@@ -81,7 +78,7 @@ export function RankingTable<R extends { rank: number | null }, M extends string
                   <strong
                     style={
                       heatmap && !active && score != null
-                        ? { backgroundColor: "rgba(93, 132, 109, " + (score / scale) * 0.2 + ")" }
+                        ? { backgroundColor: "rgba(93, 132, 109, " + (score / scale) * 0.14 + ")" }
                         : undefined
                     }
                   >

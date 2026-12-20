@@ -3,7 +3,33 @@
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
   &nbsp; / &nbsp;
-  <a href="#quick-start">Quick start</a> ·
+  <a href="https://spec-agent-lab.vercel.app/#index">Model index</a> ·
+  <a href="https://spec-agent-lab.vercel.app/#dataset">Task library</a> ·
+  <a href="https://spec-agent-lab.vercel.app/#method">Methodology</a> ·
+  <a href="#quick-start">Quick start</a>
+</p>
+
+[![SpecAgent Lab compares accuracy, response time and cost across models](docs/home.png)](https://spec-agent-lab.vercel.app/#index)
+
+## News
+
+**2026-12-20** · [Hybrid 120](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid) measures [routing with and without an L3 check](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-comparison) on 120 fresh orders, with [timing and costs](docs/leaderboard.md) for every fallback.
+
+<details>
+<summary>Earlier results</summary>
+
+**2026-12-20** · [Route 120](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) compares single models and [routing strategies](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams#adaptive-comparison) on 120 fresh tasks, counting both the discarded draft and the fallback in [time and cost](docs/leaderboard.md).
+
+**2026-12-20** · Graded 120 adds three difficulty levels for [single models](https://spec-agent-lab.vercel.app/leaderboard?run=graded) and [teams](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams), with [Frontier 100](https://spec-agent-lab.vercel.app/leaderboard) remaining a separate hidden test.
+
+**2026-12-20** · Frontier 100 now covers [12 models](https://spec-agent-lab.vercel.app/leaderboard) and [9 teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams), including a [same-vendor and cross-vendor comparison](https://spec-agent-lab.vercel.app/leaderboard?board=teams#vendor-comparison).
+
+</details>
+
+<details>
+<summary>Data, reports and reproduction</summary>
+
+<p>
   <a href="public/benchmark/README.md">Core 30 data & protocol</a> ·
   <a href="docs/core-30.md">Recorded model comparison</a> ·
   <a href="docs/product-requirement.md">Evaluation decisions</a> ·
@@ -15,15 +41,7 @@
   <a href="src/lib/agents/draft-verifier-agent.ts">Routing code</a>
 </p>
 
-## News
-
-**2026-12-20** · [Hybrid 120](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid) measures [routing with and without an L3 check](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-comparison) on 120 fresh orders, with [timing and costs](docs/leaderboard.md) for every fallback.
-
-**2026-12-20** · [Route 120](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) compares single models and [routing strategies](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams#adaptive-comparison) on 120 fresh tasks, counting both the discarded draft and the fallback in [time and cost](docs/leaderboard.md).
-
-**2026-12-20** · Graded 120 adds three difficulty levels for [single models](https://spec-agent-lab.vercel.app/leaderboard?run=graded) and [teams](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams), with [Frontier 100](https://spec-agent-lab.vercel.app/leaderboard) remaining a separate hidden test.
-
-**2026-12-20** · Frontier 100 now covers [12 models](https://spec-agent-lab.vercel.app/leaderboard) and [9 teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams), including a [same-vendor and cross-vendor comparison](https://spec-agent-lab.vercel.app/leaderboard?board=teams#vendor-comparison).
+</details>
 
 ## Can a model revise one decision without losing the rest of the brief?
 

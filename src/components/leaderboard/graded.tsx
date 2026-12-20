@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, Info } from "lucide-react";
 import { useLocale } from "@/components/locale";
@@ -114,7 +115,10 @@ export default function GradedLeaderboard({
 }) {
   const { t } = useLocale();
   const href = useBoardLinks("graded");
-  const [metric, sort] = useState<Metric>("score");
+  const initial = useSearchParams().get("metric");
+  const [metric, sort] = useState<Metric>(
+    initial === "mean" || initial === "tokens" ? initial : "score",
+  );
   const { repeats, createdAt } = release;
   const reports = release.reports[language];
   const report = reports[level];
@@ -198,7 +202,7 @@ export default function GradedLeaderboard({
       return (
         <span
           className={css.heat}
-          style={{ backgroundColor: "rgba(74, 135, 108, " + v * 0.0024 + ")" }}
+          style={{ backgroundColor: "rgba(74, 135, 108, " + v * 0.0013 + ")" }}
         >
           {pct}
         </span>
@@ -219,9 +223,11 @@ export default function GradedLeaderboard({
         singles={singles.length}
         combinations={combinations.length}
         summary={t(
-          `${tasks} · ${reports.L1.n} tasks per level · ${repeats} runs per task`,
-          `${tasks}，每档 ${reports.L1.n} 道题，每题独立作答 ${repeats} 次。`,
+          `${tasks} · ${n} orders × ${repeats} runs · ${noSolution} infeasible orders`,
+          `${tasks} · ${n} 道采购题 × ${repeats} 轮 · 含 ${noSolution} 道无解题`,
         )}
+        recorded={createdAt}
+        browse={<GradedTasks level={level} teams={teams} language={language} />}
         rules={<GradedRules />}
         download={() => exportRanking(ranked, metric, language, level)}
       />
@@ -229,43 +235,20 @@ export default function GradedLeaderboard({
         className={styles.panel}
         aria-label={teams ? t("Model teams", "模型组合榜") : t("Single models", "单模型榜")}
       >
-        <Difficulty run="graded" level={level} />
         <div className={styles.controls}>
-          <div className={css.context}>
-            <strong>{t(`${n} tasks`, `${n} 题`)}</strong>
-            <span>{t(`${noSolution} with no solution`, `含 ${noSolution} 道无解题`)}</span>
-            <GradedTasks level={level} language={language} teams={teams} />
-          </div>
-          <BoardFilters run="graded" language={language} />
-        </div>
-        <div className={styles.caption}>
-          <label>
-            {t("Rank by", "排名依据")}
-            <select value={metric} onChange={(e) => sort(e.target.value as Metric)}>
-              {columns.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <a href="#graded-comparison" className={styles.compare}>
-            {teams
-              ? t("Team vs. solo", "组合与单模型对比")
-              : t("Compare difficulty levels", "各档区分度")}
-            <ArrowDown size={14} />
-          </a>
-          {teams && (
-            <a href="#graded-vendors" className={styles.compare}>
-              {t("Same vs. cross-vendor", "同厂与跨厂")} <ArrowDown size={14} />
-            </a>
-          )}
-          <Link className={styles.compare} href={href("run", "adaptive")} scroll={false}>
-            {t("Route 120 · Routing comparison", "Route 120 · 路由对照")} <ArrowRight size={14} />
-          </Link>
-          <span>
-            {t("Recorded", "采集于")} {createdAt.slice(0, 10)} UTC
-          </span>
+          <Difficulty run="graded" level={level} />
+          <BoardFilters run="graded" language={language}>
+            <label>
+              {t("Sort by", "排序")}
+              <select value={metric} onChange={(e) => sort(e.target.value as Metric)}>
+                {columns.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </BoardFilters>
         </div>
         <RankingTable
           rows={ranked}
@@ -280,6 +263,22 @@ export default function GradedLeaderboard({
           format={format}
           model={(row) => <GradedModel row={row} report={report} repeats={repeats} title={title} />}
         />
+        <div className={styles.caption}>
+          <a href="#graded-comparison" className={styles.compare}>
+            {teams
+              ? t("Team vs. solo", "组合与单模型对比")
+              : t("Compare difficulty levels", "各档区分度")}
+            <ArrowDown size={14} />
+          </a>
+          {teams && (
+            <a href="#graded-vendors" className={styles.compare}>
+              {t("Same vs. cross-vendor", "同厂与跨厂")} <ArrowDown size={14} />
+            </a>
+          )}
+          <Link className={styles.compare} href={href("run", "adaptive")} scroll={false}>
+            {t("Route 120", "Route 120")} <ArrowRight size={14} />
+          </Link>
+        </div>
         <div className={styles.foot}>
           <Info size={15} />
           <span>

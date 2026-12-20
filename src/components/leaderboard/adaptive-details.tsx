@@ -218,7 +218,7 @@ export function RouteDetails({
         </dl>
         {r.team && (
           <div className={styles.comparison}>
-            <h3>{t("First calls by model", "各模型首发次数")}</h3>
+            <h3>{t("First calls by model", "各模型首答次数")}</h3>
             {Object.entries(r.first).map(([id, n]) => (
               <div key={id} className={css.first}>
                 <span>{id}</span>
@@ -320,12 +320,12 @@ export function RouteReview({
   return (
     <>
       <section className={styles.trends} id={run + "-comparison"}>
-        <h2>{t("Does routing save time and money?", "路由能否兼顾质量、速度和费用？")}</h2>
+        <h2>{t("Route comparison", "路由对比")}</h2>
         <p>
           {title} ·{" "}
           {t(
-            "Differences show route minus baseline. Accuracy differences are in percentage points.",
-            "差值为新版减去对照，正确率差以百分点计。",
+            "Route minus baseline, with accuracy in percentage points.",
+            "新版减去对照，正确率差以百分点计。",
           )}
         </p>
         <div className={styles.filters + " " + css.compare}>
@@ -427,8 +427,11 @@ export function RouteReview({
         <div className={css.verdict} data-pass={pass} aria-live="polite">
           <b>
             {pass
-              ? t("All three criteria met", "本组对照满足三项条件")
-              : t("Joint savings unconfirmed", "本组对照尚未证实三项条件同时成立")}
+              ? t("Accuracy held while time and cost fell", "正确率不降，耗时与费用均降低")
+              : t(
+                  "No clear gain across all three measures",
+                  "尚未同时证实正确率不降、耗时缩短和费用降低",
+                )}
           </b>
           {t(
             "The accuracy interval must start at zero or above. The time and cost intervals must both end below zero. Intervals are unadjusted for multiple comparisons.",
@@ -459,7 +462,7 @@ function AdaptiveRoutes({ row: a, count, title }: { row: RouteRow; count: number
   ] as const;
   return (
     <section id="adaptive-routes" className={styles.trends}>
-      <h2>{t("Which orders go to AirX?", "哪些题先交给 AirX？")}</h2>
+      <h2>{t("First answers and fallback", "首答与兜底")}</h2>
       <p>
         {title} · {entryName(a, t)} · {t(`${count} decisions`, `${count} 次决策`)}
         {" · "}
@@ -496,7 +499,7 @@ function AdaptiveRoutes({ row: a, count, title }: { row: RouteRow; count: number
           </p>
         </div>
         <div>
-          <h3>{t("How the new check works", "新题如何分配和检查")}</h3>
+          <h3>{t("Routing rules", "分配与检查规则")}</h3>
           <p>
             {t(
               "AirX goes first only on L1 capacity changes. The checker rejects incomplete, invalid or suboptimal choices. NONE passes only when no item meets capacity. Max handles rejected drafts, other L1 tasks and L2. GLM-5.2 handles L3.",

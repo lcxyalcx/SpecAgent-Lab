@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ArrowDown, Info } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import type { Pair, Row } from "@/lib/suite/hidden-analysis";
@@ -102,7 +103,8 @@ function format(value: number, id: string) {
 export function HiddenLeaderboard({ teams, language }: { teams: boolean; language: Tasks }) {
   const { t } = useLocale();
   const [view, setView] = useState<View>("overview");
-  const [sortBy, sort] = useState("score");
+  const initial = useSearchParams().get("metric");
+  const [sortBy, sort] = useState(initial === "mean" || initial === "stable" ? initial : "score");
   const [pairIndex, setPair] = useState(0);
   const { n, rows, pairs }: { n: number; rows: HiddenRow[]; pairs: HiddenPair[] } =
     hidden.reports[language];
@@ -244,7 +246,8 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
         run="hidden"
         singles={singles.length}
         combinations={combinations.length}
-        summary={subtitle + t(` · ${repeats} runs per task`, `，每题独立作答 ${repeats} 次。`)}
+        summary={subtitle + t(` · ${repeats} runs per task`, ` · 每题 ${repeats} 次`)}
+        recorded={createdAt}
         rules={<HiddenRules />}
         download={() => exportRanking(ranked, current.id, language)}
       />
@@ -252,20 +255,6 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
         className={styles.panel}
         aria-label={teams ? t("Model teams", "模型组合榜") : t("Single models", "单模型榜")}
       >
-        {teams && (
-          <p className={styles.routing}>
-            {t(
-              "The first model answers. If it returns NONE, gives an invalid answer or a one-item swap improves the order, the second model tries independently. Both calls count.",
-              "箭头左侧的模型先答。若返回 NONE、答案无效，或只换一件商品就能改进方案，右侧模型会独立重答。两次调用都计入统计。",
-            )}
-            {comparison && (
-              <a href="#vendor-comparison">
-                {t("Compare same and cross-vendor teams", "同厂商与跨厂商对比")}{" "}
-                <ArrowDown size={13} />
-              </a>
-            )}
-          </p>
-        )}
         <div className={styles.controls}>
           <div className={styles.switch} role="group" aria-label={t("Breakdown", "榜单维度")}>
             {(Object.keys(views) as View[]).map((key) => (
@@ -281,43 +270,18 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
               </button>
             ))}
           </div>
-          <BoardFilters run="hidden" language={language} />
-        </div>
-        <div className={styles.caption}>
-          <label>
-            {t("Rank by", "排名依据")}
-            <select value={current.id} onChange={(e) => sort(e.target.value)}>
-              {columns.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          {current.id === "score" ? (
-            <a className={styles.compare} href="#accuracy-gap" onClick={() => setPair(0)}>
-              <b>
-                {first.gap === 0
-                  ? t("Tied for first", "并列第一")
-                  : t(
-                      `Top two differ by ${first.gap.toFixed(2)} pp`,
-                      `前两名相差 ${first.gap.toFixed(2)} 个百分点`,
-                    )}
-              </b>
-              {first.gap > 0 && (first.adjusted[0] <= 0 || first.adjustedP >= 0.05)
-                ? t("Lead uncertain", "优势尚不确定")
-                : t("Compare top two", "对比前两名")}
-              <ArrowDown size={14} />
-            </a>
-          ) : (
-            <p aria-live="polite">
-              {current.note} ·{" "}
-              {lower ? t("Lowest first", "从低到高") : t("Highest first", "从高到低")}
-            </p>
-          )}
-          <span>
-            {t("Recorded", "采集于")} {createdAt.slice(0, 10)} UTC
-          </span>
+          <BoardFilters run="hidden" language={language}>
+            <label>
+              {t("Sort by", "排序")}
+              <select value={current.id} onChange={(e) => sort(e.target.value)}>
+                {columns.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </BoardFilters>
         </div>
         <RankingTable
           rows={ranked}
@@ -341,6 +305,35 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
             />
           )}
         />
+        <div className={styles.caption}>
+          {current.id === "score" ? (
+            <a className={styles.compare} href="#accuracy-gap" onClick={() => setPair(0)}>
+              <b>
+                {first.gap === 0
+                  ? t("Tied for first", "并列第一")
+                  : t(
+                      `Top two differ by ${first.gap.toFixed(2)} pp`,
+                      `前两名相差 ${first.gap.toFixed(2)} 个百分点`,
+                    )}
+              </b>
+              {first.gap > 0 && (first.adjusted[0] <= 0 || first.adjustedP >= 0.05)
+                ? t("Lead uncertain", "优势尚不确定")
+                : t("Compare top two", "对比前两名")}
+              <ArrowDown size={14} />
+            </a>
+          ) : (
+            <p aria-live="polite">
+              {current.note} ·{" "}
+              {lower ? t("Lowest first", "从低到高") : t("Highest first", "从高到低")}
+            </p>
+          )}
+          {comparison && (
+            <a className={styles.compare} href="#vendor-comparison">
+              {t("Same vs. cross-vendor", "同厂与跨厂")}
+              <ArrowDown size={13} />
+            </a>
+          )}
+        </div>
         <div className={styles.foot}>
           <Info size={15} />
           <span>
@@ -360,8 +353,8 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
                   )}
             {teams &&
               t(
-                " Select a team to compare it with its second model alone.",
-                "点击组合名，可查看与第二个模型单独作答时的差距。",
+                " Select a team to compare it with its fallback model.",
+                "首答与兜底均计入统计。点击组合名查看兜底模型单独作答时的表现。",
               )}
           </span>
         </div>

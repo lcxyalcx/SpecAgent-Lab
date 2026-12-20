@@ -1,4 +1,4 @@
-.site-main:not(:has(.ev-layout)) {
+.site-main:not(:has(.ev-layout, [data-index])) {
   width: min(100%, 1280px);
   margin: auto;
   padding: 24px clamp(16px, 3vw, 32px) 48px;

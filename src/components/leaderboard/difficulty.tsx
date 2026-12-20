@@ -12,7 +12,7 @@ export function useDifficulty() {
   const titles = {
     all: t("All levels", "全部难度"),
     L1: t("Single item", "单件筛选"),
-    L2: t("Revised constraints", "条件变更"),
+    L2: t("Revisions", "条件变更"),
     L3: t("Bundles", "组合采购"),
   };
   const subtitles = {
@@ -33,6 +33,7 @@ export function Difficulty({ level, run }: { level: Level; run: "graded" | Routi
       {(["all", ...grades] as const).map((g) => (
         <Link
           key={g}
+          title={subtitles[g]}
           href={href("level", g === "all" ? "" : g)}
           scroll={false}
           aria-current={level === g ? "page" : undefined}
@@ -41,7 +42,7 @@ export function Difficulty({ level, run }: { level: Level; run: "graded" | Routi
             {g !== "all" && <span>{g}</span>}
             {titles[g]}
           </b>
-          <small>{subtitles[g]}</small>
+          <small className="sr-only">{subtitles[g]}</small>
         </Link>
       ))}
     </nav>
