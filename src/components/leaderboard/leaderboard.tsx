@@ -27,6 +27,7 @@ import styles from "./leaderboard.module.css";
 
 const GradedLeaderboard = dynamic(() => import("./graded"));
 const AdaptiveLeaderboard = dynamic(() => import("./adaptive"));
+const HybridLeaderboard = dynamic(() => import("./hybrid"));
 
 type Column = { id: RankMetric; title: string; note: string; fixed?: boolean };
 type Scope = "all" | "local" | "api";
@@ -48,7 +49,7 @@ export function Leaderboard({
   const requested = search.get("run");
   // Weight-only links predate Frontier. Never reinterpret their score components.
   const run =
-    requested === "graded" || requested === "adaptive"
+    requested === "graded" || requested === "adaptive" || requested === "hybrid"
       ? requested
       : !teams && requested === "legacy"
         ? "legacy"
@@ -64,10 +65,13 @@ export function Leaderboard({
   const language = chosen === "en" || chosen === "zh" ? chosen : locale;
   const [scope, setScope] = useState<Scope>("all");
   const [sortBy, sort] = useState<RankMetric>("score");
-  if (run === "graded" || run === "adaptive") {
+  if (run === "graded" || run === "adaptive" || run === "hybrid") {
     const tasks = chosen === "en" || chosen === "zh" ? chosen : "all";
     const selected = search.get("level");
     const level = selected === "L1" || selected === "L2" || selected === "L3" ? selected : "all";
+    if (run === "hybrid") {
+      return <HybridLeaderboard teams={teams} language={tasks} level={level} />;
+    }
     if (run === "adaptive") {
       return <AdaptiveLeaderboard teams={teams} language={tasks} level={level} />;
     }

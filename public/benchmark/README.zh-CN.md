@@ -2,6 +2,24 @@
 
 [English](README.md) · [项目首页](../../README.zh-CN.md) · [实验报告](../../docs/zh/core-30.md)
 
+## Hybrid 120 · 混合路由与 L3 质检
+
+[评测协议](../../docs/hybrid-120-protocol.md) · [实测报告](../../docs/zh/leaderboard.md) · [质检与兜底明细](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-routes)
+
+`hybrid-120-v1` 沿用 Graded 120 的结构，120 张新商品表均与 Graded 120、Route 120 和试跑样本去重。每档中英文各 20 题，含 4 道无解题。每种配置独立作答三轮，最终答案与正确编号或 NONE 完全一致且正常结束才得分。原始对话、精简和分档混合输入分别标注。L3 的确定性检查能验证本题型的最优解，仅用来决定是否重答。重答保留原文，另附一条固定复核提示。终答未经修正。
+
+- [题目](hybrid-tasks.json)含原始、精简及 L3 重答输入、参考答案和采集参数。在线路由仅接收原始消息。
+- [逐次记录](hybrid-observations.json)保存清洗后的选项、各阶段模型、用量、响应时间、总本地用时和其中的检查用时。无效输出为 null。
+- [逐题命中数](hybrid-items.json)和[双榜与配对区间](hybrid.json)由下列命令离线重建。报告中的每次平均开销按决策总数分摊，兜底开销已包含在总耗时和总费用中。
+
+```sh
+corepack pnpm suite:hybrid-export
+corepack pnpm suite:hybrid-report
+git diff --exit-code -- public/benchmark
+```
+
+使用单独工作副本付费复测时，运行 `corepack pnpm suite:hybrid`，按提示输入并行科技密钥或设置 `PARATERA_API_KEY`。运行 `corepack pnpm suite:hybrid-report --from-journal` 会以新记录替换副本中的公开结果。
+
 ## Route 120 · 自适应路由对照
 
 [分档结果](../../docs/zh/leaderboard.md) · [冻结协议](../../docs/route-120-protocol.md) · [单模型榜](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) · [组合榜](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams)

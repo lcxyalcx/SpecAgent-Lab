@@ -384,12 +384,12 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
           <h2 id="news-heading">News</h2>
           <time dateTime="2026-12-20">2026.12.20</time>
           <span>
-            <Link href="/leaderboard?run=adaptive" prefetch={false}>Route 120</Link>
-            {tr(" compares single models and ", " 用 120 道新题对比单模型和")}
-            <Link href="/leaderboard?run=adaptive&board=teams#adaptive-comparison" prefetch={false}>
-              {tr("routing policies", "新旧路由")}
+            <Link href="/leaderboard?run=hybrid" prefetch={false}>Hybrid 120</Link>
+            {tr(" compares single models with ", " 用 120 道新题对比单模型与")}
+            <Link href="/leaderboard?run=hybrid&board=teams#hybrid-comparison" prefetch={false}>
+              {tr("hybrid routing", "混合路由")}
             </Link>
-            {tr(" on fresh orders, including fallback time and cost.", "，耗时和估算费用均含兜底。")}
+            {tr(" on 120 new orders and tracks the cost of checks and retries.", "，单列质检用时和大模型兜底开销。")}
           </span>
         </section>
         <section className="ev-scenarios" aria-label={tr("Workflow evaluation", "工作流评测")}>

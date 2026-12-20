@@ -1,10 +1,12 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { panel } from "./panel";
+import { panel as hybridPanel } from "../hybrid/panel";
 import { fromJournal, price, replay } from "./score";
 
-const path = "public/benchmark/adaptive";
-const p = panel();
-const release = process.argv[2] === "--from-journal";
+const hybrid = process.argv.includes("--hybrid");
+const path = "public/benchmark/" + (hybrid ? "hybrid" : "adaptive");
+const p = hybrid ? hybridPanel() : panel();
+const release = process.argv.includes("--from-journal");
 const file = path + "-observations.json";
 const recording = release ? fromJournal(p) : JSON.parse(readFileSync(file, "utf8"));
 const { result, detail, records } = replay(p, recording);
@@ -29,6 +31,14 @@ console.table(
     USDper1000: r.cost,
     tokens: r.tokens,
     fallback: r.escalation,
+    ...(hybrid
+      ? {
+          checkMs: r.checkMs,
+          fallbackMs: r.fallbackMs,
+          fallbackUSD: r.fallbackCost,
+          recovered: r.fallbackPass,
+        }
+      : {}),
   })),
 );
 // Descriptive sensitivity analysis only. Remove entire interrupted tasks across
@@ -56,7 +66,9 @@ console.table(
     };
   }),
 );
-for (const id of ["adaptive", "adaptive-compact"]) {
+for (const id of hybrid
+  ? ["adaptive", "adaptive-compact", "hybrid"]
+  : ["adaptive", "adaptive-compact"]) {
   const subset = records.filter((d) => d.arm === id);
   console.log(
     id,
@@ -66,8 +78,10 @@ for (const id of ["adaptive", "adaptive-compact"]) {
     ]),
   );
 }
-for (const pair of reports.all.all.pairs.filter((d) => d.a === "adaptive-compact")) {
-  const pass = pair.score.ci[0] >= 0 && pair.mean.ci[1] < 0 && pair.cost.ci[1] < 0;
+for (const pair of reports.all.all.pairs.filter(
+  (d) => d.a === (hybrid ? "hybrid" : "adaptive-compact"),
+)) {
+  const pass = pair.joint ?? (pair.score.ci[0] >= 0 && pair.mean.ci[1] < 0 && pair.cost.ci[1] < 0);
   console.log(
     pair.a,
     "vs",

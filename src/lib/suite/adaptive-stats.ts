@@ -26,6 +26,10 @@ const decision = z.object({
   pass: z.boolean(),
   ms: quantity,
   localMs: quantity,
+  checkMs: quantity.optional(),
+  fallbackMs: quantity.optional(),
+  fallbackCost: quantity.optional(),
+  fallbackPass: z.boolean().optional(),
   tokens: quantity.int(),
   cost: quantity,
   escalated: z.boolean(),
@@ -37,35 +41,49 @@ const decision = z.object({
 type Task = Pick<RouteRecord, "lang" | "level" | "noSolution"> & { trials: RouteRecord[][] };
 type Metrics<T> = { score: T; mean: T; tokens: T; cost: T };
 
-function panel(records: RouteRecord[], arms: RouteArm[]) {
+function panel(records: RouteRecord[], arms: RouteArm[], hybrid: boolean) {
   const indices = new Map(arms.map((a, i) => [a.id, i]));
   if (!arms.length || indices.size !== arms.length) throw Error("Empty or duplicate roster");
+  if (hybrid !== arms.some((a) => a.kind === "mixed"))
+    throw Error("Hybrid needs a matched mixed-input arm");
   for (const arm of arms) {
     if (
       !arm.id.trim() ||
       !arm.name.trim() ||
-      !["single", "v1", "direct", "v2"].includes(arm.kind) ||
+      !["single", "v1", "direct", "v2", "mixed", "hybrid"].includes(arm.kind) ||
       typeof arm.compact !== "boolean" ||
       !arm.models.length ||
       arm.models.some((m) => !m.trim()) ||
       new Set(arm.models).size !== arm.models.length ||
-      (arm.kind === "single" && arm.models.length !== 1)
+      (arm.kind === "single" && arm.models.length !== 1) ||
+      ((arm.kind === "mixed" || arm.kind === "hybrid") &&
+        (arm.id !== arm.kind || arm.compact || arm.models.length !== 2))
     )
       throw Error("Invalid route arm");
   }
   if (records.length !== 120 * arms.length * repeats) throw Error("Incomplete routing panel");
   const tasks = new Map<string, Task>();
+  // The new panel measures the same components on every arm, including old policies.
+  const schema = hybrid
+    ? decision.required().extend({ fallbackFalseNone: z.boolean().optional() })
+    : decision.extend({ fallbackFalseNone: z.undefined().optional() });
   for (const raw of records) {
-    const trial = decision.parse(raw);
+    const trial = schema.parse(raw);
     const { task, lang, level, noSolution, repeat } = trial;
     const a = indices.get(trial.arm);
     if (a === undefined) throw Error("Unexpected route arm");
     const { models, kind } = arms[a];
     if (
       !models.includes(trial.first) ||
-      (trial.escalated && (kind === "single" || kind === "direct")) ||
+      (trial.escalated && (kind === "single" || kind === "direct" || kind === "mixed")) ||
+      (trial.escalated && kind === "hybrid" && level !== "L3") ||
       (trial.truncated && trial.pass) ||
-      trial.localMs > trial.ms
+      (trial.checkMs ?? 0) > trial.localMs ||
+      trial.localMs + (trial.fallbackMs ?? 0) > trial.ms ||
+      (trial.fallbackCost ?? 0) > trial.cost ||
+      (!trial.escalated && (trial.fallbackMs || trial.fallbackCost)) ||
+      (trial.fallbackFalseNone && (!trial.escalated || trial.pass || trial.noSolution)) ||
+      (trial.fallbackPass !== undefined && trial.fallbackPass !== (trial.escalated && trial.pass))
     )
       throw Error("Inconsistent route outcome");
     let t = tasks.get(task);
@@ -164,19 +182,41 @@ function difference(a: number, b: number) {
   return Math.abs(diff) <= 128 * Number.EPSILON * Math.max(Math.abs(a), Math.abs(b)) ? 0 : diff;
 }
 
-function interval(
-  values: Float64Array,
-  n: number,
-  digits = 2,
-  base?: Float64Array,
-): [number, number] {
+function endpoints(values: Float64Array, base?: Float64Array): [number, number] {
   // Sorting the original draw vectors would destroy pairing for later contrasts.
   const sorted = (base ? values.map((v, i) => difference(v, base[i])) : values.slice()).sort();
-  const at = (p: number) => average(sorted[Math.ceil(draws * p) - 1], n, digits);
+  const at = (p: number) => sorted[Math.ceil(draws * p) - 1];
   return [at(0.025), at(0.975)];
 }
 
-function report(cells: Cells, arms: RouteArm[], levelsByArm: RouteRow["levels"][]): RouteReport {
+function interval([lo, hi]: [number, number], n: number, digits = 2): [number, number] {
+  return [average(lo, n, digits), average(hi, n, digits)];
+}
+
+// Components are means over all decisions in the view, including zeros on direct paths.
+// They are already included in ms and cost, so the headline totals stay unchanged.
+function breakdown(trials: RouteRecord[]) {
+  const mean = (key: "checkMs" | "fallbackMs" | "fallbackCost", digits: number) =>
+    average(
+      trials.reduce((s, r) => s + r[key]!, 0),
+      trials.length,
+      digits,
+    );
+  return {
+    checkMs: mean("checkMs", 4),
+    fallbackMs: mean("fallbackMs", 2),
+    fallbackCost: mean("fallbackCost", 6),
+    fallbackPass: trials.filter((r) => r.fallbackPass).length,
+    fallbackFalseNone: trials.filter((r) => r.fallbackFalseNone).length,
+  };
+}
+
+function report(
+  cells: Cells,
+  arms: RouteArm[],
+  levelsByArm: RouteRow["levels"][],
+  hybrid: boolean,
+): RouteReport {
   const tasks = cells.flatMap((c) => c.tasks);
   const n = tasks.length;
   const count = n * repeats;
@@ -194,7 +234,7 @@ function report(cells: Cells, arms: RouteArm[], levelsByArm: RouteRow["levels"][
         team,
         rank: board.findIndex((r) => r.total.score === total.score) + 1,
         score: average(total.score, count),
-        ci: interval(samples.score, count),
+        ci: interval(endpoints(samples.score), count),
         mean: average(total.mean, count),
         p95: percentile(
           trials.map((r) => r.ms).sort((x, y) => x - y),
@@ -213,24 +253,32 @@ function report(cells: Cells, arms: RouteArm[], levelsByArm: RouteRow["levels"][
           arm.models.map((m) => [m, trials.filter((r) => r.first === m).length]),
         ),
         levels: levelsByArm[a],
+        ...(hybrid ? breakdown(trials) : {}),
       });
     }
   }
   const pairs: RouteContrast[] = [];
-  for (const a of results.filter((r) => r.arm.kind === "v2")) {
+  const focus = hybrid ? "hybrid" : "v2";
+  for (const a of results.filter((r) => r.arm.kind === focus)) {
     for (const b of results) {
       if (a === b) continue;
-      const contrast = (key: Metric, digits = 2): Contrast => ({
+      const bounds = (key: Metric) => endpoints(a.samples[key], b.samples[key]);
+      const score = bounds("score"),
+        mean = bounds("mean"),
+        cost = bounds("cost");
+      const contrast = (key: Metric, ci: [number, number], digits = 2): Contrast => ({
         gap: average(difference(a.total[key], b.total[key]), count, digits),
-        ci: interval(a.samples[key], count, digits, b.samples[key]),
+        ci: interval(ci, count, digits),
       });
       pairs.push({
         a: a.arm.id,
         b: b.arm.id,
-        score: contrast("score"),
-        mean: contrast("mean"),
-        tokens: contrast("tokens"),
-        cost: contrast("cost", 6),
+        score: contrast("score", score),
+        mean: contrast("mean", mean),
+        tokens: contrast("tokens", bounds("tokens")),
+        cost: contrast("cost", cost, 6),
+        // The positive denominator never changes the sign of an unrounded endpoint.
+        ...(hybrid ? { joint: score[0] >= 0 && mean[1] < 0 && cost[1] < 0 } : {}),
       });
     }
   }
@@ -238,7 +286,8 @@ function report(cells: Cells, arms: RouteArm[], levelsByArm: RouteRow["levels"][
 }
 
 export function analyzeRoutes(records: RouteRecord[], arms: RouteArm[]): RouteReports {
-  const cells = bootstrap(panel(records, arms), arms);
+  const hybrid = arms.some((a) => a.kind === "hybrid");
+  const cells = bootstrap(panel(records, arms, hybrid), arms);
   function byLanguage(lang: Language | "all") {
     const selected = cells.filter((c) => lang === "all" || c.lang === lang);
     const group = (level: Grade) => selected.filter((c) => c.level === level);
@@ -250,10 +299,10 @@ export function analyzeRoutes(records: RouteRecord[], arms: RouteArm[]): RouteRe
       return { L1: accuracy("L1"), L2: accuracy("L2"), L3: accuracy("L3") };
     });
     return {
-      all: report(selected, arms, levelsByArm),
-      L1: report(group("L1"), arms, levelsByArm),
-      L2: report(group("L2"), arms, levelsByArm),
-      L3: report(group("L3"), arms, levelsByArm),
+      all: report(selected, arms, levelsByArm, hybrid),
+      L1: report(group("L1"), arms, levelsByArm, hybrid),
+      L2: report(group("L2"), arms, levelsByArm, hybrid),
+      L3: report(group("L3"), arms, levelsByArm, hybrid),
     };
   }
   return { all: byLanguage("all"), en: byLanguage("en"), zh: byLanguage("zh") };

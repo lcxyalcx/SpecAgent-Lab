@@ -20,6 +20,7 @@ export type RouteRecord = {
   fallbackMs?: number;
   fallbackCost?: number;
   fallbackPass?: boolean;
+  fallbackFalseNone?: boolean;
   tokens: number;
   cost: number;
   escalated: boolean;
@@ -43,6 +44,7 @@ export type RouteRow = RouteArm & {
   fallbackMs?: number;
   fallbackCost?: number;
   fallbackPass?: number;
+  fallbackFalseNone?: number;
   truncated: number;
   first: Record<string, number>;
   levels: Record<Grade, number>;

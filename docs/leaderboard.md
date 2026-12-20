@@ -2,6 +2,70 @@
 
 [简体中文](zh/leaderboard.md) · [Single models](https://spec-agent-lab.vercel.app/leaderboard) · [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) · [Dataset card](../public/benchmark/README.md)
 
+## Hybrid 120 · Mixed inputs and L3 checks
+
+2026-12-20 · [Single models](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid) · [Teams](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams) · [Paired comparison](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-comparison) · [Protocol frozen before collection](https://github.com/lcxyalcx/SpecAgent-Lab/blob/2de997891fbdf12d265ba444094a8ac2f838be39/docs/hybrid-120-protocol.md)
+
+**Hybrid led the team board with 211/360 correct (58.61%). None of the three primary comparisons established equal or better accuracy together with lower mean latency and cost.** Against full-history GLM-5.2, Hybrid gained 8.61 points, took 113 ms longer and cost 33.5% more. Against Adaptive · Compact it averaged 56 ms less and cost 74.5% more. Both the accuracy and latency intervals for the latter comparison cross zero.
+
+### Performance on the same fresh orders
+
+The 120 new orders retain the Graded 120 structure and exclude earlier catalogs. Each level has 20 Chinese and 20 English orders, including four infeasible cases. Four models cover 12 configurations, each run independently three times. Accuracy requires an exact final answer. The table lists six single-model configurations followed by six routing policies.
+
+| Model or policy | Accuracy % | L1 % | L2 % | L3 % | Mean s | P95 s | USD/1k | Fallbacks/360 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Qwen3.8-Max · Compact | 51.67 | 72.50 | 60.83 | 21.67 | 2.624 | 12.050 | 0.7274 | 0 |
+| GLM-5.2 | 50.00 | 75.00 | 36.67 | 38.33 | 1.023 | 1.163 | 0.3725 | 0 |
+| Qwen3.8-Max | 41.67 | 74.17 | 32.50 | 18.33 | 0.910 | 1.280 | 0.4709 | 0 |
+| GLM-5.2 · Compact | 39.72 | 59.17 | 41.67 | 18.33 | 1.151 | 1.969 | 0.2136 | 0 |
+| GLM-4.5-AirX | 25.28 | 43.33 | 20.83 | 11.67 | 0.423 | 0.779 | 0.2988 | 0 |
+| Qwen3.8-Flash | 10.56 | 15.00 | 5.00 | 11.67 | 1.646 | 6.955 | 0.0827 | 0 |
+| Hybrid | 58.61 | 71.67 | 60.83 | 43.33 | 1.136 | 1.992 | 0.4972 | 77 |
+| Mixed input | 56.94 | 74.17 | 60.83 | 35.83 | 0.948 | 1.174 | 0.3783 | 0 |
+| Adaptive · Compact | 51.67 | 78.33 | 61.67 | 15.00 | 1.192 | 2.628 | 0.2849 | 38 |
+| Level only · Compact | 50.56 | 71.67 | 59.17 | 20.83 | 1.067 | 2.163 | 0.2578 | 0 |
+| Adaptive | 48.33 | 80.00 | 35.83 | 29.17 | 0.930 | 1.273 | 0.4337 | 19 |
+| Level only | 46.94 | 69.17 | 33.33 | 38.33 | 0.957 | 1.189 | 0.4408 | 0 |
+
+### What did verification and fallback cost?
+
+Both mixed policies send L1 history and L2 compact input to Qwen3.8-Max. L2 extracts current constraints, retains every item and adds shipping to each price. GLM-5.2 receives all eight L3 turns. Mixed input accepts the first answer. Hybrid checks only L3. The checker reconstructs the current constraints and tests shipping once per store, capacity, budget, deadlines, excluded stores, ranking and tie breaks. NONE passes only if no combination works. This can verify optimality within these structured tasks.
+
+Of 120 L3 attempts, 43 first answers passed. For the other 77, Max received the full original input and a fixed review reminder. It had no access to the first answer, computed values or reference. The final check records the outcome and leaves the answer unchanged.
+
+| First answer rejected for | Fallback calls | Corrected | Still incorrect |
+| --- | ---: | ---: | ---: |
+| A better feasible pair exists | 36 | 5 | 31 |
+| NONE despite a feasible pair | 25 | 2 | 23 |
+| A hard constraint violation | 16 | 2 | 14 |
+| Total | 77 | 9 | 68 |
+
+- **Local checks** averaged 0.0593 ms per L3 decision and 0.0198 ms across all 360 decisions. This includes checking the first answer, preparing the retry input and inspecting the final answer. No separate model judge was called.
+- **Model fallback** added 564.12 ms per L3 decision and $0.3627 per thousand L3 decisions. Across the full panel these contributions were 188.04 ms and $0.1209, already included above. Nine retries succeeded. Of the 68 remaining failures, 58 incorrectly declared that no solution existed.
+- **Within Hybrid**, L3 improved from 43/120 correct first attempts to 52/120 final answers. The independent Mixed input arm got 205/360 overall, six fewer than Hybrid. Each arm samples fresh responses, even on L1 and L2 where dispatch is identical. The overall accuracy interval against Mixed input crosses zero. We would keep the second call optional.
+
+### Paired comparisons
+
+Values are Hybrid minus each comparator, with paired 95% intervals. We resampled whole orders 20,000 times within level and language, keeping configurations and repetitions together. For each of the three prespecified controls at the top, the accuracy lower bound must be nonnegative and both upper bounds for mean latency and cost must be negative. Additional comparisons and level slices are exploratory. Intervals are unadjusted for multiple comparisons.
+
+| Comparator | Accuracy difference (points) | Mean time difference (ms) | Cost difference (USD/1k) |
+| --- | ---: | ---: | ---: |
+| GLM-5.2 | +8.61 [+0.56, +16.67] | +112.99 [+69.19, +157.01] | +0.1246 [+0.1011, +0.1476] |
+| Level only · Compact | +8.06 [+0.28, +15.56] | +68.83 [+9.05, +127.27] | +0.2394 [+0.2151, +0.2636] |
+| Adaptive · Compact | +6.94 [-0.56, +14.17] | -55.66 [-188.81, +55.00] | +0.2123 [+0.1715, +0.2466] |
+| Mixed input | +1.67 [-1.39, +4.72] | +188.01 [+146.94, +230.36] | +0.1188 [+0.0969, +0.1408] |
+| Qwen3.8-Max · Compact | +6.94 [-1.39, +15.00] | -1488.05 [-1628.66, -1356.96] | -0.2302 [-0.2734, -0.1897] |
+| Level only | +11.67 [+4.44, +18.89] | +179.41 [+133.26, +224.75] | +0.0564 [+0.0344, +0.0787] |
+| Adaptive | +10.28 [+2.78, +17.78] | +205.97 [+148.45, +261.94] | +0.0635 [+0.0371, +0.0894] |
+
+**False abstentions on L3 deserve the next test.** On L2 the switch from full-history Level only to compact input with the same Max model raised accuracy from 33.33% to 60.83%, a paired difference of +27.50 points [9.17, 45.83]. Keep that input choice. For L3, a future trial could ask the fallback to account for feasibility pair by pair, charging for the extra output tokens and time, with Mixed input as the control.
+
+### Accounting and reproduction
+
+Paratera completed 4,320 decisions and 4,454 calls, including 134 fallbacks and no interruptions. The 1,088,042 reported tokens cost an estimated $1.6051 at standard uncached rates. Each model's input and output are priced per stage, including rejected drafts. Latency includes local processing, verification and serial requests. Worker queues are excluded. Estimates exclude local compute and discounts. Gateway charges may differ. Qwen uses Beijing pricing. Sources include [Z.AI](https://docs.z.ai/guides/overview/pricing) · [Qwen3.8-Flash](https://www.alibabacloud.com/help/en/model-studio/qwen3-8-flash) · [Qwen3.8-Max](https://www.alibabacloud.com/help/en/model-studio/qwen3-8-max).
+
+[Observations and reproduction](../public/benchmark/README.md) · [Routing and verification](../scripts/hybrid/router.ts) · [Statistics](../src/lib/suite/adaptive-stats.ts)
+
 ## Route 120 · Adaptive routing
 
 2026-12-20 · [Single models](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) · [Teams](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams) · [Paired comparison](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams#adaptive-comparison) · [Protocol frozen before collection](https://github.com/lcxyalcx/SpecAgent-Lab/blob/d6427f5262cb2047ef35dfb064a6684b5c984455/docs/route-120-protocol.md)
