@@ -16,6 +16,7 @@ import { RankingTable } from "./ranking-table";
 import { Difficulty, grades, useDifficulty, type Level, type LanguageFilter } from "./difficulty";
 import { GradedTasks } from "./graded-tasks";
 import { downloadCsv } from "./labels";
+import { recordedAt, RetestNote } from "./retest";
 import { RouteDetails, RouteRules, RouteReview, entryName } from "./adaptive-details";
 import styles from "./leaderboard.module.css";
 import css from "./graded.module.css";
@@ -116,7 +117,7 @@ function exportRanking(
         r.cost,
         r.truncated,
         ...models.map((m) => r.first[m] ?? 0),
-        release.createdAt,
+        recordedAt(release, r.id),
         release.datasetHash,
         release.recordHash,
       ]),
@@ -152,6 +153,8 @@ export function RoutingBoard({
   const report = release.reports[language][level];
   const { rows, n } = report;
   const count = n * release.repeats;
+  const l3Count =
+    level === "all" || level === "L3" ? release.reports[language].L3.n * release.repeats : 0;
   const singles = rows.filter((r) => !r.team).length;
   const scope =
     language === "all"
@@ -257,6 +260,7 @@ export function RoutingBoard({
         className={styles.panel}
         aria-label={teams ? t("Model teams", "模型组合榜") : t("Single models", "单模型榜")}
       >
+        <RetestNote release={release} />
         <div className={styles.controls}>
           <Difficulty run={run} level={level} />
           <BoardFilters run={run} language={language} expandable>
@@ -316,7 +320,7 @@ export function RoutingBoard({
           )}
         </BoardNote>
       </section>
-      <RouteReview run={run} report={report} count={count} title={title} />
+      <RouteReview run={run} report={report} count={count} l3Count={l3Count} title={title} />
     </div>
   );
 }

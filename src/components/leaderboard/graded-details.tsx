@@ -1,4 +1,5 @@
-import { BookOpenText, ChevronRight, Download } from "lucide-react";
+import { BookOpenText, ChevronRight } from "lucide-react";
+import { rankingName, ReleaseDownloads, RetestRules, type Release } from "./retest";
 import { useLocale } from "@/components/locale";
 import type { GradeReport, GradeRow, GradeReports, VendorReport } from "./graded";
 import {
@@ -19,7 +20,7 @@ import css from "./graded.module.css";
 const signed = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(2);
 const percent = (n: number) => n.toFixed(2) + "%";
 
-export function GradedRules() {
+export function GradedRules({ release }: { release: Release }) {
   const { t } = useLocale();
   return (
     <Dialog>
@@ -48,6 +49,7 @@ export function GradedRules() {
               )}
             </p>
           </More>
+          <RetestRules release={release} />
           <More title={t("Constant answers", "固定答案基线")}>
             <p>
               {t(
@@ -59,8 +61,8 @@ export function GradedRules() {
           <More title={t("Fallback and usage", "兜底与用量")}>
             <p>
               {t(
-                "A complete, valid choice that meets all hard constraints passes the check, even if another choice is better. Otherwise, including NONE, the second model answers from scratch. Time and tokens include both calls. Paratera prices are unverified.",
-                "首答正常结束、编号有效且满足全部硬约束就直接采纳，检查时不判断是否最优。其他情况由第二个模型根据原题独立作答，包括首答为 NONE 的情况。耗时和 token 用量包含两次调用。并行科技单价尚未核实。",
+                "All teams use the V1 feasibility check. A complete, valid choice that meets all hard constraints passes, even if another choice is better. Otherwise, including NONE, the second model answers from scratch. Time and tokens include both calls. Paratera prices are unverified.",
+                "所有组合都使用 V1 可行性检查。首答正常结束、编号有效且满足全部硬约束就直接采纳，不判断是否最优。其他情况由第二个模型根据原题独立作答，包括首答为 NONE 的情况。耗时和 token 用量包含两次调用。并行科技单价尚未核实。",
               )}
             </p>
           </More>
@@ -73,18 +75,7 @@ export function GradedRules() {
             </p>
           </More>
         </div>
-        <div className={styles.links}>
-          {[
-            ["graded-tasks", t("Tasks and answers", "题面与答案")],
-            ["graded-observations", t("Decision records", "逐次记录")],
-            ["graded", t("Summary", "汇总数据")],
-          ].map(([file, label]) => (
-            <a key={file} href={"/benchmark/" + file + ".json"} download>
-              <Download size={15} />
-              {label}
-            </a>
-          ))}
-        </div>
+        <ReleaseDownloads run="graded" />
       </DialogContent>
     </Dialog>
   );
@@ -103,6 +94,7 @@ export function GradedModel({
 }) {
   const { t } = useLocale();
   const total = report.n * repeats;
+  const label = rankingName(row.id, row.name, t);
   const correct = Math.round((row.score * total) / 100);
   const taken = Math.round((row.escalation * total) / 100);
   const noSolution = report.noSolution * repeats;
@@ -125,7 +117,7 @@ export function GradedModel({
       <DialogTrigger className={styles.model}>
         <ModelMarks name={row.name} />
         <span>
-          <b>{row.name}</b>
+          <b title={label === row.name ? undefined : row.name}>{label}</b>
           <ChevronRight size={15} />
         </span>
         <small>
@@ -245,7 +237,9 @@ export function GradedComparison({ rows, title }: { rows: GradeRow[]; title: str
             ({ id, name, vsSolo: d }) =>
               d && (
                 <tr key={id}>
-                  <th scope="row">{name}</th>
+                  <th scope="row" title={name}>
+                    {rankingName(id, name, t)}
+                  </th>
                   <td data-improved={d.score > 0}>
                     <small>{columns[1]}</small>
                     {signed(d.score)}
@@ -305,7 +299,8 @@ export function GradedVendors({
     <section id="graded-vendors" className={styles.trends + " " + s.panel}>
       <h2>{t("Same vs. cross-vendor teams", "同厂与跨厂")}</h2>
       <p>
-        {title} · {t(`Each group covers ${attempts} decisions`, `每组 ${attempts} 次决策`)}
+        {title} · {t("Original Qwen and GLM teams", "首轮 Qwen 与 GLM 组合")} ·{" "}
+        {t(`Each group covers ${attempts} decisions`, `每组 ${attempts} 次决策`)}
       </p>
       <table className={css.delta}>
         <thead>

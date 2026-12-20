@@ -1,5 +1,5 @@
 import { translate, type Locale } from "@/lib/locale";
-import { prices as openAIPrices } from "@/lib/suite/current";
+import { prices as openAIPrices, labelFor, type CurrentModel } from "@/lib/suite/current";
 import { combined as frontierArms } from "../../../scripts/hidden/roster";
 import { rankingHref, sourceNames } from "./links";
 import type { Replay, ReplayQuery, ReplaySide } from "./types";
@@ -77,21 +77,48 @@ const loaded = new Map<Source, Promise<Panel>>();
 
 async function load(run: Source) {
   switch (run) {
-    case "hybrid":
-      return index(
-        (await import("../../../public/benchmark/hybrid-tasks.json")).default,
-        (await import("../../../public/benchmark/hybrid-observations.json")).default,
-      );
-    case "adaptive":
-      return index(
-        (await import("../../../public/benchmark/adaptive-tasks.json")).default,
-        (await import("../../../public/benchmark/adaptive-observations.json")).default,
-      );
     case "graded":
+    case "adaptive":
+    case "hybrid": {
+      const [original, expanded, log] =
+        run === "hybrid"
+          ? [
+              (await import("../../../public/benchmark/hybrid-tasks.json")).default,
+              (await import("../../../public/benchmark/hybrid-expanded.json")).default,
+              (await import("../../../public/benchmark/hybrid-expanded-observations.json")).default,
+            ]
+          : run === "adaptive"
+            ? [
+                (await import("../../../public/benchmark/adaptive-tasks.json")).default,
+                (await import("../../../public/benchmark/adaptive-expanded.json")).default,
+                (await import("../../../public/benchmark/adaptive-expanded-observations.json"))
+                  .default,
+              ]
+            : [
+                (await import("../../../public/benchmark/graded-tasks.json")).default,
+                (await import("../../../public/benchmark/graded-expanded.json")).default,
+                (await import("../../../public/benchmark/graded-expanded-observations.json"))
+                  .default,
+              ];
+      if (
+        expanded.datasetHash !== original.datasetHash ||
+        expanded.repeats !== original.settings.repeats ||
+        expanded.decisions !== log.decisions.length
+      )
+        throw Error("Expanded replay protocol mismatch");
       return index(
-        (await import("../../../public/benchmark/graded-tasks.json")).default,
-        (await import("../../../public/benchmark/graded-observations.json")).default,
+        {
+          datasetHash: original.datasetHash,
+          tasks: original.tasks,
+          settings: {
+            arms: "roster" in expanded ? expanded.roster : expanded.reports.all.all.rows,
+            prices: "prices" in expanded ? expanded.prices : openAIPrices,
+            repeats: expanded.repeats,
+          },
+        },
+        log,
       );
+    }
     case "hidden": {
       // Use the redacted public release only, with no access to the hidden generator or keys.
       const log = (await import("../../../public/benchmark/hidden-observations.json")).default;
@@ -112,9 +139,16 @@ async function load(run: Source) {
 function armLabel(a: Arm, t: Translate) {
   const compact = a.compact ? t(" · Compact", " · 精简") : "";
   // A policy may choose any of these models first. Only fixed pairs use an arrow.
-  const members = " · " + a.models.join(" / ");
+  const members =
+    " · " +
+    a.models
+      .map((m) => (Object.hasOwn(openAIPrices, m) ? labelFor(m as CurrentModel) : m))
+      .join(" / ");
+  if (a.id.startsWith("luna+gpt-") && a.kind === "v1")
+    return a.name + t(" · Feasibility", " · 可行性检查");
   switch (a.kind) {
     case "hybrid":
+      if (a.id === "luna-hybrid") return a.name.replace(" · Hybrid", t(" · Hybrid", " · 混合输入"));
       return t("Hybrid · L3 check", "混合输入 · L3 质检") + members;
     case "mixed":
       return t("Mixed · No check", "混合输入 · 无质检") + members;
@@ -125,7 +159,9 @@ function armLabel(a: Arm, t: Translate) {
     case "direct":
       return t("Level only", "仅按难度") + compact + members;
     case "single":
-      return a.models[0] + compact;
+      return a.id.startsWith("gpt-")
+        ? labelFor(a.models[0] as CurrentModel) + compact
+        : a.models[0] + compact;
     default:
       return a.name;
   }
@@ -160,20 +196,26 @@ function routeFor(task: Task, arm: Arm, d: Decision, t: Translate) {
   if (!team) return { route: t("Direct", "直接回答"), reason: task.messages ? input : undefined };
   const audit = arm.kind === "hybrid" && task.level === "L3";
   const checked =
-    audit ||
-    (arm.kind === "v2" && first.model === "GLM-4.5-AirX") ||
-    arm.kind === "v1" ||
-    !arm.kind;
-  if (!checked) return { route: t("By level", "按难度分配"), reason: task.level + " · " + input };
+    audit || (arm.kind === "v2" && first.model === arm.models[0]) || arm.kind === "v1" || !arm.kind;
+  if (!checked)
+    return {
+      route:
+        arm.id === "luna-hybrid" ? t("Luna answers", "Luna 直答") : t("By level", "按难度分配"),
+      reason: task.level + " · " + input,
+    };
   const route = retry ? t("Fallback", "触发兜底") : t("First answer", "采纳首答");
-  if (retry && first.answer === "NONE" && task.messages) {
+  if (retry && first.finish !== "stop" && task.messages)
+    return { route, reason: input + " · " + t("Incomplete first answer", "首答未正常结束") };
+  if (retry && first.answer === "NONE" && task.messages && !audit) {
     return { route, reason: input + " · " + t("First answer was NONE", "首答为 NONE") };
   }
   const check = audit
     ? t("Nine-pair draft check", "首答组合校验")
     : arm.kind === "v2"
       ? t("Capacity and ranking check", "容量和排序检查")
-      : t("Draft check", "首答检查");
+      : arm.kind === "v1"
+        ? t("Feasibility check", "可行性检查")
+        : t("Draft check", "首答检查");
   const result = retry ? t(" failed", "未通过") : t(" passed", "通过");
   return { route, reason: (task.messages ? input + " · " : "") + check + result };
 }
@@ -235,12 +277,21 @@ export async function routingReplay(query: ReplayQuery, locale: Locale): Promise
   // When opening an individual model from a fixed-pair board, prefer a team
   // that actually uses it. Explicit selections always take precedence.
   const matching =
-    (run === "hidden" || run === "graded") && query.single
-      ? teams.find((a) => a.models.includes(query.single!))
-      : undefined;
+    (run === "hybrid" || run === "adaptive") && query.single?.startsWith("gpt-")
+      ? (teams.find(
+          (a) =>
+            a.id === "gpt-adaptive" + (query.single!.endsWith("-compact") ? "-compact" : "") &&
+            a.models.includes(query.single!.replace(/-compact$/, "")),
+        ) ??
+        teams.find((a) => a.id === "luna-hybrid" && a.models.includes(query.single!)) ??
+        teams.find((a) => a.models.includes(query.single!)) ??
+        teams.find((a) => a.id === "luna-hybrid"))
+      : (run === "hidden" || run === "graded") && query.single
+        ? teams.find((a) => a.models.includes(query.single!))
+        : undefined;
   const team = teams.find((a) => a.id === (query.team ?? matching?.id ?? defaults[run]));
   if (!team) return null;
-  const baseline = team.kind === "v2" ? "Qwen3.8-Max" : team.models.at(-1);
+  const baseline = team.kind === "v2" ? team.models[1] : team.models.at(-1);
   const single = singles.find(
     (a) => a.id === (query.single ?? (team.compact ? baseline + "-compact" : baseline)),
   );
@@ -273,6 +324,8 @@ export async function routingReplay(query: ReplayQuery, locale: Locale): Promise
   const teamSide = side(panel, task, team, right, t);
   const choice = (a: Arm) => ({ id: a.id, label: armLabel(a, t) });
   const messages = task.messages;
+  const openAI = run !== "hidden" && [single, team].some((a) => a.models[0].startsWith("gpt-"));
+  const mixedProviders = openAI && [single, team].some((a) => !a.models[0].startsWith("gpt-"));
   const turn = messages ? messages.filter((m) => m.role === "user").length : 10;
   return {
     query: {
@@ -295,15 +348,26 @@ export async function routingReplay(query: ReplayQuery, locale: Locale): Promise
     languages: ["zh", "en"],
     repeats,
     unit: singleSide.cost !== null || teamSide.cost !== null ? "usd" : "none",
-    note: messages
+    note: openAI
       ? t(
-          "Only the final request is scored. Repeats are independent.",
-          "只评最后一轮，复测各自独立。",
-        )
-      : t(
-          "Only turn 10 is scored. Repeats are independent. Prompts and answers are private.",
-          "只评第 10 轮，复测各自独立。题面和回答保密。",
-        ),
+          "Final request only. Public tasks, three independent trials. ",
+          "公开题各复测三次，只评末轮。",
+        ) +
+        (mixedProviders
+          ? t(
+              "OpenAI and Paratera used different endpoints and batches.",
+              "OpenAI 与并行科技的接口和实测批次不同。",
+            )
+          : t("OpenAI API · Low reasoning effort.", "OpenAI 官方接口，低推理强度。"))
+      : messages
+        ? t(
+            "Only the final request is scored. Repeats are independent.",
+            "只评最后一轮，复测各自独立。",
+          )
+        : t(
+            "Only turn 10 is scored. Repeats are independent. Prompts and answers are private.",
+            "只评第 10 轮，复测各自独立。题面和回答保密。",
+          ),
     turns: [
       {
         turn,

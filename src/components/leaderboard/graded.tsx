@@ -2,7 +2,8 @@ import Link from "next/link";
 import { ArrowDown, ArrowRight } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import type { Grade, Language } from "@/lib/suite/graded-types";
-import release from "../../../public/benchmark/graded.json";
+import release from "../../../public/benchmark/graded-expanded.json";
+import { recordedAt, RetestNote } from "./retest";
 import {
   BoardFilters,
   BoardNote,
@@ -70,6 +71,7 @@ function exportRanking(rows: GradeRow[], metric: Metric, language: Tasks, level:
       "tokens_delta",
       "recorded_at",
       "dataset_hash",
+      "record_hash",
     ],
     ...rows.map((r) => [
       language,
@@ -99,8 +101,9 @@ function exportRanking(rows: GradeRow[], metric: Metric, language: Tasks, level:
       r.vsSolo?.ci[1],
       r.vsSolo?.mean,
       r.vsSolo?.tokens,
-      release.createdAt,
+      recordedAt(release, r.id),
       release.datasetHash,
+      release.recordHash,
     ]),
   ]);
 }
@@ -224,13 +227,14 @@ export default function GradedLeaderboard({
         )}
         recorded={createdAt}
         browse={<GradedTasks level={level} teams={teams} language={language} />}
-        rules={<GradedRules />}
+        rules={<GradedRules release={release} />}
         download={() => exportRanking(ranked, metric, language, level)}
       />
       <section
         className={styles.panel}
         aria-label={teams ? t("Model teams", "模型组合榜") : t("Single models", "单模型榜")}
       >
+        <RetestNote release={release} />
         <div className={styles.controls}>
           <Difficulty run="graded" level={level} />
           <BoardFilters run="graded" language={language} expandable>

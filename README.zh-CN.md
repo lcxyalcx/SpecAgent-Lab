@@ -13,6 +13,8 @@
 
 ## News
 
+**2026-12-20** · [4 款 OpenAI 模型及其组合](public/benchmark/openai-120.csv)完成三套 120 题复测，[Luna → Sol 混合路由](https://spec-agent-lab.vercel.app/compare?run=hybrid&lang=zh&task=H004&repeat=2&team=luna-hybrid)在 [Hybrid 120](docs/zh/leaderboard.md) 上答对 348/360 次（96.67%）。
+
 **2026-12-20** · [并排回放同一道题](https://spec-agent-lab.vercel.app/compare?run=core)，逐轮看兜底有没有改对答案，多花了多少时间和费用。
 
 **2026-12-20** · [回放 Qwen 的 10 轮对话](https://spec-agent-lab.vercel.app/runs/routing-example)，查看[第 8 轮](https://spec-agent-lab.vercel.app/runs/routing-example#turn-8)的草稿为何通过复核后又被质检拦下，以及大模型重答花了多少时间和成本。
@@ -89,7 +91,7 @@ SpecAgent Lab 用八项能力标记 **102 道双语任务**。其中 **30 道核
 
 | 评测中心 | 可以验证什么 |
 | --- | --- |
-| [Graded 120 分级评测](https://spec-agent-lab.vercel.app/leaderboard?run=graded) | 浏览 120 道公开题和 66 道分歧题，查看每个模型答对了几次。组合榜按档比较首答带来的正确率、耗时与用量变化。[实测报告与复算](docs/zh/leaderboard.md) |
+| [Graded 120 分级评测](https://spec-agent-lab.vercel.app/leaderboard?run=graded) | 浏览 120 道公开题和 103 道单模型分歧题，查看每个模型答对了几次。组合榜按档比较首答带来的正确率、耗时与用量变化。[实测报告与复算](docs/zh/leaderboard.md) |
 | [单模型榜](https://spec-agent-lab.vercel.app/leaderboard) | 比较 GPT、GLM、Qwen 和 DeepSeek 的正确率。按题型或复测轮次查看分差，也可回到 [Frontier 32](https://spec-agent-lab.vercel.app/leaderboard?run=frontier) 核对公开题和答案。 |
 | [模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?board=teams) | 首答通过检查后能省多少次调用？点击组合名与兜底模型单独作答的结果对比，或查看 GLM 和 Qwen 交叉搭配的[实测报告](docs/zh/leaderboard.md)。 |
 | [能力覆盖](https://spec-agent-lab.vercel.app/suite) | 从能力定位题目，核对生效条件、可接受答案和最小对照。搜索 `holdout-01` 即可查看上面的笔记本案例。 |

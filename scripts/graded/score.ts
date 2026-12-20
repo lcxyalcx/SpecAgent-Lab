@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { type GradeRecord, type GradedRelease } from "../../src/lib/suite/graded-types";
-import { analyzeGraded } from "../../src/lib/suite/graded-analysis";
+import type { Arm, GradeRecord, GradedRelease } from "../../src/lib/suite/graded-types";
+import { analyzeExpandedGraded, analyzeGraded } from "../../src/lib/suite/graded-analysis";
 import { vendorReports, vendorTotals } from "../../src/lib/suite/vendor-comparison";
 import { vendorGrid } from "../hidden/roster";
 import { hash } from "../hidden/plan";
@@ -73,12 +73,13 @@ export function scoreDecision(
   t: Task,
   models: readonly string[],
   raw: z.infer<typeof observation>,
+  registeredId = models.join("+"),
 ): GradeRecord {
   const { task, arm, repeat, calls } = raw;
   const [draft, next] = calls;
   if (
     task !== t.id ||
-    arm !== models.join("+") ||
+    arm !== registeredId ||
     draft.model !== models[0] ||
     (next && next.model !== models[1])
   )
@@ -133,7 +134,7 @@ function compareVendors(p: Panel, records: GradeRecord[]): GradedRelease["vendor
   });
   return { all: report("all"), zh: report("zh"), en: report("en") };
 }
-export function scorePanel(p: Panel, raw: unknown) {
+export function scoreRecording(p: Panel, raw: unknown) {
   const data = recording.parse(raw);
   if (data.datasetHash !== p.datasetHash) throw Error("Unexpected release fingerprint");
   const tasks = new Map(p.tasks.map((t) => [t.id, t]));
@@ -144,8 +145,18 @@ export function scorePanel(p: Panel, raw: unknown) {
     if (!t || !a) throw Error("Unexpected task or arm");
     return scoreDecision(t, a.models, d);
   });
+  return { data, records };
+}
+
+export function reportPanel(
+  p: Panel,
+  data: Omit<z.infer<typeof recording>, "version"> & { version: string },
+  records: GradeRecord[],
+  supplement: Arm[] = [],
+) {
+  const arms = [...p.arms, ...supplement];
   const result: GradedRelease = {
-    version,
+    version: data.version,
     createdAt: data.createdAt,
     datasetHash: p.datasetHash,
     recordHash: hash(data),
@@ -153,13 +164,15 @@ export function scorePanel(p: Panel, raw: unknown) {
     calls: data.decisions.reduce((n, d) => n + d.calls.length, 0),
     tokens: records.reduce((n, d) => n + d.tokens, 0),
     repeats: batch.repeats,
-    reports: analyzeGraded(records, p.arms),
+    reports: supplement.length
+      ? analyzeExpandedGraded(records, p.arms, supplement)
+      : analyzeGraded(records, p.arms),
     vendor: compareVendors(p, records),
   };
-  const singles = p.arms.filter((a) => a.models.length === 1);
+  const singles = arms.filter((a) => a.models.length === 1);
   const items = Object.fromEntries(
     p.tasks.map((t) => {
-      const hits = Object.fromEntries(p.arms.map((a) => [a.id, 0]));
+      const hits = Object.fromEntries(arms.map((a) => [a.id, 0]));
       return [t.id, { hits, mixed: false }];
     }),
   );
@@ -169,4 +182,9 @@ export function scorePanel(p: Panel, raw: unknown) {
     item.mixed = passes > 0 && passes < singles.length;
   }
   return { result, detail: { datasetHash: p.datasetHash, recordHash: result.recordHash, items } };
+}
+
+export function scorePanel(p: Panel, raw: unknown) {
+  const { data, records } = scoreRecording(p, raw);
+  return reportPanel(p, data, records);
 }

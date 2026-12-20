@@ -123,9 +123,10 @@ export function check(
   t: Pick<Task, "level" | "items" | "after" | "fees">,
   arm: RouteArm,
   c: Choice,
+  capacityPair: readonly [string, string] = [air, max],
 ): { next?: string; reason: Reason } {
   const next =
-    arm.kind === "v1" ? arm.models[1] : arm.kind === "v2" && c.model === air ? max : undefined;
+    arm.kind === "v1" ? arm.models[1] : arm.kind === "v2" && c.model === capacityPair[0] ? capacityPair[1] : undefined;
   if (!next) return { reason: "terminal" };
   if (c.finish !== "stop") return { next, reason: "unfinished" };
   if (c.answer === "NONE") {
@@ -139,7 +140,7 @@ export function check(
   }
   if (!c.answer || !keep(t, c.answer)) return { next, reason: "invalid" };
   if (arm.kind === "v2") {
-    if (t.level !== "L1") throw Error("Unexpected AirX path");
+    if (t.level !== "L1") throw Error("Unexpected capacity check");
     const chosen = t.items.find((x) => x.id === c.answer)!;
     // Stop at the first counterexample. Never select or pass an alternative to the fallback.
     for (const item of t.items) {

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { replayHref } from "@/lib/replay/links";
 import { ChevronLeft, ChevronRight, Download, BookOpen } from "lucide-react";
 import type { Grade, Language } from "@/lib/suite/graded-types";
-import release from "../../../public/benchmark/graded.json";
+import release from "../../../public/benchmark/graded-expanded.json";
 import { useLocale } from "@/components/locale";
 import { grades } from "./difficulty";
 import type { RoutingRun } from "./board-controls";
@@ -55,7 +55,7 @@ type BrowserProps = {
 };
 async function loadItems(signal: AbortSignal, source: TaskSource): Promise<Item[]> {
   const [tasks, scores] = await Promise.all(
-    ["tasks", "items"].map(async (kind) => {
+    ["tasks", "expanded-items"].map(async (kind) => {
       const response = await fetch("/benchmark/" + source.run + "-" + kind + ".json", { signal });
       if (!response.ok) throw Error("Task download failed");
       const file = await response.json();
@@ -264,7 +264,18 @@ function TaskDetails({ task, teams, source }: { task: Item; teams: boolean; sour
         <div className={css.hits}>
           {models.map(({ id, name }) => (
             <div key={id}>
-              <span>{name}</span>
+              <Link
+                className={styles.compare}
+                prefetch={false}
+                href={replayHref({
+                  run: source.run,
+                  task: task.id,
+                  lang: task.lang,
+                  ...(teams ? { team: id } : { single: id }),
+                })}
+              >
+                {name} ↗
+              </Link>
               <b>
                 {task.hits[id]} / {source.repeats}
               </b>
@@ -320,18 +331,16 @@ export function GradedTasks(props: BrowserProps) {
         <DialogDescription>
           {props.source?.run === "hybrid"
             ? t(
-                "These orders are separate from Graded 120 and Route 120. A disagreement means some of the four original-input models passed at least two of three trials and others did not.",
-                "本批题与 Graded 120、Route 120 独立。四款单模型用原文各答三次，答对至少两次算通过。分歧题指有的模型通过、有的未通过。",
+                "These orders are separate from Graded 120 and Route 120. ",
+                "本批题与 Graded 120、Route 120 独立。",
               )
             : props.source?.run === "adaptive"
-              ? t(
-                  "These orders are separate from Graded 120. Disagreements use the four single models with the original input, with two correct answers out of three required to pass.",
-                  "本批题目与 Graded 120 独立。分歧题只比较使用原始输入的四款单模型，每题三次答对至少两次算通过。",
-                )
-              : t(
-                  "A disagreement means some single models answered correctly at least twice in three runs and others did not.",
-                  "同一题三次作答中至少答对两次算通过。分歧题指四个单模型中有的通过、有的未通过。",
-                )}
+              ? t("These orders are separate from Graded 120. ", "本批题与 Graded 120 独立。")
+              : null}
+          {t(
+            "A disagreement means some single models passed at least two of three trials with full input and others did not.",
+            "分歧题比较所有使用原文的单模型。三次中答对至少两次算通过，部分模型通过、部分未通过即有分歧。",
+          )}
         </DialogDescription>
         <Browser {...props} />
         <div className={styles.links}>

@@ -36,11 +36,22 @@ export type GradeRow = {
 export type GradeReport = {
   n: number; // unique tasks
   noSolution: number; // unique tasks
-  mixed: number; // tasks with both a pass and a miss across the four single models (majority vote per model)
+  mixed: number; // tasks where the single models disagree (majority vote per model)
   rows: GradeRow[];
 };
 export type GradeReports = Record<Language | "all", Record<Grade | "all", GradeReport>>;
 export type GradedRelease = {
+  roster?: Arm[];
+  openai?: {
+    createdAt: string;
+    decisions: number;
+    calls: number;
+    interruptions: number;
+    tokens: number;
+    totalUsd: number;
+    recordHash: string;
+    arms: string[];
+  };
   version: string;
   createdAt: string;
   datasetHash: string;

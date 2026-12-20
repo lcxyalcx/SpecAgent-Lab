@@ -65,7 +65,7 @@ export type Event =
   | { key: string; attempt: number; status: number };
 export const cost = (model: CurrentModel, input: number, output: number) =>
   (prices[model].input * input + prices[model].output * output) / 1e6;
-export const keyFor = (r: number, t: Task, arm: string, stage: number) =>
+export const keyFor = (r: number, t: Pick<Task, "id">, arm: string, stage: number) =>
   [r, t.id, arm, stage].join("/");
 export function ledger(datasetHash: string, file = journal) {
   const completed = new Map<string, Result>();

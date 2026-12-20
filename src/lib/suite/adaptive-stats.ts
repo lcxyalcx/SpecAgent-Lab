@@ -56,8 +56,10 @@ function panel(records: RouteRecord[], arms: RouteArm[], hybrid: boolean) {
       arm.models.some((m) => !m.trim()) ||
       new Set(arm.models).size !== arm.models.length ||
       (arm.kind === "single" && arm.models.length !== 1) ||
+      (arm.kind === "mixed" && arm.id !== "mixed") ||
+      (arm.kind === "hybrid" && arm.id !== "hybrid" && arm.id !== "luna-hybrid") ||
       ((arm.kind === "mixed" || arm.kind === "hybrid") &&
-        (arm.id !== arm.kind || arm.compact || arm.models.length !== 2))
+        (arm.compact || arm.models.length !== 2))
     )
       throw Error("Invalid route arm");
   }

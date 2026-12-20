@@ -2,6 +2,33 @@
 
 [简体中文](README.zh-CN.md) · [Project home](../../README.md) · [Recorded comparison](../../docs/core-30.md)
 
+## OpenAI retest on the three public 120-task sets
+
+[Per-configuration CSV](openai-120.csv) · [Findings](../../docs/leaderboard.md) · [Dispatch and pricing](../../scripts/hybrid/openai-plan.ts)
+
+The original files and task IDs stay fixed. The OpenAI runs took place after publication. Each configuration makes three fresh decisions on each order. The last request is scored by exact match. L1, L2 and L3 have 40 orders each, split equally between Chinese and English. GPT-6 Luna, GPT-6.1 Terra, GPT-6.2 Sol and GPT-6.3 Astra use the official Chat Completions endpoint, low reasoning effort, 1,536 completion tokens at most and 24 concurrent jobs. Each new policy starts from an independent call. The model receives only the prompt derived from the order.
+
+| Release | OpenAI calls by decision | Combined boards | Per-task counts |
+| --- | --- | --- | --- |
+| Graded 120 | [Records](graded-openai-observations.json) | [Summary](graded-expanded.json) | [Counts](graded-expanded-items.json) |
+| Route 120 | [Records](adaptive-openai-observations.json) | [Summary](adaptive-expanded.json) | [Counts](adaptive-expanded-items.json) |
+| Hybrid 120 | [Records](hybrid-openai-observations.json) | [Summary](hybrid-expanded.json) | [Counts](hybrid-expanded-items.json) |
+
+Each `*-expanded-observations.json` combines the original and the new records. The original task hash identifies the source release. The supplement also binds its roster, model settings and prices through `protocolHash`. The combined `recordHash` covers all observations. A blank or invalid choice is published as null. No raw API response or request ID is published.
+
+The CSV reports total time and [standard uncached API cost](https://developers.openai.com/api/docs/pricing) for all calls. The check and fallback columns are components of those totals. Per-decision overhead averages over all 360 decisions. A correction is a failed first answer followed by a correct retry. An overturned answer is the reverse. The two API providers were tested separately. Use within-batch comparisons to assess latency.
+
+Verify the release offline from the repository root using Node 24 and the locked dependencies.
+
+```sh
+corepack pnpm suite:graded-expand
+corepack pnpm suite:route-expand
+corepack pnpm suite:hybrid-expand
+corepack pnpm suite:openai-120-report
+```
+
+For a **paid replication** in a separate checkout, run `corepack pnpm suite:openai-120` with a process-scoped `OPENAI_API_KEY` or the hidden prompt. It resumes from private journals under `.specagent-lab`. The collector reserves the maximum output and a conservative input allowance per request. The three local limits are $4.50 for Hybrid, $6 for Graded and $9 for Route. Interrupted requests without known charges can consume the reserve. Hybrid collects the six primary configurations before the two Astra configurations. Run `corepack pnpm suite:openai-120-export` and add `--write` to each verification command above to replace the copies in that checkout.
+
 ## Hybrid 120 · Mixed inputs and L3 checks
 
 [Protocol](../../docs/hybrid-120-protocol.md) · [Results](../../docs/leaderboard.md) · [Check and fallback costs](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-routes)

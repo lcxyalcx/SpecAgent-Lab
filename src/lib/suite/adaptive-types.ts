@@ -64,6 +64,16 @@ export type RouteReport = { n: number; rows: RouteRow[]; pairs: RouteContrast[] 
 export type RouteReports = Record<Language | "all", Record<Grade | "all", RouteReport>>;
 export type Price = { input: number; output: number; url: string };
 export type RouteRelease = {
+  openai?: {
+    createdAt: string;
+    decisions: number;
+    calls: number;
+    interruptions: number;
+    tokens: number;
+    totalUsd: number;
+    recordHash: string;
+    arms: string[];
+  };
   version: string;
   createdAt: string;
   datasetHash: string;

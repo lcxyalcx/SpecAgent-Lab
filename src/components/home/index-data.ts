@@ -1,8 +1,8 @@
 import "server-only";
 import frontier from "../../../public/benchmark/hidden.json";
-import graded from "../../../public/benchmark/graded.json";
-import hybrid from "../../../public/benchmark/hybrid.json";
-import route from "../../../public/benchmark/adaptive.json";
+import graded from "../../../public/benchmark/graded-expanded.json";
+import hybrid from "../../../public/benchmark/hybrid-expanded.json";
+import route from "../../../public/benchmark/adaptive-expanded.json";
 
 type Row = {
   id: string;
@@ -19,7 +19,7 @@ type Row = {
 function series(
   label: string,
   run: string,
-  release: { createdAt: string; repeats: number },
+  release: { createdAt: string; repeats: number; openai?: { createdAt: string } },
   data: { n: number; rows: Row[] },
   third: "cost" | "stable" | "tokens",
 ) {
@@ -28,6 +28,7 @@ function series(
     run,
     third,
     date: release.createdAt.slice(0, 10),
+    openaiDate: release.openai?.createdAt.slice(0, 10),
     n: data.n,
     repeats: release.repeats,
     rows: data.rows.map((r) => ({
