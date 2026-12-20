@@ -16,7 +16,7 @@ export function Trajectory({
   const { t } = useLocale();
   const frontier = !!rows[0].frontier;
   const turns = frontier
-    ? ["T4", "T7", "T10", t("Edit", "改题")]
+    ? ["T4", "T7", "T10", t("Edit", "对照题")]
     : Array.from({ length: 10 }, (_, i) => "T" + (i + 1));
   const turnName = (i: number) => {
     const n = turns[i];
@@ -34,14 +34,14 @@ export function Trajectory({
             {frontier
               ? t("Frontier 32 · Pass rate by turn", "Frontier 32 · 逐轮通过率")
               : rows[0].live
-                ? t("Core 30 · Accuracy over ten turns", "原主测 · 逐轮通过率")
+                ? t("Core 30 · Accuracy over ten turns", "基础题 · 逐轮通过率")
                 : t("Accuracy over ten turns", "逐轮通过率")}
           </h2>
           <p>
             {frontier
               ? t(
                   "32 tasks at each point. Turn 10 and the edit are shown separately. Select a point or toggle a line in the legend.",
-                  "每个测点 32 题。第十轮和改题分别显示。选择测点查看数值，点击图例可显示或隐藏曲线。",
+                  "每个数据点汇总 32 道题，第 10 轮与对照题分别统计。选择数据点查看数值，点击图例显示或隐藏曲线。",
                 )
               : t(
                   "30 tasks per turn. Select a turn to inspect the scores. Toggle lines in the legend.",

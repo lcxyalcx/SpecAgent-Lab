@@ -798,6 +798,10 @@
   opacity: 0.56;
   transition: transform 0.18s;
 }
+.model b:lang(zh) {
+  word-break: keep-all;
+  text-wrap: balance;
+}
 .model:hover svg {
   transform: translateX(3px);
 }

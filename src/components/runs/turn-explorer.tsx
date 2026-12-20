@@ -329,13 +329,13 @@ function Conversation({
             {t("Context", "上下文")}
             <span>
               {ctx.compressionRatio != null &&
-                t("Retained ", "保留 ") + Math.round(ctx.compressionRatio * 100) + "%"}
+                t("Retained ", "长度相当于完整历史的 ") + Math.round(ctx.compressionRatio * 100) + "%"}
             </span>
             <ChevronDown size={14} />
           </summary>
           <p>
             {ctx.strategy === "working_memory"
-              ? t("Working memory", "工作记忆")
+              ? t("Working memory", "上下文长度按工作记忆和近期对话的字符数之和计算。")
               : ctx.strategy === "full_history"
                 ? t("Full history", "完整历史")
                 : ctx.strategy}

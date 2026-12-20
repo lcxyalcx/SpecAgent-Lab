@@ -27,14 +27,14 @@ function FrontierRules({ scoring }: { scoring: Scoring }) {
         <b>{t("Ability score · 100 points", "能力分 · 满分 100 分")}</b>
         {t(
           `Turn 4 counts for ${Math.round(overall * 100)}%, turn 7 for ${Math.round(advanced * 100)}% and joint pass for ${Math.round(paired * 100)}%. Joint pass requires correct answers both before and after a single change at turn 10. We use the same weights for all 32 tasks and for each category’s four tasks.`,
-          `第 4 轮通过率占 ${Math.round(overall * 100)}%，第 7 轮占 ${Math.round(advanced * 100)}%，末轮双过占 ${Math.round(paired * 100)}%。第 10 轮之后只改一个条件，两次都答对才算双过。共 32 题，每个品类 4 题，权重相同。`,
+          `第 4 轮通过率占 ${Math.round(overall * 100)}%，第 7 轮占 ${Math.round(advanced * 100)}%，末轮两题均对的比例占 ${Math.round(paired * 100)}%。每题改动第 10 轮的一项要求，让模型再答一次。修改前后都答对才算这组通过。共 32 题，每个品类 4 题，权重相同。`,
         )}
       </p>
       <p>
         <b>{t("Cross-store orders", "跨店组合采购")}</b>
         {t(
           "Select one item per group. Apply each store’s discount and fee once. Check the total price, combined load, latest arrival, store limits and compatibility. Return the best feasible bundle under the current priority, using its letters in group order, or NONE if no bundle qualifies.",
-          "每组商品选一件，按店铺分别计算满减和费用。先核对总价、载荷、送达时间、店铺和兼容性，再按用户最新的偏好选出最佳组合。按组号依次写出所选商品的字母，无解时答 NONE。",
+          "每组各选一件商品。各店分别计算满减和费用，总载荷取各项之和，整套到货时间以最晚到货的商品为准。按用户最新偏好选出满足全部条件的最佳组合，按组号顺序写出选项字母。无解时答 NONE。",
         )}
       </p>
       <p>
@@ -43,14 +43,14 @@ function FrontierRules({ scoring }: { scoring: Scoring }) {
         </b>
         {t(
           "Luna answers first. At turn 4 we keep any correctly formed bundle code, even if the bundle fails a constraint. NONE or a malformed code triggers the second model. At turn 7, turn 10 and the edit, the second model always answers independently. Only the original input is passed on. We grade the last answer and count truncation as a failure.",
-          "Luna 先答。第 4 轮只核对组合码，若在目录中就保留，即使不符合采购条件。返回 NONE 或无效组合码时才交给第二个模型。第 7 轮、第 10 轮和改题都由第二个模型根据原题独立重答。只评最终答案，截断算错。",
+          "Luna 先答。第 4 轮只检查组合码格式，不核对采购条件。返回 NONE 或组合码无效时，第二个模型才会重答。第 7 轮、第 10 轮和修改后的题目都由第二个模型独立重答。它只能看到题目，看不到首答。只评最终答案，截断算错。",
         )}
       </p>
       <p>
-        <b>{t("Raw pass rate and efficiency", "原始通过率与效率")}</b>
+        <b>{t("Raw pass rate and efficiency", "等权通过率与效率")}</b>
         {t(
           `The raw pass rate counts all 128 decisions equally. Timing and cost always cover those 128 decisions. We use low reasoning effort, a ${frontierHeader.shape.maxTokens.value}-token completion limit including reasoning and up to 24 concurrent decisions. Times include all sequential calls and the network. Costs use standard API rates for all tokens without cache discounts. Neither affects the score.`,
-          `原始通过率、耗时和费用均统计全部 128 轮，每轮权重相同。推理强度为 low，输出上限为 ${frontierHeader.shape.maxTokens.value} token（含推理），最多同时处理 24 轮。耗时含网络延迟和全部串行调用。费用按标准单价估算，不计缓存折扣。耗时和费用不影响得分。`,
+          `等权通过率、耗时和费用均统计全部 128 轮，每轮权重相同。推理强度设为低，输出上限为 ${frontierHeader.shape.maxTokens.value} token（含推理），最多同时处理 24 轮。耗时含网络延迟和全部串行调用。费用按标准单价估算，不计缓存折扣。耗时和费用不影响得分。`,
         )}
       </p>
     </>
@@ -94,36 +94,36 @@ export function Rules({
                     <b>{t("Ability score · 100 points", "能力分 · 满分 100 分")}</b>
                     {t(
                       `We multiply the three pass rates by their weights and sum the points. Your current weights are ${Math.round(overall * 100)}% Core, ${Math.round(advanced * 100)}% Advanced and ${Math.round(paired * 100)}% Joint pass. Categories use the same weights. Cost and speed carry no points.`,
-                      `三项通过率按权重折算为分数后相加。当前原主测占 ${Math.round(overall * 100)}%，进阶占 ${Math.round(advanced * 100)}%，进阶双过占 ${Math.round(paired * 100)}%。各品类沿用同一权重。耗时、费用不计入能力分。`,
+                      `能力分按三项通过率加权计算。基础题占 ${Math.round(overall * 100)}%，进阶题占 ${Math.round(advanced * 100)}%，进阶题修改前后都答对的比例占 ${Math.round(paired * 100)}%。各品类沿用同一权重。耗时、费用不计入能力分。`,
                     )}
                   </p>
                   <p>
                     <b>{t("Challenge 30 · Volume orders", "进阶题 · 30 道批量采购任务")}</b>
                     {t(
                       "Each bulk order uses a single product. Models check tags, stock, discounts, shipping and delivery before choosing the cheapest or fastest eligible offer, or NONE. The advanced score covers 90 answers at turns 3, 5 and 8. Joint pass counts how often both answers are correct before and after an edit to turn 10, across 30 pairs.",
-                      "整单只选一款商品。核对标签、库存和送达时限，按总货款计算一次满减，再加运费。根据用户要求，从符合条件的商品中选价格最低或到货最快的款式，无解时答 NONE。进阶通过率统计第 3、5、8 轮，共 90 轮。进阶双过统计第十轮及其改题均正确的比例，共 30 对。",
+                      "整单只选一款商品。核对标签、库存和送达时限，按总货款计算一次满减，再加运费。根据用户要求，从符合条件的商品中选价格最低或到货最快的款式，无解时答 NONE。进阶通过率统计第 3、5、8 轮，共 90 轮。每题另设一道对照题，只改动第 10 轮的一项要求。统计修改前后都答对的比例，共 30 对。",
                     )}
                   </p>
                 </>
               )}
               <p>
                 {!legacy && (
-                  <b>{t("Core 30 · Single-item orders", "原主测 · 30 道单件购物任务")}</b>
+                  <b>{t("Core 30 · Single-item orders", "基础题 · 30 道单件选购题")}</b>
                 )}
                 {t(
                   "Every model sees the same user history and full category catalog. An answer passes if it gives one eligible SKU or, when nothing matches, NONE. We rank languages, single models, teams and legacy runs separately.",
-                  "模型看到相同的用户历史和完整品类目录。答出任一满足全部要求的商品编号即可通过，无解时只能答 NONE。中英文题、单模型、模型组合与历史批次分别排名。",
+                  "各模型收到相同的逐轮要求和该品类的完整商品表。答出任一满足全部要求的商品编号即可通过，无解时只能答 NONE。中英文题、单模型、模型组合与历史批次分别排名。",
                 )}
               </p>
               <p>
                 {legacy
                   ? t(
                       "Overall covers 300 main turns. Joint pass counts how often both turn ten and the edited task pass, across 30 pairs.",
-                      "主测通过率基于 300 个回合。每题第十轮后只改一个条件，单独统计 30 对题中第十轮和改题都答对的比例。",
+                      "基础题共 300 轮。每题另设一道对照题，只改动第 10 轮的一项要求。单独统计 30 对题中修改前后都答对的比例。",
                     )
                   : t(
                       "Core covers 300 main turns. We also change one requirement after turn ten in each task. Core joint pass is reported separately and does not enter the score.",
-                      "原主测通过率基于 300 个回合。每题第十轮后只改一个条件，原对照双过率单独统计，不计入能力分。",
+                      "基础题通过率按全部 300 轮计算。每题另设一道对照题，只改动第 10 轮的一项要求。修改前后都答对的比例单独统计，不计入能力分。",
                     )}
               </p>
               {legacy && (
@@ -139,7 +139,7 @@ export function Rules({
                   <p>
                     {t(
                       `All four models use low reasoning effort and a ${cap}-token completion limit including reasoning. We ran up to 16 independent decisions concurrently on Core and 22 on Challenge.`,
-                      `四款模型的推理强度均为 low，输出上限为 ${cap} token，含推理用量。原主测最多并发 16 个独立决策，进阶题最多并发 22 个。`,
+                      `四款模型的推理强度均设为低，输出上限为 ${cap} token，含推理用量。基础题最多并发 16 个独立决策，进阶题最多并发 22 个。`,
                     )}
                   </p>
                   <p>
@@ -148,14 +148,14 @@ export function Rules({
                     </b>
                     {t(
                       "Single models answer once. In a team, Luna answers first. The second model answers independently from turn six onward, including the edit, or earlier if Luna returns anything other than a catalog SKU, including NONE. It sees the original input only. Routing never uses the answer key. We grade the last response and count truncated answers as failures.",
-                      "单模型每轮独立回答一次。组合中 Luna 先答。第 6 轮起（含改题），以及前五轮未输出目录内商品编号时（含 NONE），第二个模型只看原始输入，独立重答一次。切换不使用金标，以最后一次回答评分，最终回答被截断计为失败。",
+                      "单模型每轮独立回答一次。组合由 Luna 先答。前五轮中，首答为 NONE 或商品编号无效时，第二个模型才会重答。从第 6 轮起，第二个模型每轮都要重答，包括修改后的题目。重答时只能看到题目，路由也不会读取参考答案。只评最终答案，截断算错。",
                     )}
                   </p>
                   <p>
                     <b>{t("Time and cost", "耗时与费用")}</b>
                     {t(
                       `The current selection covers ${scoring.decisions} turns. We count all 300 Core main turns when Core has weight and all 150 Challenge turns when either advanced measure has weight. Times include the network, routing and sequential calls. Escalation counts turns with a second call. Estimated USD per 1,000 turns uses all measured tokens at standard rates without cache discounts. Actual charges may differ.`,
-                      `当前统计 ${scoring.decisions} 轮。主测权重高于 0 时，计入全部 300 轮主测。任一进阶项权重高于 0 时，计入全部 150 轮进阶题。耗时包含网络、路由和串行调用。升级率表示调用第二个模型的回合占比。以全部调用的实测 token 数按标准单价估算每千轮费用，不计缓存折扣，实际账单可能不同。`,
+                      `当前统计 ${scoring.decisions} 轮。基础题权重高于 0 时，计入全部 300 轮基础题。任一进阶项权重高于 0 时，计入全部 150 轮进阶题。耗时包含网络、路由和串行调用。兜底率指调用第二个模型的轮次占比。以全部调用的实测 token 数按标准单价估算每千轮费用，不计缓存折扣，实际账单可能不同。`,
                     )}
                   </p>
                 </>
@@ -217,17 +217,17 @@ export function Rules({
                   {t("Frontier inputs", "跨店采购输入")} <Download size={14} />
                 </a>
                 <a download href={"/benchmark/frontier-gold-" + language + ".jsonl"}>
-                  {t("Frontier answers", "跨店采购金标")} <Download size={14} />
+                  {t("Frontier answers", "跨店采购参考答案")} <Download size={14} />
                 </a>
               </>
             ) : (
               <>
                 <a download href={"/benchmark/inputs-" + language + ".jsonl"}>
-                  {legacy ? t("Inputs", "模型输入") : t("Core inputs", "原主测输入")}{" "}
+                  {legacy ? t("Inputs", "模型输入") : t("Core inputs", "基础题输入")}{" "}
                   <Download size={14} />
                 </a>
                 <a download href={"/benchmark/gold-" + language + ".jsonl"}>
-                  {legacy ? t("Answer keys", "验收金标") : t("Core answers", "原主测金标")}{" "}
+                  {legacy ? t("Answer keys", "参考答案") : t("Core answers", "基础题参考答案")}{" "}
                   <Download size={14} />
                 </a>
                 {!legacy && (
@@ -236,7 +236,7 @@ export function Rules({
                       {t("Challenge inputs", "进阶输入")} <Download size={14} />
                     </a>
                     <a download href={"/benchmark/challenge-gold-" + language + ".jsonl"}>
-                      {t("Challenge answers", "进阶金标")} <Download size={14} />
+                      {t("Challenge answers", "进阶题参考答案")} <Download size={14} />
                     </a>
                   </>
                 )}
@@ -264,7 +264,7 @@ function Comparison({ row, reference }: { row: LeaderRow; reference: LeaderRow }
       lower: false,
     },
     {
-      name: row.frontier ? t("Raw pass rate", "原始通过率") : t("Core pass rate", "原主测通过率"),
+      name: row.frontier ? t("Raw pass rate", "等权通过率") : t("Core pass rate", "基础题通过率"),
       value: Number(((row.overall - reference.overall) * 100).toFixed(1)),
       format: (v: number) => v.toFixed(1) + t(" pp", " 个百分点"),
       lower: false,
@@ -287,7 +287,7 @@ function Comparison({ row, reference }: { row: LeaderRow; reference: LeaderRow }
       <h3>
         {t("Team vs. ", "对比 ")}
         {reference.live.label}
-        {t(" alone · Same weights", " 单独运行 · 同权重")}
+        {t(" alone · Same weights", " 单独作答的结果（相同权重）")}
       </h3>
       <dl className={styles.stats}>
         {deltas.map(({ name, value, format, lower }) => (
@@ -322,26 +322,26 @@ export function Model({
   const { t } = useLocale();
   const stats = row.frontier
     ? [
-        [t("Raw pass rate", "原始通过率"), display(row.frontier.raw, "raw")],
+        [t("Raw pass rate", "等权通过率"), display(row.frontier.raw, "raw")],
         [t("Turn 10", "第 10 轮"), display(row.frontier.t10, "t10")],
-        [t("Edit", "改题"), display(row.frontier.contrast, "contrast")],
-        [t("Match", "有解选对"), display(row.solvable, "solvable")],
-        [t("No match", "无解拒荐"), display(row.abstain, "abstain")],
-        [t("Calls/turn", "每轮调用"), display(row.live!.calls, "calls")],
+        [t("Edit", "修改后"), display(row.frontier.contrast, "contrast")],
+        [t("Match", "有解时选对"), display(row.solvable, "solvable")],
+        [t("No match", "无解时答对"), display(row.abstain, "abstain")],
+        [t("Calls/turn", "平均每轮调用次数"), display(row.live!.calls, "calls")],
       ]
     : [
         [
-          row.live ? t("Core", "原主测") : t("Overall", "主测通过率"),
+          row.live ? t("Core", "基础题") : t("Overall", "基础题通过率"),
           display(row.overall, "overall"),
         ],
         [t("T1–5", "前五轮"), display(row.early, "early")],
         [t("T6–10", "后五轮"), display(row.late, "late")],
         [
-          row.live ? t("Core joint", "原对照双过") : t("Joint pass", "对照双过"),
+          row.live ? t("Core joint", "两题均对") : t("Joint pass", "两题均对"),
           display(row.joint, "joint"),
         ],
-        [t("Match", "有解选对"), display(row.solvable, "solvable")],
-        [t("No match", "无解拒荐"), display(row.abstain, "abstain")],
+        [t("Match", "有解时选对"), display(row.solvable, "solvable")],
+        [t("No match", "无解时答对"), display(row.abstain, "abstain")],
       ];
   return (
     <Dialog>
@@ -371,7 +371,7 @@ export function Model({
           <h3 className="-mb-2 font-semibold">
             {row.frontier
               ? t("All 128 decisions", "全部 128 轮决策")
-              : t("Core 30 diagnostics", "原主测分项")}
+              : t("Core 30 diagnostics", "基础题分项")}
           </h3>
         )}
         <dl className={styles.stats}>
@@ -403,12 +403,12 @@ export function Model({
         {row.frontier ? (
           <p>
             {t("Correct answers", "答对")} {Math.round(row.frontier.raw * 128)}/128 ·{" "}
-            {t("Jointly correct pairs", "末轮双过")} {Math.round(row.frontier.paired * 32)}/32
+            {t("Jointly correct pairs", "末轮两题均对")} {Math.round(row.frontier.paired * 32)}/32
           </p>
         ) : (
           <p>
-            {t("Core turns passed", "原主测答对")} {Math.round(row.overall * 300)}/300 ·{" "}
-            {t("Core pairs passed", "原对照双过")} {Math.round(row.joint * 30)}/30
+            {t("Core turns passed", "基础题答对")} {Math.round(row.overall * 300)}/300 ·{" "}
+            {t("Core pairs passed", "两题均对")} {Math.round(row.joint * 30)}/30
           </p>
         )}
         <p className="text-xs text-stone-600">
@@ -435,7 +435,7 @@ export function Model({
             {row.frontier
               ? t("Frontier traces", "跨店采购记录")
               : row.live
-                ? t("Core traces", "原主测记录")
+                ? t("Core traces", "基础题记录")
                 : t("Download raw run", "下载实测记录")}
           </a>
           {row.weighted && (

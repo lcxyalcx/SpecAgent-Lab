@@ -9,6 +9,6 @@ The source is [@lobehub/icons-static-svg 1.107.0](https://www.npmjs.com/package/
 | OpenAI GPT | `openai.svg` |
 | Qwen | `qwen-color.svg` |
 | DeepSeek | `deepseek-color.svg` |
-| Zhipu GLM | `zhipu-color.svg` |
+| [Z.ai](https://lobehub.com/icons/zai) (Zhipu GLM) | `zai.svg` |
 | Kimi | `kimi-color.svg` |
 | MiniMax | `minimax-color.svg` |

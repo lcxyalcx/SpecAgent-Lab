@@ -5,7 +5,7 @@ import styles from "./leaderboard.module.css";
 const marks = [
   { match: /qwen|qwq|千问/i, label: "Qwen", file: "qwen-color" },
   { match: /deep[ -]?seek|深度求索/i, label: "DeepSeek", file: "deepseek-color" },
-  { match: /zhipu|z\.ai|glm|智谱/i, label: "Zhipu", file: "zhipu-color" },
+  { match: /zhipu|\bz[. -]?ai\b|glm|智谱/i, label: "Z.ai", file: "zai" },
   { match: /kimi|moonshot|月之暗面/i, label: "Kimi", file: "kimi-color" },
   { match: /mini[ -]?max/i, label: "MiniMax", file: "minimax-color" },
   { match: /openai|gpt|\b(luna|sol|terra|astra)\b/i, label: "OpenAI", file: "openai" },

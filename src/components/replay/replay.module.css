@@ -428,6 +428,11 @@
   line-height: 1.36;
   border-radius: 5px;
 }
+.modelSelect > span:lang(zh) {
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .modelSelect:has(select):hover {
   color: var(--link);
 }

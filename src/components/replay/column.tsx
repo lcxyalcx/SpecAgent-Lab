@@ -90,9 +90,9 @@ export function Column({ data, turn, side, locale, change, full, detail }: Props
       : first
         ? row.pass
           ? t("Both calls correct", "两次都答对")
-          : t("Correct before fallback", "首答正确，兜底改错")
+          : t("Correct before fallback", "首答正确，重答错误")
         : row.pass
-          ? t("Corrected by fallback", "兜底纠正首答")
+          ? t("Corrected by fallback", "首答错误，重答正确")
           : t("Both calls incorrect", "两次都答错");
   const verdict = row?.failed
     ? t("Failed", "调用失败")
@@ -205,7 +205,7 @@ export function Column({ data, turn, side, locale, change, full, detail }: Props
               <span data-retry={row.fallback}>
                 <CornerDownRight size={14} />
                 {row.fallback === null
-                  ? t("Fallback unknown", "兜底未知")
+                  ? t("Fallback unknown", "兜底情况未知")
                   : row.fallback
                     ? [
                         t("Incl. fallback", "含兜底"),
@@ -214,11 +214,11 @@ export function Column({ data, turn, side, locale, change, full, detail }: Props
                       ]
                         .filter(Boolean)
                         .join(" · ")
-                    : t("No fallback", "未兜底")}
+                    : t("No fallback", "未触发兜底")}
               </span>
               {row.checkMs != null && row.checkMs > 0 && (
                 <span>
-                  {t("Check", "质检")} {elapsed(row.checkMs)}
+                  {t("Check", "检查耗时")} {elapsed(row.checkMs)}
                 </span>
               )}
             </div>

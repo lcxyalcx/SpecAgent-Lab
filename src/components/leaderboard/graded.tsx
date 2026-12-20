@@ -137,7 +137,7 @@ export default function GradedLeaderboard({
     {
       id: "score",
       title: t("Accuracy", "正确率"),
-      note: t(`Correct out of ${n * repeats} decisions`, `${n * repeats} 次决策中的正确比例`),
+      note: t(`Correct out of ${n * repeats} decisions`, `${n * repeats} 次作答中答对的比例`),
     },
   ];
   if (level === "all") {
@@ -148,13 +148,13 @@ export default function GradedLeaderboard({
     columns.push(
       {
         id: "feasibleScore",
-        title: t("Feasible", "有解选对率"),
+        title: t("Feasible", "有解题正确率"),
         note: t("Accuracy when a solution exists", "只统计有解题的正确率"),
       },
       {
         id: "correctNone",
-        title: t("No match", "无解答对"),
-        note: t("Correctly answered NONE", "正确回答 NONE 的次数"),
+        title: t("No match", "无解题答对次数"),
+        note: t("Correctly answered NONE", "无解题中正确回答 NONE 的次数 / 无解题作答总次数"),
       },
       {
         id: "p95",
@@ -175,13 +175,13 @@ export default function GradedLeaderboard({
     {
       id: "mean",
       title: t("Mean (s)", "平均耗时 (秒)"),
-      note: t("Mean time per decision", "平均每次决策耗时"),
+      note: t("Mean time per decision", "每次作答的平均耗时"),
       lower: true,
     },
     {
       id: "tokens",
       title: t("Tokens", "Token 数"),
-      note: t("Mean input and output tokens per decision", "每次决策的平均输入和输出 token 总数"),
+      note: t("Mean input and output tokens per decision", "每次作答平均使用的输入和输出 token 总数"),
       lower: true,
     },
   );
@@ -276,12 +276,12 @@ export default function GradedLeaderboard({
           {teams
             ? t(
                 "The first model’s choice is kept if it meets all constraints. Otherwise the second model answers independently. Times and tokens include both calls. ",
-                "首答满足全部硬约束就直接采纳，否则由箭头右侧模型独立重答。耗时和用量计入首答与兜底。",
+                "首答选出的商品符合要求就直接采纳。若回答无解、格式有误或商品不符合要求，则由箭头右侧的模型重新作答。两次调用的耗时和用量都计入总数。",
               )
             : ""}
           {t(
             "The 95% intervals refer to accuracy. Tokens are averages per decision. Select a name for details.",
-            "95% 区间对应正确率。Token 数为每次决策的平均用量。点击模型名可查看详情。",
+            "表中区间为正确率的 95% 置信区间。Token 数按每次作答的平均用量计算。点击模型名查看详情。",
           )}
         </BoardNote>
       </section>

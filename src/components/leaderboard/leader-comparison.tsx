@@ -35,7 +35,7 @@ export function LeaderComparison({
   const components = [
     { key: "t4", label: t("Turn 4", "第 4 轮"), weight: scoring.values.overall },
     { key: "t7", label: t("Turn 7", "第 7 轮"), weight: scoring.values.advanced },
-    { key: "paired", label: t("Joint pass", "末轮双过"), weight: scoring.values.paired },
+    { key: "paired", label: t("Joint pass", "两题均对"), weight: scoring.values.paired },
   ] as const;
   return (
     <Dialog>
@@ -86,7 +86,7 @@ export function LeaderComparison({
         <p className="text-xs leading-relaxed text-stone-600">
           {t(
             "Each row shows A’s pass rate minus B’s, multiplied by the points available. A pair earns credit only if both answers pass. Small gaps may shift between runs.",
-            "每项分差等于 A 与 B 的通过率之差乘以该项满分。末轮和改题都答对才算通过。只有 32 道题，复测时小幅差距可能发生变化。",
+            "每项分差等于 A 与 B 的通过率之差乘以该项满分。对照组要求第 10 轮和对照题都答对。题集共 32 题，较小的分差可能在复测中反转。",
           )}
         </p>
         <FrontierEvidence first={first} second={second} scoring={scoring} />

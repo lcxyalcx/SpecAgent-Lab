@@ -317,7 +317,7 @@ function Profiles({ run }: { run: SuiteRun }) {
         <p>
           {t(
             "After turn 10, one requirement changes. None of the valid answers from turn 10 still qualify. Both answers must be correct for the pair to pass.",
-            "第 10 轮后只改一个条件，原来的正确答案随之失效。改动前后都答对才算双过。",
+            "对照题只改动第 10 轮的一项条件，使原来的正确答案失效。原题和对照题都答对，这组才算通过。",
           )}
         </p>
         <div className={s.scroll}>
@@ -325,10 +325,10 @@ function Profiles({ run }: { run: SuiteRun }) {
             <thead>
               <tr>
                 <th>{t("Model", "模型")}</th>
-                <th>{t("Both pass", "双过")}</th>
+                <th>{t("Both pass", "两题均对")}</th>
                 <th>{t("Pass → fail", "对 → 错")}</th>
                 <th>{t("Fail → pass", "错 → 对")}</th>
-                <th>{t("Both fail", "双错")}</th>
+                <th>{t("Both fail", "两题均错")}</th>
                 <th>{t("Turn 10 missing", "缺第 10 轮")}</th>
               </tr>
             </thead>
@@ -462,7 +462,7 @@ function Frontier({ run }: { run: SuiteRun }) {
   return (
     <section className={s.panel}>
       <div className={s.header}>
-        <h2>{t("Pareto frontier", "Pareto 前沿")}</h2>
+        <h2>{t("Pareto frontier", "帕累托前沿")}</h2>
         {points.length > 0 && (
           <div className={s.pills}>
             {(["cost", "latency"] as const).map((key) => (
@@ -481,7 +481,7 @@ function Frontier({ run }: { run: SuiteRun }) {
       <p>
         {t(
           "Green points mark the frontier across pass rate, time and relative cost.",
-          "绿色表示通过率、耗时和相对成本三项指标的 Pareto 前沿。",
+          "绿点标出前沿策略。与任一绿点相比，其他策略若在通过率、耗时和相对成本中有一项更好，就至少有一项更差。",
         )}
       </p>
       {!points.length ? (
@@ -555,7 +555,7 @@ function Frontier({ run }: { run: SuiteRun }) {
                       ? t("Large model", "大模型")
                       : p.through === 10
                         ? t("Small model", "小模型")
-                        : t("Switch after T", "第 ") + p.through + t("", " 轮后切换")}
+                        : t("Switch after T", "第 ") + p.through + t("", " 轮后改用大模型")}
                   </option>
                 ))}
               </select>
@@ -569,7 +569,7 @@ function Frontier({ run }: { run: SuiteRun }) {
                 {t("Relative cost", "相对成本")} {current.cost.toFixed(1)}
               </span>
               <b className={current.efficient ? s.good : s.dim}>
-                {current.efficient ? t("Frontier", "前沿") : t("Dominated", "被支配")}
+                {current.efficient ? t("Frontier", "位于前沿") : t("Dominated", "有更优策略")}
               </b>
             </output>
           </div>
@@ -597,9 +597,9 @@ function Frontier({ run }: { run: SuiteRun }) {
                         ? t("Large · measured", "大模型 · 实测")
                         : through === 10
                           ? t("Small · measured", "小模型 · 实测")
-                          : t("Replay · small through T", "回放 · 小模型至第 ") +
+                          : t("Replay · small through T", "回放 · 前 ") +
                             through +
-                            t("", " 轮");
+                            t("", " 轮用小模型");
                     return (
                       <tr key={through}>
                         <th scope="row">{name}</th>
@@ -617,7 +617,7 @@ function Frontier({ run }: { run: SuiteRun }) {
                         </td>
                         <td>{p95.toFixed(1)}</td>
                         <td className={efficient ? s.good : s.dim}>
-                          {efficient ? t("Frontier", "前沿") : t("Dominated", "被支配")}
+                          {efficient ? t("Frontier", "位于前沿") : t("Dominated", "有更优策略")}
                         </td>
                       </tr>
                     );
@@ -629,7 +629,7 @@ function Frontier({ run }: { run: SuiteRun }) {
           <p>
             {t(
               "Replay switches from the small model to the large model after turn T. Switching and fallback costs are excluded.",
-              "回放在第 T 轮后从小模型切到大模型，不计切换和兜底开销。",
+              "T 表示小模型作答的最后一轮。例如 T5 表示前 5 轮用小模型，其余轮次用大模型。回放按两款模型的实测记录计算，不计切换和兜底开销。",
             )}
           </p>
         </>

@@ -3,15 +3,16 @@ import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { useState, type CSSProperties } from "react";
 import { useLocale } from "@/components/locale";
 import { ModelMarks } from "@/components/leaderboard/model-marks";
+import { inputLabel } from "@/lib/suite/input-mode";
 import type { Series } from "./index-data";
 import s from "./charts.module.css";
 
 type Entry = Series["rows"][number];
 type Metric = "score" | "mean" | Series["third"];
 type Tr = ReturnType<typeof useLocale>["t"];
-function caption(row: Entry, t: Tr) {
-  const compact = row.id.endsWith("-compact");
-  const mode = compact ? t("Compact", "精简") : t("Full", "原文");
+function caption(row: Entry, t: Tr, zh: boolean) {
+  const compact = row.compact ?? false;
+  const mode = t(compact ? "Compact" : "Full", inputLabel(compact));
   const id = row.id.replace(/-compact$/, "");
   const short = (m: string) =>
     m
@@ -20,29 +21,41 @@ function caption(row: Entry, t: Tr) {
       .replace(/^Qwen3\.8-/, "")
       .replace(/^DeepSeek-V4.1-Flash-1017$/, "DS Flash");
   if (row.team) {
-    if (id === "luna-hybrid") return ["Luna", t("Hybrid", "混合质检")];
-    if (id === "hybrid") return [t("Hybrid", "混合"), t("Checked", "质检")];
-    if (id === "mixed") return [t("Mixed", "混合"), t("Input", "无质检")];
-    if (id === "gpt-adaptive" || id === "gpt-direct") {
+    const pair = row.name.split(" → ").map(short);
+    if (zh && row.compact !== undefined) {
+      if (id === "luna-hybrid") return ["Luna", "→ Sol", "混合路由"];
+      if (id === "hybrid" || id === "mixed")
+        return ["跨厂组合", "混合路由", id === "hybrid" ? "L3 复核" : "不复核"];
+      if (pair.length === 2) return [pair[0], "→ " + pair[1], "约束检查"];
       return [
-        id === "gpt-adaptive" ? t("Adaptive", "自适应") : t("By level", "按难度"),
-        compact ? t("GPT short", "GPT 精简") : t("GPT full", "GPT 原文"),
+        id.startsWith("gpt-") ? "GPT" : "跨厂组合",
+        id.endsWith("adaptive") ? "自适应" : "按难度",
+        mode,
       ];
     }
-    if (id === "adaptive") return [t("Adaptive", "自适应"), mode];
-    if (id === "direct") return [t("By level", "按难度"), mode];
-    return row.name.split(" → ").map(short);
+    if (id === "luna-hybrid") return ["Luna", "Hybrid"];
+    if (id === "hybrid") return ["Hybrid", "Checked"];
+    if (id === "mixed") return ["Mixed", "Input"];
+    if (id === "gpt-adaptive" || id === "gpt-direct")
+      return [id === "gpt-adaptive" ? "Adaptive" : "By level", compact ? "GPT short" : "GPT full"];
+    if (id === "adaptive") return ["Adaptive", mode];
+    if (id === "direct") return ["By level", mode];
+    return pair;
   }
   if (row.name.startsWith("GPT-")) {
     const [family, model] = row.name.split(" ");
+    if (zh && row.compact !== undefined) return [model, mode];
     return compact ? [model, mode] : [family, model];
   }
   if (row.name.startsWith("DeepSeek")) return ["DS V4.1", "Flash"];
-  if (row.name.includes("AirX")) return ["GLM AirX", mode];
+  if (row.name.includes("AirX"))
+    return zh && row.compact === undefined ? ["GLM-4.5", "AirX"] : ["GLM AirX", mode];
   if (row.name.includes("Flash")) return ["Qwen3.8", "Flash"];
   if (row.name.startsWith("Qwen3.7")) return ["Qwen3.7", "Max"];
   if (row.name.endsWith("27B")) return ["Qwen3.8", "27B"];
-  if (row.name.startsWith("Qwen3.8-Max")) return ["Qwen Max", mode];
+  if (row.name.startsWith("Qwen3.8-Max"))
+    return zh && row.compact === undefined ? ["Qwen3.8", "Max"] : ["Qwen Max", mode];
+  if (zh && row.compact === undefined) return row.name.split("-");
   return [short(row.name.split(" · ")[0]), mode];
 }
 function value(row: Entry, key: Metric) {
@@ -61,15 +74,16 @@ function show(v: number, k: Metric, precise = false) {
       return v.toFixed(precise ? 3 : 2) + "s";
   }
 }
-function fullLabel(r: Entry, t: Tr) {
-  if (r.team && r.id.startsWith("gpt-")) {
-    return r.name
-      .replace("Adaptive", t("Adaptive", "自适应路由"))
-      .replace("Level only", t("Level only", "仅按难度分配"))
-      .replace("Compact", t("Compact", "精简"));
+function fullLabel(r: Entry, t: Tr, zh: boolean) {
+  if (r.compact !== undefined && zh) {
+    if (!r.team) return r.name.replace(/ · Compact$/, "") + " · " + inputLabel(r.compact);
+    if (r.id === "luna-hybrid") return r.name.replace(" · Hybrid", " · 混合路由 · L3 复核");
+    if (r.name.includes("→")) return r.name + " · 约束检查";
+    return caption(r, t, zh).join(" · ") + " · " + r.marks.replaceAll(" → ", " / ");
   }
-  if (r.team && !r.name.includes("→")) return caption(r, t).join(" · ");
-  return r.name.replace("Compact", t("Compact", "精简"));
+  if (r.team && !r.id.startsWith("gpt-") && !r.name.includes("→"))
+    return caption(r, t, zh).join(" · ");
+  return r.name;
 }
 function MetricChart({
   rows,
@@ -92,7 +106,8 @@ function MetricChart({
   title: string;
   note: string;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const zh = locale === "zh";
   const ranked = rows
     .slice()
     .sort(
@@ -122,7 +137,7 @@ function MetricChart({
       >
         {ranked.map((r, i) => {
           const v = value(r, metric),
-            label = fullLabel(r, t);
+            label = fullLabel(r, t, zh);
           return (
             <button
               type="button"
@@ -164,7 +179,7 @@ function MetricChart({
                 <ModelMarks name={r.marks} />
               </span>
               <span className={s.label}>
-                {caption(r, t).map((word, k) => (
+                {caption(r, t, zh).map((word, k) => (
                   <span key={k}>{word}</span>
                 ))}
               </span>
@@ -174,10 +189,12 @@ function MetricChart({
       </div>
       {selected && (
         <div className={s.hint} role="status">
-          <strong>{fullLabel(selected, t)}</strong>
+          <strong>{fullLabel(selected, t, zh)}</strong>
           <span>
             {show(value(selected, metric), metric, true)}
-            {metric === "score" ? " · 95% " + t("CI ", "区间 ") + selected.ci.join("–") + "%" : ""}
+            {metric === "score"
+              ? " · 95% " + t("CI ", "置信区间 ") + selected.ci.join("–") + "%"
+              : ""}
           </span>
         </div>
       )}
@@ -195,11 +212,14 @@ export function IndexCharts({ releases }: { releases: Series[] }) {
   const rows = release.rows.filter((r) => r.team === teams);
   const url = "/leaderboard?run=" + key + (teams ? "&board=teams" : "");
   const charts: Record<Metric, [string, string]> = {
-    score: [t("Accuracy", "正确率"), t("Share of correct final answers", "最终答案完全正确的比例")],
+    score: [
+      t("Accuracy", "正确率"),
+      t("Share of correct final answers", "最终答案与参考答案一致的比例"),
+    ],
     mean: [
       t("Response time", "响应时间"),
       release.openaiDate
-        ? t("Mean seconds · API endpoints vary", "平均耗时（秒）· API 入口不同")
+        ? t("Mean seconds · API endpoints vary", "平均耗时（秒），含网络延迟")
         : t("Average seconds per answer", "每次作答的平均耗时"),
     ],
     cost: [t("Cost", "费用"), t("Estimated USD per 1,000 answers", "每千次作答的估算费用（美元）")],
@@ -209,7 +229,7 @@ export function IndexCharts({ releases }: { releases: Series[] }) {
     ],
     tokens: [
       t("Token usage", "Token 用量"),
-      t("Average tokens per answer", "每次作答平均消耗的 Token 数"),
+      t("Average tokens per answer", "每次作答的平均输入和输出 token 总数"),
     ],
   };
   return (
@@ -281,7 +301,7 @@ export function IndexCharts({ releases }: { releases: Series[] }) {
         <span>
           {t(
             `${release.n} tasks · ${release.repeats} runs each`,
-            `${release.n} 题 · 每题 ${release.repeats} 次`,
+            `${release.n} 题 · 每题作答 ${release.repeats} 次`,
           )}
           {rows.length > 6 ? t(" · Top 6 per metric", " · 各项前 6 名") : ""}
         </span>

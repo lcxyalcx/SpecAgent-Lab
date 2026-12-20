@@ -61,6 +61,7 @@
   text-wrap: pretty;
 }
 .copy p:lang(zh) {
+  text-wrap: balance;
   max-width: min(27em, 92%);
   line-height: 1.8;
 }

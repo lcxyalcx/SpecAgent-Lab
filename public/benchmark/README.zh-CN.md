@@ -6,17 +6,22 @@
 
 [分配置 CSV](openai-120.csv) · [对照结果](../../docs/zh/leaderboard.md) · [路由与计价代码](../../scripts/hybrid/openai-plan.ts)
 
-三套题均已公开。每套 120 题，L1、L2、L3 各 40 题，中英文各半。每种配置每题独立作答三次，按末轮答案精确匹配评分。GPT-6 Luna、GPT-6.1 Terra、GPT-6.2 Sol 和 GPT-6.3 Astra 使用官方 Chat Completions 接口，低推理强度，输出上限 1,536 token，最多并发 24 个任务。各配置独立请求首答，模型只收到由订单生成的输入。
+Graded 120、Route 120 和 Hybrid 120 的题目及答案均已公开。每套 120 题，L1、L2、L3 各 40 题，中英文各半。每种配置每题独立作答三次，按最终选择与参考答案是否完全一致计分。GPT-6 Luna、GPT-6.1 Terra、GPT-6.2 Sol 和 GPT-6.3 Astra 均使用官方 Chat Completions 接口，推理强度设为低，输出上限为 1,536 个 token，最多并发 24 个任务。每种配置单独请求首答。
 
-| 题集 | OpenAI 逐次调用 | 合并榜单 | 逐题命中 |
+三套题都只要求模型给出最后的选择。每次调用把商品表和要求一起发送，模型看不到参考答案。两种输入方式的区别在于由谁整理历次修改。
+
+- **逐轮要求**（`input`）按顺序列出用户的每次要求和修改。L1 题还会在末尾重述当前条件。
+- **最终条件**（`compactInput`）由程序合并修改，只列出仍然有效的条件。程序重新整理商品表，保留所有候选商品。L2 直接列出每件商品含运费的总价，L3 仍按店铺单列运费。
+
+| 题集 | OpenAI 调用记录 | 合并榜单 | 逐题答对次数 |
 | --- | --- | --- | --- |
 | Graded 120 | [实录](graded-openai-observations.json) | [汇总](graded-expanded.json) | [次数](graded-expanded-items.json) |
 | Route 120 | [实录](adaptive-openai-observations.json) | [汇总](adaptive-expanded.json) | [次数](adaptive-expanded-items.json) |
 | Hybrid 120 | [实录](hybrid-openai-observations.json) | [汇总](hybrid-expanded.json) | [次数](hybrid-expanded-items.json) |
 
-原始文件保留。每个 `*-expanded-observations.json` 包含首轮与补测记录。题集沿用首轮哈希，补测另用 `protocolHash` 核对模型名单、参数和单价。合并后的 `recordHash` 覆盖全部记录。无效选项清洗为 null，原始接口响应和请求 ID 不公开。
+首批数据文件保留不变。每个 `*-expanded-observations.json` 同时收录首批和补测记录。题集沿用首批的哈希值，补测用 `protocolHash` 校验模型名单、参数和单价。合并后的 `recordHash` 覆盖全部记录。无法解析为商品编号或 `NONE` 的回答记为 `null`，接口的原始响应和请求 ID 不公开。
 
-CSV 按全部调用计算耗时与[官方未缓存标准价](https://developers.openai.com/api/docs/pricing)。质检、兜底均已计入总量，平均开销以每组 360 次决策为分母。首答错误且重答正确计入 corrected，首答正确但重答错误计入 overturned。两家接口分批采集，延迟优先做同批次对照。
+CSV 的耗时包括本地处理、检查、首答和触发兜底后的重答时间。费用根据每次模型调用的实际用量和[官方未缓存标准价](https://developers.openai.com/api/docs/pricing)估算。每组按 360 次作答分摊开销，兜底费用已包含在总费用内。`corrected` 统计首答错误、重答正确的次数，`overturned` 统计首答正确、重答错误的次数。不同接口分批采集，比较耗时时优先看同一批次。
 
 使用 Node 24 和锁定的依赖，在仓库根目录离线核验。
 
@@ -27,17 +32,19 @@ corepack pnpm suite:hybrid-expand
 corepack pnpm suite:openai-120-report
 ```
 
-**重新请求会产生费用。** 在独立工作副本运行 `corepack pnpm suite:openai-120`，按隐藏提示输入密钥或设置进程级 `OPENAI_API_KEY`。采集器从本机 `.specagent-lab` 中的日志续跑，按最大输出和保守输入量逐次预留费用。Hybrid、Graded、Route 的本地上限分别为 4.50、6、9 美元。费用未知的中断请求保留预留额。Hybrid 先完成六组基础配置，再按预算加入两组 Astra 配置。完成后运行 `corepack pnpm suite:openai-120-export`，给上面四条校验命令分别追加 `--write`，即可更新副本中的结果。
+**重新请求会产生费用。** 在独立工作副本运行 `corepack pnpm suite:openai-120`，按提示输入密钥（输入时不显示字符）或设置进程级 `OPENAI_API_KEY`。采集器从本机 `.specagent-lab` 中的日志续跑，按输出上限和输入用量的保守估计为每次调用预留费用。Hybrid、Graded、Route 的本地上限分别为 4.50、6、9 美元。如果请求中断且费用未知，采集器会保留该笔预留费用。Hybrid 先完成六组基础配置，再按预算加入两组 Astra 配置。完成后运行 `corepack pnpm suite:openai-120-export`，给上面四条校验命令分别追加 `--write`，即可更新副本中的结果。
 
 ## Hybrid 120 · 混合路由与 L3 质检
 
 [评测协议](../../docs/hybrid-120-protocol.md) · [实测报告](../../docs/zh/leaderboard.md) · [质检与兜底明细](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-routes)
 
-`hybrid-120-v1` 沿用 Graded 120 的结构，120 张新商品表均与 Graded 120、Route 120 和试跑样本去重。每档中英文各 20 题，含 4 道无解题。每种配置独立作答三轮，最终答案与正确编号或 NONE 完全一致且正常结束才得分。原始对话、精简和分档混合输入分别标注。L3 的确定性检查能验证本题型的最优解，仅用来决定是否重答。重答保留原文，另附一条固定复核提示。终答未经修正。
+`hybrid-120-v1` 沿用 Graded 120 的题型，使用 120 张新商品表，均与 Graded 120、Route 120 和试跑样本不同。每档中英文各 20 题，含 4 道无解题。每种配置每题独立作答三次。回答必须正常结束，最终选择必须与参考答案完全一致，包括无解时的 `NONE`。
 
-- [题目](hybrid-tasks.json)含原始、精简及 L3 重答输入、参考答案和采集参数。在线路由仅接收原始消息。
-- [逐次记录](hybrid-observations.json)保存清洗后的选项、各阶段模型、用量、响应时间、总本地用时和其中的检查用时。无效输出为 null。
-- [逐题命中数](hybrid-items.json)和[双榜与配对区间](hybrid.json)由下列命令离线重建。报告中的每次平均开销按决策总数分摊，兜底开销已包含在总耗时和总费用中。
+混合路由在 L1 和 L3 使用逐轮要求，在 L2 使用最终条件。不复核的对照组直接采纳首答。带复核的方案只在 L3 检查首答是否为最优解，回答 `NONE` 时核对是否确实无解。首答未通过时，兜底模型收到商品表、逐轮要求和固定的复核提示，独立重答一次。程序核对重答，但不替模型改答案。
+
+- [题目](hybrid-tasks.json)包含逐轮要求、最终条件、L3 重答输入（`retryInput`）、参考答案和采集参数。路由程序只接收 `input`，按策略构造发给模型的内容。
+- [逐次记录](hybrid-observations.json)保存模型返回的选项、各次调用的模型、用量、响应时间、本地处理时间及其中的检查时间。格式无效的输出记为 `null`。
+- [逐题答对次数](hybrid-items.json)和[两份榜单及配对置信区间](hybrid.json)可用下列命令离线重建。报告按全部作答次数分摊兜底开销，总耗时和总费用已包含兜底部分。
 
 ```sh
 corepack pnpm suite:hybrid-export
@@ -51,13 +58,13 @@ git diff --exit-code -- public/benchmark
 
 [分档结果](../../docs/zh/leaderboard.md) · [冻结协议](../../docs/route-120-protocol.md) · [单模型榜](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) · [组合榜](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams)
 
-`route-120-v1` 沿用 Graded 120 的题型，使用新商品表。三个难度各 40 题，中英文各半，每档有 4 道无解题。四款模型、15 个配置各自独立作答三轮。按最终编号或正确的 NONE 精确计分。精简输入由程序根据对话计算当前条件，属于系统能力测试。四个保留原始对话的单模型条目可用于比较多轮理解能力。
+`route-120-v1` 沿用 Graded 120 的题型，更换全部商品表。每档 40 题，中英文各半，其中 4 道无解。首批四款模型共组成 15 种配置，每种配置每题独立作答三次。最终回答须与正确编号或 `NONE` 完全一致。要比较模型处理条件变更的能力，可查看四款单模型使用逐轮要求时的表现。使用最终条件时，得分同时反映模型和预处理程序的表现。
 
-- [题目与协议参数](adaptive-tasks.json)含原始对话、精简输入、参考答案、模型、采样设置和官方单价。采集时只向路由传入原始消息。
-- [逐次记录](adaptive-observations.json)含两阶段调用、首答与兜底用量、时间、清洗后的选项和中断索引。无效输出存为 null。状态 0 表示未获得可用的 HTTP 响应。
-- [逐题命中数](adaptive-items.json)和[分档统计](adaptive.json)可离线重建。每千次费用按各次调用的输入和输出分别计价，保留重试等待时间。中断未返回用量，无法计算该部分费用。
+- [题目与协议参数](adaptive-tasks.json)包含逐轮要求、最终条件、参考答案、模型名单、采样设置和官方单价。路由程序只接收 `input`。
+- [逐次记录](adaptive-observations.json)列出首答和兜底调用的用量、时间、返回的选项及中断记录。格式无效的输出记为 `null`。状态码 0 表示未获得可用的 HTTP 响应。
+- [逐题答对次数](adaptive-items.json)和[分档统计](adaptive.json)可离线重建。估算费用时，分别按每次调用的输入和输出计价。耗时包括等待重试的时间。中断请求没有返回用量，这部分费用无法估算。
 
-在仓库根目录执行以下命令即可离线复核。报告同时输出按题排除所有受中断影响样本的敏感性分析，正式排名保留全部 120 题。
+在仓库根目录执行以下命令即可离线复核。正式排名保留全部 120 题。报告还会剔除所有受中断影响的题目，另算一组结果，便于判断中断对结论的影响。
 
 ```sh
 corepack pnpm suite:route-export
@@ -71,11 +78,11 @@ git diff --exit-code -- public/benchmark
 
 [单模型榜](https://spec-agent-lab.vercel.app/leaderboard?run=graded) · [组合榜](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams) · [冻结协议](../../docs/graded-120-protocol.md) · [实测结果](../../docs/zh/leaderboard.md)
 
-每档 40 道采购题，中英文各 20 题，目录互不重复，每档 4 题无解。L1 从五件商品中选一件，第三轮重述生效条件。L2 从八件商品中选一件，跟踪六轮需求和店铺运费。L3 经过八轮修改，从两组各选一件，同店只收一次运费。每题最后一次修改都会改变正确答案。题面和答案公开，后续评测需注明模型可能接触过这些题目。
+每档 40 道采购题，中英文各 20 题，每题使用不同的商品表，每档有 4 道无解题。三档均使用逐轮要求。L1 从五件商品中选一件，题面在第三轮要求后重述当前条件。L2 从八件商品中选一件，须结合六轮要求和各店运费计算。L3 根据八轮要求从两组商品中各选一件，同店只收一次运费。每题最后一次修改都会改变正确答案。题面和答案已公开，后续复测时模型可能已接触过这些题目。
 
-- [题面](graded-tasks.json)包含商品、改动前后的条件与答案、展示用的逐轮需求（`messages`）和实际调用输入（`input`）。只向模型发送 `input`。
-- [记录](graded-observations.json)每次决策含一到两次调用。回答只保留去除首尾空白后形如商品编号的文本或 `NONE`，其余记为 null，计错。时间以毫秒计，兜底时累加两次调用。未核实单价时只报告用量。
-- [逐题命中](graded-items.json)记录每个配置三次答对几次。单模型中至少一个答对两次及以上，同时有其他模型至多答对一次，即为分歧题。[汇总](graded.json)按全部决策计分，包含组合与单模型的配对差值。
+- [题面](graded-tasks.json)包含商品表、最后一次修改前后的条件与参考答案、供网页展示的逐轮要求（`messages`）和实际发给模型的输入（`input`）。
+- [记录](graded-observations.json)中每次作答包含一到两次模型调用。回答去除首尾空白后，仅保留格式符合要求的编号或 `NONE`，其余记为 `null`，判为错误。时间以毫秒计，兜底时累加两次调用的耗时。单价未经核实时只报告用量。
+- [逐题答对次数](graded-items.json)记录每种配置在三次作答中答对几次。分析分歧时，单模型答对至少两次算通过，有模型通过也有模型未通过的题目记为分歧题。[汇总](graded.json)按全部作答计分，包含组合与单模型的配对差值。
 
 离线复算依次运行 `corepack pnpm suite:graded-export`、`corepack pnpm suite:graded-report`。如需付费重新采集，请在不含本地采集记录的独立检出目录中使用并行科技密钥，运行 `corepack pnpm suite:graded`，再运行 `corepack pnpm suite:graded-report --from-journal`。后者将更新该目录的公开记录和成绩。参数不同的批次应分别保留。
 
@@ -96,7 +103,7 @@ git diff --exit-code -- public/benchmark
 
 总榜有 12 个单模型和 9 个组合，每个配置完整作答三次。OpenAI 采用低推理强度。并行科技接口请求关闭思考，实际行为取决于模型实现。两批均请求最多 1,536 个输出 token。用量包含被替换的首答，未核实的价格记为缺失。首答触发重答的原因和回答无解的次数只发布汇总。
 
-GLM-4.5-AirX 和 Qwen3.8-Flash 分别搭配 GLM-5.2 与 Qwen3.8-Max。比较对角线的同厂组合与另外两组跨厂组合，每侧 600 次决策。按整题保留四个配置和三次复测，得到正确率、兜底率、耗时和 token 用量差值的探索性区间。[组合对照](https://spec-agent-lab.vercel.app/leaderboard?board=teams#vendor-comparison) · [原 OpenAI 批次](hidden-openai.json)
+GLM-4.5-AirX 和 Qwen3.8-Flash 分别搭配 GLM-5.2 与 Qwen3.8-Max。同厂、跨厂各两种组合，每组共 600 次作答。按整题保留四个配置和三次复测，得到正确率、兜底率、耗时和 token 用量差值的探索性区间。[组合对照](https://spec-agent-lab.vercel.app/leaderboard?board=teams#vendor-comparison) · [原 OpenAI 批次](hidden-openai.json)
 
 同样四组搭配另测 30 道公开单件选购题的最后一轮，每题中英文各答三次。首答须正常结束并选中预算内的在售商品，否则触发兜底。最终按全部要求判分。用 [720 次决策记录](core-vendor-observations.json)重算 [Core 30 对照结果](core-vendor.json)时，每题的两种语言一起抽样。这部分成绩不计入 Frontier 100。
 
@@ -112,8 +119,8 @@ GLM-4.5-AirX 和 Qwen3.8-Flash 分别搭配 GLM-5.2 与 Qwen3.8-Max。比较对�
 | 英文 | [题面](frontier-inputs-en.jsonl) | [答案](frontier-gold-en.jsonl) | [实测](frontier-en.json) |
 
 - 四档规模在过滤前分别有 27、64、256、625 个候选组合，每档 8 题。八个品类提供情境，计算结构相同，不能据此判断专业品类知识。中英文共享商品与约束。
-- 默认权重为第 4 轮 20%、第 7 轮 30%、第 10 轮与改题双过 50%。原始通过率按 128 轮等权统计。时间和费用包含被替换的首答与兜底调用。详见[排名方法与配对结果](../../docs/zh/leaderboard.md)。
-- [固定生成器](../../src/lib/suite/frontier.ts)仅按目录与可行集筛选题目，确保改题改变最优答案。[独立校验程序](../../tests/frontier-gold.test.ts)从模型可见文本出发核对全部组合。尚未经过独立人工审题。公开后适用于回归评测。
+- 默认权重为第 4 轮 20%、第 7 轮 30%、第 10 轮和追加修改后均答对占 50%。原始通过率按 128 轮等权统计。时间和费用包含被替换的首答与兜底调用。详见[排名方法与配对结果](../../docs/zh/leaderboard.md)。
+- [固定生成器](../../src/lib/suite/frontier.ts)仅按目录与可行集筛选题目，确保对照题的最优答案随条件变化。[独立校验程序](../../tests/frontier-gold.test.ts)从模型可见文本出发核对全部组合。尚未经过独立人工审题。公开后适用于回归评测。
 - 执行 `corepack pnpm suite:frontier-export` 重新生成题面与金标。执行 `corepack pnpm suite:frontier-report` 离线复核数据指纹并重算两种语言的成绩。
 
 ## Core 30 · 单件购物
@@ -124,7 +131,7 @@ GLM-4.5-AirX 和 Qwen3.8-Flash 分别搭配 GLM-5.2 与 Qwen3.8-Max。比较对�
 
 ## Challenge 30 与加权排名
 
-[上一版榜单](https://spec-agent-lab.vercel.app/leaderboard?run=challenge&tasks=zh)给原主测 300 轮分配 20% 权重，进阶题第 3、5、8 轮共 90 项占 50%，进阶第 10 轮与改题组成的 30 组双过占 30%。每组两题都答对才得分。原主测的对照题仍可单独查看。支持网页自定义权重或切回[仅原主测](https://spec-agent-lab.vercel.app/leaderboard?tasks=zh&weights=core)。详见[计分方法与对照报告](../../docs/zh/leaderboard.md)。
+[上一版榜单](https://spec-agent-lab.vercel.app/leaderboard?run=challenge&tasks=zh)给基础题 300 轮分配 20% 权重，进阶题第 3、5、8 轮共 90 项占 50%，进阶题第 10 轮与对照题组成 30 组，配对通过率占 30%。每组两题都答对才得分。基础题的对照题仍可单独查看。支持网页自定义权重或切回[仅基础题](https://spec-agent-lab.vercel.app/leaderboard?tasks=zh&weights=core)。详见[计分方法与对照报告](../../docs/zh/leaderboard.md)。
 
 独立发布的进阶题版本为 `challenge-30-v1`，协议为 `checkout-low-v1`。每题包含十轮用户需求和一次追加的单条件修改。[生成器](../../src/lib/suite/challenge.ts)固定 8 至 10 个报价、库存、到货时间、费用、满减与功能要求。按最新优先级选出唯一最优商品，无解时返回 `NONE`。两种语言共享合成数据，采用同一套采购流程。金标已通过独立程序复核，未经过独立人工审题。
 
@@ -140,7 +147,7 @@ GLM-4.5-AirX 和 Qwen3.8-Flash 分别搭配 GLM-5.2 与 Qwen3.8-Max。比较对�
 - [能力索引](tasks-zh.jsonl)覆盖 102 道双语十轮题。60 道开放场景和 12 道目录开发题的标签描述设计意图。其余 30 道来自[商品题库](../../src/lib/assessment/cases.ts)的公开 `holdout` 分组，构成核心集。原始 ID 保留用于追溯。若要判断未见任务上的泛化，应另收新题并在推理前冻结规则。
 - 题目、目录与条件标注均来自项目内的合成场景。新增对照由 AI 辅助编写，已做规则交叉核验，未开展独立人工金标审定。八个品类为笔记本电脑、耳机、软件、空气净化器、运动手表、婴儿车、床垫和扫地机。没有用户生产日志。中英文共享目标和商品，两个版本的观测有关联。
 - [能力树](../../src/lib/suite/coverage.ts)按对话状态、任务执行、信息利用、决策能力分组。能力覆盖矩阵按不同题目计数，包含对照。画像按主序列回合计数。记忆和约束更新覆盖有历史的回合，指令遵循和证据约束覆盖整套主序列，数值推理要求存在标签匹配且价格达到或超过上限的商品，无解回合标注不确定性处理。多个切片重叠，同一成功率无法拆出独立原因。工具调用和规划在核心集里没有分数。
-- 300 轮主测包括 19 轮无解。另有 30 个[单条件干预](../../src/lib/suite/dataset.ts)，分别在第十轮后追加一条更新，只调整预算、新增、撤销或替换一个要求。17 对由有解变无解，6 对反向变化，7 对改为其他商品。前后答案集合互斥。追加消息也增加了上下文长度，适合诊断条件变化，无法单独识别长度影响。
+- 300 轮基础题包括 19 轮无解。另有 30 个[单条件干预](../../src/lib/suite/dataset.ts)，分别在第十轮后追加一条更新，只调整预算、新增、撤销或替换一个要求。17 对由有解变无解，6 对反向变化，7 对改为其他商品。前后答案集合互斥。追加消息也增加了上下文长度，适合诊断条件变化，无法单独识别长度影响。
 
 ## 文件与评分
 
@@ -153,7 +160,7 @@ GLM-4.5-AirX 和 Qwen3.8-Flash 分别搭配 GLM-5.2 与 Qwen3.8-Max。比较对�
 
 每个回合重放截至当前的用户消息，提供该品类的全部 SKU、价格和本地化标签。两模型输入相同，不含前次回答、未来消息、能力标签或金标。只生成一次，无检索、重试、路由或自动补救。[判分器](../../src/lib/suite/protocol.ts)枚举价格不高于上限且覆盖全部标签的商品。去掉首尾空白后，必须精确返回集合内的一个 SKU。仅在集合为空时接受大写 `NONE`。超时或请求错误标为运行失败，计入失败且阻断准入。身份或计量响应结构异常会中止采集。
 
-主指标是 300 轮通过率。对照单列第十轮和改题都答对的比例。逐项验收排除运行失败。误拒以有解回合为分母，误荐以无解回合为分母且只统计选中目录商品的情形。格式错误和目录外 SKU 单列。预算、标签合规以目录内选择为分母。当前答错但符合上一轮金标仅提示旧条件残留。系统按首要错误与条件变化分组，保留所有次要问题和证据。
+主指标是 300 轮通过率。另列第 10 轮和对照题都答对的比例。逐项验收排除运行失败。误拒以有解回合为分母，误荐以无解回合为分母且只统计选中目录商品的情形。格式错误和目录外 SKU 单列。预算、标签合规以目录内选择为分母。当前答错但符合上一轮金标仅提示旧条件残留。系统按首要错误与条件变化分组，保留所有次要问题和证据。
 
 ## 复现
 
@@ -191,4 +198,4 @@ corepack pnpm suite --score .specagent-lab/new.json --baseline public/benchmark/
 
 [分析方法](../../src/lib/suite/analysis.ts)按完整任务配对抽样 2,000 次，固定种子，取 2.5% 与 97.5% 分位数。主序列差值为候选减基线。相对成本为 `(输入 token + 4 × 输出 token) × 权重`，小模型 0.2、大模型 1，仅供情景分析。Pareto 前沿同时最大化通过率、最小化平均耗时与相对成本。第 3、5、7 轮后切大模型的策略复用已有观测，未测切换和兜底开销。
 
-默认同批对比小模型和大模型。指定另一批基线后默认对比两批小模型。要求语言、数据指纹与协议一致，双方 330 个样本齐全且计量完整。建议试点还需通过率差的 95% 区间下界至少为零、对照双过数不降、所有样本无新增无解误荐，平均时延和相对成本同时降低。门槛为本项目的离线建议，不会触发部署。
+默认同批对比小模型和大模型。指定另一批基线后默认对比两批小模型。要求语言、数据指纹与协议一致，双方 330 个样本齐全且计量完整。建议试点还需通过率差的 95% 区间下界至少为零、两题均对的组数不减少、所有样本无新增无解误荐，平均时延和相对成本同时降低。门槛为本项目的离线建议，不会触发部署。

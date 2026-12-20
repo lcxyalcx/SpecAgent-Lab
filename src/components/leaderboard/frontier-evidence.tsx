@@ -104,7 +104,7 @@ function Evidence({ result }: { result: Comparison }) {
               </p>
             ))}
             <details key={row.probe.id}>
-              <summary>{t("Reference and order history", "金标与订单历史")}</summary>
+              <summary>{t("Reference and order history", "参考答案与历次要求")}</summary>
               <p>{row.probe.checks.join(" ")}</p>
               <pre>{row.probe.bundle?.table}</pre>
               <p>{row.probe.bundle?.instructions}</p>

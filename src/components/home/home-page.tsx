@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useLocale } from "@/components/locale";
 import { repository, Signature } from "@/components/app/top-nav";
 import type { AiProvider } from "@/lib/ai/catalog";
+import { inputGuide } from "@/lib/suite/input-mode";
 import type { Series } from "./index-data";
 import { useWorkspace } from "./use-workspace";
 import { IndexCharts } from "./index-charts";
@@ -23,7 +24,7 @@ function Updates({ releases }: { releases: Series[] }) {
       "hybrid",
       t(
         "On Hybrid 120, Qwen3.8-Max got 9 of 77 retries right after GLM-5.2.",
-        "Hybrid 120 中，GLM-5.2 首答未通过质检后，Qwen3.8-Max 重答 77 次，答对 9 次。",
+        "Hybrid 120 中，GLM-5.2 有 77 次首答未通过复核，Qwen3.8-Max 接手后答对了 9 次。",
       ),
       "&board=teams#hybrid-routes",
     ],
@@ -31,7 +32,7 @@ function Updates({ releases }: { releases: Series[] }) {
       "adaptive",
       t(
         "Route 120 compares full conversations with shorter prompts on the same 120 orders.",
-        "Route 120 用同一批订单，对比完整对话与精简输入。",
+        "Route 120 用同一批订单，比较模型自己梳理需求和程序先合并条件的效果。",
       ),
       "&board=teams#adaptive-comparison",
     ],
@@ -39,7 +40,7 @@ function Updates({ releases }: { releases: Series[] }) {
       "graded",
       t(
         "Graded 120 breaks down performance across three levels of difficulty.",
-        "Graded 120 将采购任务分为三档，公布各档得分。",
+        "Graded 120 按难度分为三档，可分别查看模型在各档的正确率。",
       ),
       "",
     ],
@@ -47,7 +48,7 @@ function Updates({ releases }: { releases: Series[] }) {
       "hidden",
       t(
         "Frontier 100 adds a comparison of teams from the same and different providers.",
-        "Frontier 100 新增同厂与跨厂模型组合对照。",
+        "Frontier 100 新增同厂商与跨厂商模型组合的对比结果。",
       ),
       "&board=teams#vendor-comparison",
     ],
@@ -58,7 +59,7 @@ function Updates({ releases }: { releases: Series[] }) {
       "hybrid",
       t(
         "Four OpenAI models and their teams join Graded 120, Route 120 and Hybrid 120.",
-        "OpenAI 四款模型及其组合完成 Graded 120、Route 120 和 Hybrid 120 公开题复测。",
+        "Graded 120、Route 120 和 Hybrid 120 已收录 4 款 OpenAI 模型及其组合的评测结果。",
       ),
       "",
       retests.sort()[2],
@@ -111,7 +112,7 @@ function Guide({ releases }: { releases: Series[] }) {
   const summaries: Record<string, string> = {
     hybrid: t(
       "How many errors does a second model catch? See how often a retry works and what it costs.",
-      "初答出错后交给另一个模型重答，能纠正几次，代价多大？",
+      "首答未通过复核时，另一个模型能改对多少次？多花多少时间和费用？",
     ),
     hidden: t(
       "A hidden test for leading models. Each order has up to 1,024 possible combinations.",
@@ -119,11 +120,11 @@ function Guide({ releases }: { releases: Series[] }) {
     ),
     graded: t(
       "From a single item to a two-item order, compare three levels of difficulty.",
-      "从单件筛选到组合采购，按三个难度查看得分。",
+      "从选一件商品到搭配两件商品，比较模型在三档难度下的正确率。",
     ),
     adaptive: t(
       "Compare full conversations and condensed prompts, including the time spent on discarded drafts.",
-      "对比完整对话与精简输入，计入未采纳的初答耗时。",
+      "比较两种输入方式下，单模型和不同路由方案的正确率、耗时与费用。",
     ),
   };
   const rules = [
@@ -131,28 +132,37 @@ function Guide({ releases }: { releases: Series[] }) {
       t("What counts as a correct answer?", "怎样算答对？"),
       t(
         "An order changes over several turns. The final selection must meet every remaining constraint and win the specified tie-breaks. A model can answer NONE only if no selection is possible. The task view shows the original instructions and the expected choice for public orders.",
-        "用户会逐轮调整条件。最终选择要满足所有仍然有效的要求，并按指定的优先级和并列规则选出最优项。只有确实无解时才接受 NONE。公开题可以逐题查看对话和参考答案。",
+        "用户可以修改预算、到货期限等要求。模型要按最后生效的条件筛选商品，再按题目指定的顺序比较价格、到货时间等，选出最优方案。只有无解时，回答 NONE 才算正确。",
       ),
     ],
     [
       t("How are models and teams compared?", "单模型与模型组合如何比较？"),
       t(
         "Each entry answers every order independently three times. We average the three scores for each order and give all orders equal weight. Compare entries within one test set. A compact entry receives the latest constraints and all choices in a shorter prompt.",
-        "每种配置都对同一批题独立作答三次。先求每题三次得分的平均值，再对所有题等权平均。各题集分别排名。标注“精简”的条目接收整理后的最新条件和全部选项。",
+        "同一题集内，每个模型或组合都独立作答三次。每题取三次的平均分，所有题权重相同。不同题集分别排名。",
       ),
     ],
+    ...(locale === "zh"
+      ? [
+          [
+            "“逐轮要求”和“最终条件”有什么区别？",
+            inputGuide +
+              "例如，预算从 53 改为 21，前者保留两条要求，后者只列出新上限 21。两种方式都一次提交，只评最后的选择。L2 的“最终条件”还会列出含运费的总价。",
+          ],
+        ]
+      : []),
     [
       t("What do time and cost include?", "耗时和费用如何计算？"),
       t(
         "For the two routing studies, timing includes local checks and every sequential call. We price reported input and output tokens at the published model rates, including discarded drafts and fallback answers. Your provider may bill differently.",
-        "两轮路由实验均计入本地检查与串行请求耗时。费用按厂商公开单价和记录的输入输出用量估算，包含被拒绝的初答和后续重答。实际账单取决于服务商。",
+        "Route 120 和 Hybrid 120 的耗时包括整理输入、调用模型和检查答案的时间。费用按厂商公开单价和实际输入、输出的 token 数估算。触发兜底时，首答和重答都计入总耗时和费用。",
       ),
     ],
     [
-      t("How reliable are the rankings?", "排名差异有多大把握？"),
+      t("How reliable are the rankings?", "如何判断分差是否可靠？"),
       t(
         "On Hybrid 120, we resample whole orders 20,000 times within language and difficulty. All three runs and all entries stay together. The leaderboard reports paired 95% intervals so you can check if a difference is distinguishable from zero.",
-        "以 Hybrid 120 为例，按语言和难度分层，整题重采样 20,000 次，保留该题的全部配置与三轮回答。榜单提供差值的配对 95% 区间，便于查看差异是否跨过零。",
+        "以 Hybrid 120 为例，我们按语言和难度分组，随机重复抽样 20,000 次。每次抽到一道题，都保留各方案在这道题上的三次作答。如果正确率差值的 95% 置信区间包含 0，现有结果还不足以判断哪个方案更准。",
       ),
     ],
   ];
@@ -281,7 +291,7 @@ export function HomePage({
           <p>
             {t(
               "Compare accuracy, response time and cost as people change their requirements mid-conversation.",
-              "用户改了预算，又撤回一个条件。单个模型和模型组合，谁选得准、答得快、花得少？",
+              "用户反复修改要求时，单模型和模型组合的正确率、响应时间与费用有何差异？",
             )}
           </p>
           <div className={s.ctas}>

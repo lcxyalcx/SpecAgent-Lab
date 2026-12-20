@@ -385,7 +385,7 @@ export function RunReport({ vm, locale, source, warning, compareHref }: Props) {
             <dd>{elapsed(vm.averageTurnLatencyMs)}</dd>
             <dt>{t("Mean tokens per turn", "平均每轮 Token")}</dt>
             <dd>{vm.averageTurnTokens?.toLocaleString("en-US") ?? "—"}</dd>
-            <dt>{t("Context retained", "上下文保留比例")}</dt>
+            <dt>{t("Context retained", "上下文与完整历史的平均长度比")}</dt>
             <dd>{pct(vm.averageCompressionRatio)}</dd>
             {!single && (
               <>

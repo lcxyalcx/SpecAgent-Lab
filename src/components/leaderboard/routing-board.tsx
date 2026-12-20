@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useLocale } from "@/components/locale";
+import { inputGuide } from "@/lib/suite/input-mode";
 import type { RouteRelease, RouteRow } from "@/lib/suite/adaptive-types";
 import type { Grade } from "@/lib/suite/graded-types";
 import {
@@ -167,7 +168,7 @@ export function RoutingBoard({
     {
       id: "score",
       title: t("Accuracy", "正确率"),
-      note: t("Share of exact matches", "每次作答等权，精确匹配得分"),
+      note: t("Share of exact matches", "最终答案与参考答案完全一致的比例"),
     },
   ];
   if (level === "all") {
@@ -197,7 +198,7 @@ export function RoutingBoard({
     columns.push({
       id: "escalation",
       title: t("Fallback", "兜底率"),
-      note: t("Share of decisions requiring another call", "需要第二次调用的决策比例"),
+      note: t("Share of decisions requiring another call", "由第二个模型重答的比例"),
       lower: true,
     });
   columns.push(
@@ -210,7 +211,7 @@ export function RoutingBoard({
     {
       id: "tokens",
       title: t("Tokens", "Token 数"),
-      note: t("Mean input and output tokens per decision", "每次决策的平均输入与输出 token 数"),
+      note: t("Mean input and output tokens per decision", "每次作答平均使用的输入和输出 token 总数"),
       lower: true,
     },
     {
@@ -218,7 +219,7 @@ export function RoutingBoard({
       title: t("USD / 1k", "美元/千次"),
       note: t(
         "Estimated USD per 1,000 decisions at list prices",
-        "按原厂公开单价估算的每千次决策费用",
+        "按厂商公开单价估算的每千次作答费用",
       ),
       lower: true,
     },
@@ -277,7 +278,7 @@ export function RoutingBoard({
           lower={lower}
           sort={sort}
           scale={scale}
-          nameHeading={teams ? t("Routing policy", "路由方案") : t("Model and input", "模型与输入")}
+          nameHeading={teams ? t("Routing policy", "路由方案") : t("Model and input", "模型与输入方式")}
           keyFor={(r) => r.id}
           value={value}
           format={(v, key) =>
@@ -301,7 +302,7 @@ export function RoutingBoard({
           </a>
           <a className={styles.compare} href={"#" + run + "-routes"}>
             {run === "hybrid"
-              ? t("Checks and fallback", "质检与兜底开销")
+              ? t("Checks and fallback", "复核与兜底开销")
               : t("Who answered?", "模型分工")}
             <ArrowDown size={14} />
           </a>
@@ -316,7 +317,7 @@ export function RoutingBoard({
         <BoardNote>
           {t(
             "Times include retries. Estimates use uncached prices for all calls, including fallback. Select a name for details.",
-            "耗时含重试等待，费用按首答和兜底的未缓存单价估算。点击名称查看调用明细。",
+            inputGuide + "耗时包括重试等待。首答和兜底都按公开单价估算，不计缓存优惠。",
           )}
         </BoardNote>
       </section>

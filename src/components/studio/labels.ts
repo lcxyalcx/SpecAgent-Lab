@@ -77,7 +77,7 @@ export type ViewData = {
 export const getSplits = (locale: Locale) =>
   locale === "zh" ? { dev: "开发集", holdout: "留出集" } : splits;
 export const getStrategies = (locale: Locale) =>
-  locale === "zh" ? { original: "原始检索", strict: "严格检索" } : strategies;
+  locale === "zh" ? { original: "部分匹配", strict: "全部匹配" } : strategies;
 
 const units: Record<string, string> = {
   review: " 次评审",
