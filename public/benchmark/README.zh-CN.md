@@ -2,6 +2,18 @@
 
 [English](README.md) · [项目首页](../../README.zh-CN.md) · [实验报告](../../docs/zh/core-30.md)
 
+## Graded 120 · 公开分级题集
+
+[单模型榜](https://spec-agent-lab.vercel.app/leaderboard?run=graded) · [组合榜](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams) · [冻结协议](../../docs/graded-120-protocol.md) · [实测结果](../../docs/zh/leaderboard.md)
+
+每档 40 道采购题，中英文各 20 题，目录互不重复，每档 4 题无解。L1 从五件商品中选一件，第三轮重述生效条件。L2 从八件商品中选一件，跟踪六轮需求和店铺运费。L3 经过八轮修改，从两组各选一件，同店只收一次运费。每题最后一次修改都会改变正确答案。题面和答案公开，后续评测需注明模型可能接触过这些题目。
+
+- [题面](graded-tasks.json)包含商品、改动前后的条件与答案、展示用的逐轮需求（`messages`）和实际调用输入（`input`）。只向模型发送 `input`。
+- [记录](graded-observations.json)每次决策含一到两次调用。回答只保留去除首尾空白后形如商品编号的文本或 `NONE`，其余记为 null，计错。时间以毫秒计，兜底时累加两次调用。未核实单价时只报告用量。
+- [逐题命中](graded-items.json)记录每个配置三次答对几次。单模型中至少一个答对两次及以上，同时有其他模型至多答对一次，即为分歧题。[汇总](graded.json)按全部决策计分，包含组合与单模型的配对差值。
+
+离线复算依次运行 `corepack pnpm suite:graded-export`、`corepack pnpm suite:graded-report`。如需付费重新采集，请在不含本地采集记录的独立检出目录中使用并行科技密钥，运行 `corepack pnpm suite:graded`，再运行 `corepack pnpm suite:graded-report --from-journal`。后者将更新该目录的公开记录和成绩。参数不同的批次应分别保留。
+
 ## Frontier 100 · 隐藏测试集
 
 [单模型榜](https://spec-agent-lab.vercel.app/leaderboard)和[模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?board=teams)默认显示中英合计成绩。两种语言各有 50 道独立的跨店采购题。每题的最后一次变更都会改变最优选择。模型一次读完十轮用户要求，只提交最后的组合码，无解时回答 `NONE`。

@@ -148,6 +148,19 @@
 .boards a[aria-current] span {
   background: #f5e4d6;
 }
+.boards .otherRun {
+  color: var(--rust);
+  font-size: 14px;
+  margin-left: auto;
+  gap: 5px;
+  flex: none;
+}
+.otherRun small {
+  font-size: inherit;
+}
+.boards .otherRun:hover {
+  border-color: currentColor;
+}
 .panel,
 .trends {
   border: 1px solid var(--line);
@@ -883,6 +896,14 @@
     margin-bottom: 0;
   }
 }
+@media (max-width: 680px) {
+  .otherRun small {
+    display: none;
+  }
+  .boards:has(.otherRun) {
+    gap: 10px;
+  }
+}
 @media (max-width: 540px) {
   .page {
     padding-top: 0;
@@ -903,6 +924,13 @@
     gap: 6px;
     padding: 11px 0;
     font-size: 14px;
+  }
+  .boards .otherRun {
+    font-size: 12px;
+    gap: 2px;
+  }
+  .boards:has(.otherRun) span {
+    display: none;
   }
   .filters {
     width: 100%;
@@ -991,6 +1019,14 @@
 @media (max-width: 420px) {
   .table[data-columns="10"] tbody tr {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 390px) {
+  .boards:has(.otherRun) a:not(.otherRun) svg {
+    display: none;
+  }
+  .boards:has(.otherRun) {
+    gap: 4px;
   }
 }
 @media (max-width: 365px) {

@@ -1,3 +1,4 @@
+import type { VendorReport } from "./vendor-comparison";
 export type Grade = "L1" | "L2" | "L3";
 export type Language = "zh" | "en";
 export type Arm = { id: string; models: readonly string[]; name: string };
@@ -49,4 +50,5 @@ export type GradedRelease = {
   tokens: number;
   repeats: number;
   reports: GradeReports;
+  vendor: Record<Language | "all", Record<Grade | "all", VendorReport<number>>>;
 };

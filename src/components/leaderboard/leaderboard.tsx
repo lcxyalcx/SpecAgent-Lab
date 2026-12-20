@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Info } from "lucide-react";
@@ -24,6 +25,8 @@ import { Trajectory } from "./trajectory";
 import { scoringFor, Weighting } from "./weighting";
 import styles from "./leaderboard.module.css";
 
+const GradedLeaderboard = dynamic(() => import("./graded"));
+
 type Column = { id: RankMetric; title: string; note: string; fixed?: boolean };
 type Scope = "all" | "local" | "api";
 
@@ -44,13 +47,15 @@ export function Leaderboard({
   const requested = search.get("run");
   // Weight-only links predate Frontier. Never reinterpret their score components.
   const run =
-    !teams && requested === "legacy"
-      ? "legacy"
-      : requested === "challenge" || (!requested && search.has("weights"))
-        ? "challenge"
-        : requested === "frontier" || requested === "legacy"
-          ? "frontier"
-          : "hidden";
+    requested === "graded"
+      ? "graded"
+      : !teams && requested === "legacy"
+        ? "legacy"
+        : requested === "challenge" || (!requested && search.has("weights"))
+          ? "challenge"
+          : requested === "frontier" || requested === "legacy"
+            ? "frontier"
+            : "hidden";
   const href = useBoardLinks(run);
   const legacy = run === "legacy";
   const frontier = run === "frontier";
@@ -58,6 +63,19 @@ export function Leaderboard({
   const language = chosen === "en" || chosen === "zh" ? chosen : locale;
   const [scope, setScope] = useState<Scope>("all");
   const [sortBy, sort] = useState<RankMetric>("score");
+  if (run === "graded") {
+    const tasks = chosen === "en" || chosen === "zh" ? chosen : "all";
+    const selected = search.get("level");
+    const level = selected === "L1" || selected === "L2" || selected === "L3" ? selected : "all";
+    return (
+      <GradedLeaderboard
+        key={String(teams) + tasks + level}
+        teams={teams}
+        language={tasks}
+        level={level}
+      />
+    );
+  }
   if (run === "hidden") {
     const tasks = chosen === "en" || chosen === "zh" ? chosen : "all";
     return <HiddenLeaderboard key={String(teams) + tasks} teams={teams} language={tasks} />;
