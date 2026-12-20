@@ -13,6 +13,17 @@
 
 ## News
 
+**2026-12-20** · 在[评测中心](https://spec-agent-lab.vercel.app/suite)查看各题集的能力覆盖率，在[试用台](https://spec-agent-lab.vercel.app/playground)试答，再用[批量测试](https://spec-agent-lab.vercel.app/benchmark)和[评测结果](https://spec-agent-lab.vercel.app/dashboard)逐题对比得分、耗时和费用。
+
+<details>
+<summary>查看试用台和评测结果示例</summary>
+
+[![试用台，可切换直接回答和起草与复核](docs/zh-playground.png)](https://spec-agent-lab.vercel.app/playground)
+
+[![Lab Sim 示例，逐题比较两组得分并查看草稿处理分布](docs/zh-results.png)](https://spec-agent-lab.vercel.app/dashboard)
+
+</details>
+
 **2026-12-20** · [单模型榜](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid)和[模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams)并排展示正确率、耗时与费用，展开[全部指标](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams&columns=all)可查看分档得分和 95% 置信区间。
 
 <details>
@@ -62,18 +73,18 @@
 
 SpecAgent Lab 用八项能力标记 **102 道双语任务**。其中 **30 道核心题**来自已公开的购物留出集，每题有十轮金标和一道最小对照。大小模型看到相同的用户历史和商品目录，每个选择都能逐条核验。
 
-![点击能力覆盖矩阵中的单元格，查看对应题目与验收点](docs/zh-coverage.png)
+[![点击能力覆盖矩阵中的单元格，查看对应题目与验收点](docs/zh-coverage.png)](https://spec-agent-lab.vercel.app/suite)
 
 | 评测中心 | 可以验证什么 |
 | --- | --- |
 | [Graded 120 分级评测](https://spec-agent-lab.vercel.app/leaderboard?run=graded) | 浏览 120 道公开题和 66 道分歧题，查看每个模型答对了几次。组合榜按档比较首答带来的正确率、耗时与用量变化。[实测报告与复算](docs/zh/leaderboard.md) |
 | [单模型榜](https://spec-agent-lab.vercel.app/leaderboard) | 比较 GPT、GLM、Qwen 和 DeepSeek 的正确率。按题型或复测轮次查看分差，也可回到 [Frontier 32](https://spec-agent-lab.vercel.app/leaderboard?run=frontier) 核对公开题和答案。 |
 | [模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?board=teams) | 首答通过检查后能省多少次调用？点击组合名与兜底模型单独作答的结果对比，或查看 GLM 和 Qwen 交叉搭配的[实测报告](docs/zh/leaderboard.md)。 |
-| [覆盖与金标](http://localhost:3000/suite) | 从能力定位题目，核对生效条件、可接受答案和最小对照。搜索 `holdout-01` 即可查看上面的笔记本案例。 |
-| [能力画像](http://localhost:3000/suite?view=profiles) | 查看 Qwen3 0.6B 和 4B 的真实回答、逐项验收率、配对统计区间与质量、延迟、成本之间的取舍。 |
-| [失败归因](http://localhost:3000/suite?view=failures) | 按错误类型与条件变化聚类，核对前后两轮证据，导出失败编号重跑。 |
-| [Judge Lab 盲评](http://localhost:3000/suite?view=judge) | 独立完成人工盲评，交换标注，查看分歧样本、混淆矩阵和 Cohen’s κ。 |
-| [版本准入](http://localhost:3000/suite?view=release) | 对比两个模型或导入其他版本，查看修复、退化和试点条件。 |
+| [能力覆盖](https://spec-agent-lab.vercel.app/suite) | 从能力定位题目，核对生效条件、可接受答案和最小对照。搜索 `holdout-01` 即可查看上面的笔记本案例。 |
+| [模型对比](https://spec-agent-lab.vercel.app/suite?view=profiles) | 查看 Qwen3 0.6B 和 4B 的真实回答、逐项验收率、配对统计区间与质量、延迟、成本之间的取舍。 |
+| [错误分析](https://spec-agent-lab.vercel.app/suite?view=failures) | 按错误类型与条件变化聚类，核对前后两轮证据，导出失败编号重跑。 |
+| [人工盲评](https://spec-agent-lab.vercel.app/suite?view=judge) | 独立完成人工盲评，交换标注，查看分歧样本、混淆矩阵和 Cohen’s κ。 |
+| [上线检查](https://spec-agent-lab.vercel.app/suite?view=release) | 对比两个模型或导入其他版本，查看修复、退化和试点条件。 |
 
 能力覆盖矩阵包含规划和工具调用。核心集只给固定用户历史下的选品决策判分。开放式回答、工具、草稿校验与兜底开销由下方的工作流评测记录。复现方法见[数据集说明与评测协议](public/benchmark/README.zh-CN.md)。
 
@@ -122,9 +133,9 @@ corepack pnpm suite --locale zh --export .specagent-lab/core
 
 打开[日本亲子行程](http://localhost:3000/benchmark?task=travel-japan-family-rail)，在右上角切换到「中文」。选中「单代理」和「草稿加校验」，点击「开始批量测试」。
 
-![批量测试设置界面，选择日本亲子行程和两种工作流](docs/zh-batch-setup.png)
+[![默认任务包的难度分布和预计运行轮次](docs/zh-batch-setup.png)](https://spec-agent-lab.vercel.app/benchmark)
 
-保留「保存运行记录」，完成后选择「查看批次报告」。在[评测结果](http://localhost:3000/dashboard)中筛选得分下降或耗时增加的题目，点击轮次核对校验决定和工具证据。选「复测」可把筛选出的题目带回批量测试，核对配置后再运行。
+勾选「保存运行记录」，完成后选择「查看批次报告」。在[评测结果](http://localhost:3000/dashboard)点击柱形固定一道题，切换得分、耗时、预估费用和 Tokens。点选环图中的某一类，查看对应轮次。筛出得分下降或耗时增加的题目后，可直接复测。
 
 <details>
 <summary>在命令行运行单题或全部工作流任务</summary>

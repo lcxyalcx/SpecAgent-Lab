@@ -133,6 +133,64 @@
 .toggle {
   display: none;
 }
+.nav [aria-current="page"] {
+  color: #a54323;
+  position: relative;
+  font-weight: 560;
+}
+.nav [aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  width: 100%;
+  left: 0;
+  bottom: 4px;
+  background: #ca6644;
+  height: 2px;
+  border-radius: 4px;
+  transform-origin: left;
+  animation: mark 0.3s ease-out;
+}
+@keyframes mark {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (min-width: 901px) and (max-width: 1180px) {
+  .row[data-workflow="true"],
+  .row[data-workflow="true"] :is(.actions, .nav) {
+    gap: clamp(12px, 1.45vw, 17px);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .row[data-workflow="true"] .actions::before {
+    display: none;
+  }
+  .row[data-workflow="true"] .wordmark {
+    font-size: 23px;
+    gap: 5px;
+  }
+  .row[data-workflow="true"] .workspace {
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+}
+@media (min-width: 901px) and (max-width: 980px) {
+  .row[data-workflow="true"] .actions :global(.language-switch) svg {
+    display: none;
+  }
+  .row[data-workflow="true"] :is(.nav, .actions) {
+    gap: 10px;
+  }
+}
+@media (max-width: 900px) {
+  .nav [aria-current="page"]::after {
+    left: auto;
+    right: 2px;
+    bottom: calc(50% - 3px);
+    height: 6px;
+    width: 6px;
+  }
+}
 @media (max-width: 1010px) {
   .row,
   .actions {

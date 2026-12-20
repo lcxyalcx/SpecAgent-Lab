@@ -153,8 +153,10 @@ function Checks({ selected, main }: { selected: Pair[]; main: Pair[] }) {
     ],
   };
   return (
-    <div className={s.checks}>
-      <h3>{t("Checks by requirement", "各项要求的通过情况")}</h3>
+    <details className={s.checks}>
+      <summary>
+        {t("Scoring checks", "分项验收")} · {Object.keys(checks).length}
+      </summary>
       <p>
         {t(
           "A correctly formatted answer is NONE or a single product code. Only codes in the catalog count as recommendations. These checks exclude failed requests.",
@@ -201,7 +203,7 @@ function Checks({ selected, main }: { selected: Pair[]; main: Pair[] }) {
           "“仅符合上轮”指回答满足上一轮的要求，但不符合本轮的要求。只统计有上一轮参考答案且可选商品发生变化的轮次。",
         )}
       </p>
-    </div>
+    </details>
   );
 }
 
@@ -223,7 +225,7 @@ function Profiles({ run }: { run: SuiteRun }) {
     <>
       <section className={s.panel}>
         <div className={s.header}>
-          <h2>{t("Skill heatmap", "能力热力图")}</h2>
+          <h2>{t("Pass rate by skill", "各项能力通过率")}</h2>
           <div className={s.pills}>
             {periods.map(([key, label]) => (
               <button
@@ -239,12 +241,12 @@ function Profiles({ run }: { run: SuiteRun }) {
         </div>
         <p>
           {t(
-            "Each row shows the pass rate for one skill. A turn can test several skills. Blank cells mean no main turns matched.",
-            "按能力统计主测轮次的通过率。同一轮可以考查多项能力，空白表示没有对应的轮次。",
+            "A turn can test several skills. A dash means no matching turns.",
+            "同一轮可考查多项能力。横线表示没有对应轮次。",
           )}
         </p>
         <div className={s.scroll}>
-          <table className={s.matrix}>
+          <table className={s.matrix} key={range}>
             <thead>
               <tr>
                 <th>{t("Skill", "能力")}</th>
@@ -252,7 +254,12 @@ function Profiles({ run }: { run: SuiteRun }) {
                 <th>{t("Turns", "轮数")}</th>
                 <th>{t("Small", "小模型")}</th>
                 <th>{t("Large", "大模型")}</th>
-                <th>{t("Small − large", "小减大")}</th>
+                <th>
+                  <span className={s.fullDelta}>
+                    {t("Small − large", "差值（小模型 − 大模型）")}
+                  </span>
+                  <span className={s.compact}>{t("Small − lg.", "小 − 大")}</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -260,16 +267,34 @@ function Profiles({ run }: { run: SuiteRun }) {
                 const rows = id ? selected.filter((p) => p.probe.skills.includes(id)) : selected;
                 const small = passRate(rows, "small");
                 const large = passRate(rows, "large");
+                const tasks = new Set(rows.map((p) => p.probe.taskId)).size;
                 return (
                   <tr key={id ?? "total"}>
                     <th scope="row" title={id ? skills[id].description : undefined}>
                       {id ? skills[id].name : t("All selected", "全部所选")}
+                      <small className={s.compact}>
+                        {tasks} {t("tasks", "题")} · {rows.length} {t("turns", "轮")}
+                      </small>
                     </th>
-                    <td>{new Set(rows.map((p) => p.probe.taskId)).size}</td>
+                    <td>{tasks}</td>
                     <td>{rows.length}</td>
                     <HeatCell rate={small} />
                     <HeatCell rate={large} />
-                    <td>{small !== null && large !== null ? pp(small - large) : "—"}</td>
+                    <td>
+                      {small !== null && large !== null ? (
+                        <span className={s.difference}>
+                          <i aria-hidden>
+                            <b
+                              data-direction={small >= large ? "right" : "left"}
+                              style={{ width: Math.abs(small - large) * 50 + "%" }}
+                            />
+                          </i>
+                          {pp(small - large)}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                   </tr>
                 );
               })}
@@ -351,12 +376,21 @@ function Intervals({
         </p>
       ) : (
         <>
-          <p>
-            {t(
-              "Intervals cover 300 main turns across 30 tasks. We resample whole tasks 2,000 times with a fixed seed, keeping both models’ answers together.",
-              "区间根据 30 道题的 300 轮主测结果计算。固定随机种子，按整题有放回地抽样 2,000 次，每次保留同一题的两组回答。",
-            )}
-          </p>
+          <details>
+            <summary>{t("How we estimate intervals and cost", "区间与成本算法")}</summary>
+            <p>
+              {t(
+                "Intervals cover 300 main turns across 30 tasks. We resample whole tasks 2,000 times with a fixed seed, keeping both models’ answers together.",
+                "区间根据 30 道题的 300 轮主测结果计算。固定随机种子，按整题有放回地抽样 2,000 次，每次保留同一题的两组回答。",
+              )}
+            </p>
+            <p>
+              {t(
+                "Relative cost per call uses (input + 4 × output tokens) × 0.2 for small or × 1 for large. These weights are estimates.",
+                "单次相对成本按（输入 token + 4 × 输出 token）× 模型权重估算。小模型权重 0.2，大模型 1。",
+              )}
+            </p>
+          </details>
           <div className={s.scroll}>
             <table>
               <thead>
@@ -403,12 +437,6 @@ function Intervals({
               </tbody>
             </table>
           </div>
-          <p>
-            {t(
-              "Relative cost per call uses (input + 4 × output tokens) × 0.2 for small or × 1 for large. These weights are estimates.",
-              "单次相对成本按（输入 token + 4 × 输出 token）× 模型权重估算。小模型权重 0.2，大模型 1。",
-            )}
-          </p>
         </>
       )}
     </section>
@@ -418,10 +446,13 @@ function Intervals({
 function Frontier({ run }: { run: SuiteRun }) {
   const { t } = useLocale();
   const [axis, setAxis] = useState<"cost" | "latency">("cost");
-  const points = frontier(run.pairs);
+  const points = useMemo(() => frontier(run.pairs), [run]);
+  const [picked, pick] = useState(0);
+  const [preview, show] = useState<number | null>(null);
+  const current = points[preview ?? picked];
   const maxTime = Math.max(...points.map((p) => p.latency));
   const maxCost = Math.max(...points.map((p) => p.cost));
-  const max = axis === "cost" ? maxCost : maxTime;
+  const max = (axis === "cost" ? maxCost : maxTime) || 1;
   const columns = {
     cost: t("Mean relative cost", "平均相对成本"),
     latency: t("Mean time (ms)", "平均延迟 (ms)"),
@@ -431,7 +462,7 @@ function Frontier({ run }: { run: SuiteRun }) {
   return (
     <section className={s.panel}>
       <div className={s.header}>
-        <h2>{t("Pareto frontier · main turns", "主测结果 · Pareto 前沿")}</h2>
+        <h2>{t("Pareto frontier", "Pareto 前沿")}</h2>
         {points.length > 0 && (
           <div className={s.pills}>
             {(["cost", "latency"] as const).map((key) => (
@@ -449,8 +480,8 @@ function Frontier({ run }: { run: SuiteRun }) {
       </div>
       <p>
         {t(
-          "On the frontier, improving pass rate, mean latency or mean cost requires a trade-off on another metric.",
-          "对前沿上的策略来说，提高通过率、缩短平均耗时或降低平均成本，都要以牺牲另一项指标为代价。",
+          "Green points mark the frontier across pass rate, time and relative cost.",
+          "绿色表示通过率、耗时和相对成本三项指标的 Pareto 前沿。",
         )}
       </p>
       {!points.length ? (
@@ -462,93 +493,147 @@ function Frontier({ run }: { run: SuiteRun }) {
         </p>
       ) : (
         <>
-          <div className={s.chart} aria-hidden>
+          <div
+            className={s.chart}
+            role="group"
+            aria-label={t("Pass rate vs. ", "通过率与") + columns[axis]}
+            onPointerLeave={() => show(null)}
+          >
             {[0, 0.25, 0.5, 0.75, 1].map((tick) => (
               <div key={tick}>
-                <i className={s.guide} style={{ bottom: pct(tick) }}>
+                <i aria-hidden className={s.guide} style={{ bottom: pct(tick) }}>
                   <span>{tick * 100}%</span>
                 </i>
-                <span className={s.tick} style={{ left: pct(tick) }}>
+                <span aria-hidden className={s.tick} style={{ left: pct(tick) }}>
                   {(tick * max).toFixed(1)}
                 </span>
               </div>
             ))}
-            {points.map((p) => (
-              <span
+            {points.map((p, i) => (
+              <button
                 key={p.through}
-                title={pct(p.pass) + " · " + p[axis].toFixed(1)}
+                type="button"
                 data-efficient={p.efficient}
+                data-current={current === p}
                 className={s.dot}
                 style={{ left: pct(p[axis] / max), bottom: pct(p.pass) }}
+                aria-pressed={picked === i}
+                aria-label={[label(p.through), pct(p.pass), columns[axis], p[axis].toFixed(1)].join(
+                  " · ",
+                )}
+                onClick={() => pick(i)}
+                onPointerEnter={(e) => {
+                  if (e.pointerType !== "touch") show(i);
+                }}
+                onFocus={() => show(i)}
+                onBlur={() => show(null)}
+                onPointerLeave={() => show(null)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    show(null);
+                    e.currentTarget.blur();
+                  }
+                }}
               >
                 <span>{label(p.through)}</span>
-              </span>
+              </button>
             ))}
           </div>
+          <div className={s.reading}>
+            <label>
+              <select
+                aria-label={t("Policy", "策略")}
+                value={picked}
+                onChange={(e) => {
+                  pick(Number(e.target.value));
+                  show(null);
+                }}
+              >
+                {points.map((p, i) => (
+                  <option key={p.through} value={i}>
+                    {p.through === 0
+                      ? t("Large model", "大模型")
+                      : p.through === 10
+                        ? t("Small model", "小模型")
+                        : t("Switch after T", "第 ") + p.through + t("", " 轮后切换")}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <output>
+              <strong>
+                {label(current.through)} · {pct(current.pass)}
+              </strong>
+              <span>{current.latency.toFixed(1)} ms</span>
+              <span>
+                {t("Relative cost", "相对成本")} {current.cost.toFixed(1)}
+              </span>
+              <b className={current.efficient ? s.good : s.dim}>
+                {current.efficient ? t("Frontier", "前沿") : t("Dominated", "被支配")}
+              </b>
+            </output>
+          </div>
+          <details>
+            <summary>
+              {t("All policies", "策略明细")} · {points.length}
+            </summary>
+            <div className={s.scroll}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>{t("Policy", "策略")}</th>
+                    <th>{t("Pass ↑", "通过率 ↑")}</th>
+                    <th>{t("Mean ms ↓", "平均 ms ↓")}</th>
+                    <th>{t("Cost ↓", "相对成本 ↓")}</th>
+                    <th>P95 ms</th>
+                    <th>{t("Status", "状态")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {points.map((point) => {
+                    const { through, pass, latency, cost, p95, efficient } = point;
+                    const name =
+                      through === 0
+                        ? t("Large · measured", "大模型 · 实测")
+                        : through === 10
+                          ? t("Small · measured", "小模型 · 实测")
+                          : t("Replay · small through T", "回放 · 小模型至第 ") +
+                            through +
+                            t("", " 轮");
+                    return (
+                      <tr key={through}>
+                        <th scope="row">{name}</th>
+                        <td>
+                          {pct(pass)}
+                          <i className={s.bar} style={{ width: pct(pass) }} />
+                        </td>
+                        <td>
+                          {latency.toFixed(1)}
+                          <i className={s.bar} style={{ width: pct(latency / maxTime) }} />
+                        </td>
+                        <td>
+                          {cost.toFixed(1)}
+                          <i className={s.bar} style={{ width: pct(cost / (maxCost || 1)) }} />
+                        </td>
+                        <td>{p95.toFixed(1)}</td>
+                        <td className={efficient ? s.good : s.dim}>
+                          {efficient ? t("Frontier", "前沿") : t("Dominated", "被支配")}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </details>
           <p>
-            {t("Pass rate vs. ", "纵轴为通过率，横轴为")}
-            {columns[axis]} ·{" "}
             {t(
-              "Green marks the frontier. In a replay, T is the last turn handled by the small model.",
-              "绿色标出前沿上的策略。T 表示回放中小模型回答的最后一轮。",
+              "Replay switches from the small model to the large model after turn T. Switching and fallback costs are excluded.",
+              "回放在第 T 轮后从小模型切到大模型，不计切换和兜底开销。",
             )}
           </p>
-          <div className={s.scroll}>
-            <table>
-              <thead>
-                <tr>
-                  <th>{t("Policy", "策略")}</th>
-                  <th>{t("Pass ↑", "通过率 ↑")}</th>
-                  <th>{t("Mean ms ↓", "平均 ms ↓")}</th>
-                  <th>{t("Cost ↓", "相对成本 ↓")}</th>
-                  <th>P95 ms</th>
-                  <th>{t("Status", "状态")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {points.map((point) => {
-                  const { through, pass, latency, cost, p95, efficient } = point;
-                  const name =
-                    through === 0
-                      ? t("Large · measured", "大模型 · 实测")
-                      : through === 10
-                        ? t("Small · measured", "小模型 · 实测")
-                        : t("Replay · small through T", "回放 · 小模型至第 ") +
-                          through +
-                          t("", " 轮");
-                  return (
-                    <tr key={through}>
-                      <th scope="row">{name}</th>
-                      <td>
-                        {pct(pass)}
-                        <i className={s.bar} style={{ width: pct(pass) }} />
-                      </td>
-                      <td>
-                        {latency.toFixed(1)}
-                        <i className={s.bar} style={{ width: pct(latency / maxTime) }} />
-                      </td>
-                      <td>
-                        {cost.toFixed(1)}
-                        <i className={s.bar} style={{ width: pct(cost / maxCost) }} />
-                      </td>
-                      <td>{p95.toFixed(1)}</td>
-                      <td className={efficient ? s.good : s.dim}>
-                        {efficient ? t("Frontier", "前沿") : t("Dominated", "被支配")}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
         </>
       )}
-      <p>
-        {t(
-          "Replay uses recorded answers from the small model through turn T and the large model after that. It excludes switching costs and makes no extra calls.",
-          "离线回放在第 T 轮及之前使用小模型的实测记录，之后改用大模型的记录。回放不计切换开销，也不额外调用模型兜底。",
-        )}
-      </p>
     </section>
   );
 }
@@ -712,7 +797,10 @@ function Failures({ run }: { run: SuiteRun }) {
       <section className={s.panel}>
         <div className={s.header}>
           <h2>
-            {t("Errors by type", "错误分类")} · {incidents.length} / {run.pairs.length}
+            {t("Failed turns", "出错轮次")}{" "}
+            <em className={s.total}>
+              {incidents.length} / {run.pairs.length}
+            </em>
           </h2>
           <SidePicker
             value={side}
@@ -724,14 +812,15 @@ function Failures({ run }: { run: SuiteRun }) {
             }}
           />
         </div>
-        <p>
-          {t(
-            "Each failed turn appears once, grouped by its main error and what changed. A match with the previous turn alone cannot explain why the model got it wrong.",
-            "按主要错误和条件变化分组，每个出错的轮次只计一次。即使回答符合上一轮的条件，也无法单凭这一点判断出错原因。",
-          )}
-        </p>
         <details>
-          <summary>{t("Grouping rules", "查看分类规则")}</summary>
+          <summary>{t("Grouping rules", "分类规则")}</summary>
+          <p>
+            {t(
+              "Each failed turn appears once, grouped by its main error and what changed. A match with the previous turn alone cannot explain why the model got it wrong.",
+              "按主要错误和条件变化分组，每个出错的轮次只计一次。即使回答符合上一轮的条件，也无法单凭这一点判断出错原因。",
+            )}
+          </p>
+
           <p>
             {t(
               "Priority order is request, format, unknown SKU, false recommendation, false refusal, previous match, budget and tags. Tightening adds a tag or lowers the budget. A simultaneous relaxation counts as a replacement.",
@@ -739,7 +828,7 @@ function Failures({ run }: { run: SuiteRun }) {
             )}
           </p>
         </details>
-        <div className={s.clusters}>
+        <div className={s.clusters} key={side}>
           {clusters.slice(0, 6).map((group) => (
             <button
               type="button"
@@ -885,8 +974,8 @@ function Release({ run, baseline }: { run: SuiteRun; baseline: SuiteRun | null }
                 "逐题比较导入的基线版本和当前候选版本。",
               )
             : t(
-                "Both models come from the same run. Import a previous run as the baseline to compare versions.",
-                "当前比较同一次评测中的两个模型。要查看版本差异，请导入上一次的结果作为基线。",
+                "Same run. Import an earlier run to compare versions.",
+                "当前比较同一批次的两个模型。导入基线可对比版本。",
               )}
         </p>
         <div className={s.choices}>
@@ -910,6 +999,20 @@ function Release({ run, baseline }: { run: SuiteRun; baseline: SuiteRun | null }
             <CircleAlert size={19} aria-hidden />
           )}
           <strong aria-live="polite">{verdicts[verdict]}</strong>
+          <span className={s.gateMeter} aria-hidden>
+            {(Object.keys(gates) as (keyof typeof gates)[]).map((key) => (
+              <i
+                key={key}
+                data-status={
+                  key !== "complete" && (!gates.complete || gateValues[key] === "—")
+                    ? "na"
+                    : gates[key]
+                      ? "pass"
+                      : "fail"
+                }
+              />
+            ))}
+          </span>
         </div>
         {mismatch.length > 0 && (
           <p className={s.bad}>
@@ -957,8 +1060,8 @@ function Release({ run, baseline }: { run: SuiteRun; baseline: SuiteRun | null }
           </div>
           <p>
             {t(
-              "Counts use matched turns, including contrasts. New false recommendations and all candidate failures overlap the other filters.",
-              "统计两组都测过的轮次，包括对照题。“新增误荐”和“候选版未通过的轮次”可能与其他筛选结果重复。",
+              "Matched turns include contrasts. Filters can overlap.",
+              "统计含对照题，各筛选项可能重叠。",
             )}
           </p>
           <div className={s.pills}>

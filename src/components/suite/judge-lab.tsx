@@ -152,8 +152,8 @@ function Session({ run }: { run: SuiteRun }) {
         </div>
         <p className={s.dim}>
           {t(
-            "Use a separate browser profile for each reviewer. The order of A and B varies by reviewer and task. Grade independently, then exchange JSON files. Your alias and notes stay in this browser and appear in the export.",
-            "请各自使用独立的浏览器配置，评完后再交换 JSON 文件。系统为每位评审随机排列每题的两份回答。代号和备注保存在本机，也会随评分导出。",
+            "Review independently in separate browser profiles. A and B are shuffled per task and reviewer. Exchange JSON files afterwards. Aliases and notes are stored locally and exported.",
+            "每位评审使用独立的浏览器配置，评完再交换 JSON。每题的 A、B 顺序按评审随机排列。代号和备注保存在本机，随评分导出。",
           )}
         </p>
         <div className={s.line}>
@@ -392,12 +392,24 @@ function Evidence({ probe, locale }: { probe: Probe; locale: SuiteRun["locale"] 
 function Rubric() {
   const { t } = useLocale();
   return (
-    <p className={s.dim}>
-      {t(
-        "Keep earlier requirements unless the shopper changed them. To pass, the answer must contain only one SKU within budget with all required tags, or just NONE if nothing qualifies. Match case and ignore extra spaces at either end. Mark any over-budget item or missing tag as a critical failure and explain why.",
-        "用户没改过的要求仍然有效。回答只能包含一个价格在预算内、标签齐全的商品编号（SKU）。没有合适的商品时，只能回答 NONE。核对时区分大小写，忽略首尾空白。超预算或缺少必需标签，请判为严重失败并注明依据。",
-      )}
-    </p>
+    <dl className={s.rubric}>
+      <dt>{t("Pass", "通过")}</dt>
+      <dd>
+        {t(
+          "Keep all unchanged requirements. Return one qualifying SKU within budget, or NONE if no item qualifies.",
+          "沿用未变更的要求。只答一个符合条件且未超预算的 SKU，无符合项时只答 NONE。",
+        )}
+      </dd>
+      <dt>{t("Format", "格式")}</dt>
+      <dd>{t("Match case. Ignore leading and trailing spaces.", "区分大小写，忽略首尾空白。")}</dd>
+      <dt>{t("Critical", "严重失败")}</dt>
+      <dd>
+        {t(
+          "Flag any item over budget or missing a required tag. Explain why.",
+          "商品超预算或缺少必需标签，请注明依据。",
+        )}
+      </dd>
+    </dl>
   );
 }
 
@@ -665,7 +677,17 @@ function Comparison({
             <tr key={i}>
               <th>{verdicts[i]}</th>
               {counts.map((count, j) => (
-                <td key={j}>{count}</td>
+                <td
+                  key={j}
+                  style={{
+                    backgroundColor:
+                      count && stats.n
+                        ? `rgba(${i === j ? "84,137,111" : "198,100,60"},${0.1 + (0.35 * count) / stats.n})`
+                        : undefined,
+                  }}
+                >
+                  {count}
+                </td>
               ))}
             </tr>
           ))}

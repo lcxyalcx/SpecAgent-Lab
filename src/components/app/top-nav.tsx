@@ -77,6 +77,10 @@ export function TopNav() {
 function Masthead({ path }: { path: string }) {
   const home = path === "/" ? "" : "/";
   const { t } = useLocale();
+  const evaluation = legacyLinks.filter(({ href }) =>
+    ["/suite", "/playground", "/benchmark", "/dashboard"].includes(href),
+  );
+  const inEvaluation = evaluation.some((link) => link.href === path);
   const [open, setOpen] = useState(false),
     [expanded, setExpanded] = useState(false);
   const wrapper = useRef<HTMLElement>(null),
@@ -117,7 +121,7 @@ function Masthead({ path }: { path: string }) {
   }, [open, expanded]);
   return (
     <header ref={wrapper} className={styles.mast} data-mast="">
-      <div className={styles.row}>
+      <div className={styles.row} data-workflow={inEvaluation}>
         <Signature />
         <nav
           className={styles.nav}
@@ -148,15 +152,31 @@ function Masthead({ path }: { path: string }) {
               </Link>
             </div>
           </div>
-          <a href={home + "#benchmarks"} onClick={close}>
-            {t("Benchmarks", "测试集")}
-          </a>
-          <a href={home + "#method"} onClick={close}>
-            {t("Methodology", "评测方法")}
-          </a>
-          <a href={repository} target="_blank" rel="noreferrer" onClick={close}>
-            GitHub <ArrowUpRight size={14} />
-          </a>
+          {inEvaluation ? (
+            evaluation.map(({ href, label, zhLabel }) => (
+              <Link
+                href={href}
+                key={href}
+                prefetch={false}
+                onClick={close}
+                aria-current={path === href ? "page" : undefined}
+              >
+                {t(label, zhLabel)}
+              </Link>
+            ))
+          ) : (
+            <>
+              <a href={home + "#benchmarks"} onClick={close}>
+                {t("Benchmarks", "测试集")}
+              </a>
+              <a href={home + "#method"} onClick={close}>
+                {t("Methodology", "评测方法")}
+              </a>
+              <a href={repository} target="_blank" rel="noreferrer" onClick={close}>
+                GitHub <ArrowUpRight size={14} />
+              </a>
+            </>
+          )}
           <a className={styles.mobileOnly} href={home + "#dataset"} onClick={close}>
             {t("Workspace", "工作台")} <ArrowUpRight size={15} />
           </a>
