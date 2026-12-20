@@ -20,9 +20,9 @@ export function messages(t:Task){
   const fees=Object.entries(t.fees).map(([k,v])=>k+"="+v).join(", ");
   const head=[
     txt("Apply the requests in order. Later changes override only the named condition.","按顺序处理要求，后续修改只覆盖提到的条件。"),
-    kit?txt("Pick one item from each of A, B, C. Add prices and capacities. Delivery days = the slowest item.","从 A、B、C 三组各选一件。价格和容量分别相加，到货天数取最慢一件。"):txt("Pick exactly one item.","只选一件商品。"),
+    kit?txt("Pick one item from each of A and B. Add prices and capacities. Delivery days = the slowest item.","从 A、B 两组各选一件。价格和容量分别相加，到货天数取最慢一件。"):txt("Pick exactly one item.","只选一件商品。"),
     txt("Total cost = item prices plus shipping once per distinct store. Shipping: ","总价为商品价格之和加运费。同店只收一次运费。各店运费为 ")+fees,
-    txt("Return only the ID. If no choice works return NONE. ","只返回编号，无解返回 NONE。")+(kit?txt("Join IDs in group order with hyphens, e.g. A1-B2-C3.","编号按组顺序用半角短横线连接，例如 A1-B2-C3。"):""),
+    txt("Return only the ID. If no choice works return NONE. ","只返回编号，无解返回 NONE。")+(kit?txt("Join IDs in group order with a hyphen, e.g. A1-B2.","编号按组顺序用半角短横线连接，例如 A1-B2。"):""),
     txt("ID|store|price|days|capacity","编号|店铺|价格|天数|容量"),catalog
   ].join("\n");
   function request(key:keyof Rules,r:Rules){
@@ -37,7 +37,7 @@ export function messages(t:Task){
   const turns = simple ? [request("priority",b),request("capacity",b)]:
     [request("budget",kit?{...b,budget:b.budget+42}:b),request("priority",b),request("capacity",kit?{...b,capacity:b.capacity-3}:b),request("days",b),request("banned",b)];
   if(kit)turns.push(request("capacity",b),request("budget",b));
-  turns.push(request(t.change,t.after));
+  turns.push(request(t.change,t.after)+"\n"+txt("Using all current requirements, return only the best ID or NONE.","综合仍有效的全部要求，只回复最优编号或 NONE。"));
   return [{role:"system",content:head},...turns.map((content,i)=>({role:"user",content:(i+1)+". "+content}))];
 }
 
@@ -45,7 +45,7 @@ type Order = Pick<Task, "level"|"items"|"fees">;
 function options(t:Order){
   const grouped=(group:string)=>t.items.filter(i=>i.id.startsWith(group));
   if(t.level!=="L3")return t.items.map(x=>[x]);
-  return grouped("A").flatMap(a=>grouped("B").flatMap(b=>grouped("C").map(c=>[a,b,c])));
+  return grouped("A").flatMap(a=>grouped("B").map(b=>[a,b]));
 }
 function assess(t:Order,choices:Item[],r:Rules) {
   const stores=new Set(choices.map(i=>i.store));
@@ -63,11 +63,11 @@ export function eligible(t:Order, r:Rules){
 // The router validates only the submitted selection, without a search for a better one.
 export function keep(t:Pick<Task,"items"|"level"|"fees"|"after">,answer:string){
   const ids=answer.trim().split("-");
-  if(ids.length!==(t.level==="L3"?3:1))return false;
+  if(ids.length!==(t.level==="L3"?2:1))return false;
   const choices:Item[]=[];
   for(const [k,id] of ids.entries()){
     const item=t.items.find(x=>x.id===id);
-    if(!item||id[0]!=="ABC"[k])return false;
+    if(!item||id[0]!=="AB"[k])return false;
     choices.push(item);
   }
   return assess(t,choices,t.after).feasible;
@@ -98,20 +98,20 @@ export function generate(start=seed):Task[]{
       for(let attempt=1;;attempt++){
         if(attempt>5000)throw Error("Unfilled stratum "+[lang,level,j]);
         const fees=Object.fromEntries(stores.map(k=>[k,simple?0:int(2,12)]));
-        const items=Array.from({length:simple?5:kit?9:8},(_,i)=>({
-          id:kit?"ABC"[Math.floor(i/3)]+(1+i%3):"A"+(i+1),store:pick(stores),
+        const items=Array.from({length:simple?5:kit?6:8},(_,i)=>({
+          id:kit?"AB"[Math.floor(i/3)]+(1+i%3):"A"+(i+1),store:pick(stores),
           price:int(12,65),days:int(1,8),capacity:int(2,18)
         }));
         const order={level,items,fees};
         const priority=pick(["cost","time"] as const);
-        const before:Rules={budget:simple?9999:kit?int(115,188):int(42,80),days:simple?9999:int(4,8),
-          capacity:kit?int(17,35):int(4,10),banned:simple?"":pick(stores),priority};
+        const before:Rules={budget:simple?9999:kit?int(80,140):int(42,80),days:simple?9999:int(4,8),
+          capacity:kit?int(10,23):int(4,10),banned:simple?"":pick(stores),priority};
         if(!simple&&!items.some(x=>x.store===before.banned))continue;
         const after={...before};
         switch(change){
-          case "capacity":after.capacity=kit?int(28,48):int(8,18);break;
+          case "capacity":after.capacity=kit?int(19,36):int(8,18);break;
           case "days":after.days=int(2,8);break;
-          case "budget":after.budget=kit?int(74,176):int(21,72);break;
+          case "budget":after.budget=kit?int(47,130):int(21,72);break;
           case "banned":after.banned=pick(items).store;break;
           case "priority":after.priority=priority==="cost"?"time":"cost";break;
         }
@@ -123,7 +123,7 @@ export function generate(start=seed):Task[]{
         const answer=final[0]?.code??"NONE";
         if(answer===previous||(!final.length)!==impossible)continue;
         if(!impossible&&kit&&final.length<2)continue;
-        if(!impossible&&cell.filter(x=>x.answer===answer).length>=(simple?5:kit?2:4))continue;
+        if(!impossible&&cell.filter(x=>x.answer===answer).length>=(simple?5:4))continue;
         cell.push({id:"",lang,...order,before,after,change,previous,answer});
         break;
       }
