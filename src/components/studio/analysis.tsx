@@ -13,12 +13,19 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { compare, passedTrial, plannedTurns, summarize, trialsByCase } from "@/lib/assessment/stats";
+import {
+  compare,
+  passedTrial,
+  plannedTurns,
+  summarize,
+  trialsByCase,
+} from "@/lib/assessment/stats";
 import { getProviderLabel } from "@/lib/ai/catalog";
 import type { Comparison, EvalCase, ExperimentSummary, Experiment } from "@/lib/assessment/types";
 import { pct, primaryIssue, time, usd, type ViewData } from "./labels";
 import { Action, Heading, Panel, Pick, Tag } from "./ui";
 import "./paired.css";
+import s from "./reports.module.css";
 
 export function History({
   history,
@@ -40,10 +47,7 @@ export function History({
     <>
       <Heading
         title={tr("Experiment history", "实验记录")}
-        info={tr(
-          "Open a product evaluation to see its results or resume a review.",
-          "打开一次实验，查看结果或继续盲评。",
-        )}
+        info={<span role="status">{countLabel(visible.length, "experiment")}</span>}
       >
         <label className="ev-search">
           <Search size={15} />
@@ -56,7 +60,7 @@ export function History({
           />
         </label>
       </Heading>
-      <Panel title={countLabel(visible.length, "experiment")}>
+      <Panel className={s.history}>
         <div className="ev-scroll">
           <table>
             <thead>
@@ -247,7 +251,9 @@ function PairMap({
           <b>{selected.title}</b>
           <span>
             {selected.critical
-              ? turnLabel(selected.critical) + " · " + tr("New false recommendation", "新增无解误荐")
+              ? turnLabel(selected.critical) +
+                " · " +
+                tr("New false recommendation", "新增无解误荐")
               : selected.detail}
           </span>
         </span>
@@ -382,8 +388,8 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
                 )
               ) : (
                 <>
-                  {tr("95% CI", "95% 置信区间")} {pp(diff.interval[0])} {tr("to", "至")}{" "}
-                  {pp(diff.interval[1])}
+                  {tr("95% CI", "95% 置信区间")} {pp(diff.interval[0]).split(" ")[0]}{" "}
+                  {tr("to", "至")} {pp(diff.interval[1])}
                 </>
               )}
             </p>
@@ -422,7 +428,7 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
         </div>
       </Panel>
       <Panel
-        title={tr("What changed", "结果发生变化的任务")}
+        title={tr("Changed tasks", "变化明细")}
         actions={
           <Action quiet onClick={() => inspect({ status: "all" })}>
             {tr("All tasks", "全部任务")}
@@ -442,12 +448,12 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
             </p>
           )}
           {groups.map((g) => (
-            <div key={g.label}>
-              <span>
+            <details key={g.label} className={s.change} open={g.tone === "warn"}>
+              <summary>
                 <Tag tone={g.tone}>
                   {g.label} {g.ids.length}
                 </Tag>
-              </span>
+              </summary>
               <div className="ev-pm-links">
                 {g.ids.map((id) => (
                   <button
@@ -466,7 +472,7 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
                   </button>
                 ))}
               </div>
-            </div>
+            </details>
           ))}
         </div>
       </Panel>
@@ -538,12 +544,13 @@ export function Compare({ exp, pair, setPair, inspect, cases }: ViewData & { cas
             </tbody>
           </table>
         </div>
-        <p className="ev-foot">
+        <details className={"ev-foot " + s.more}>
+          <summary>{tr("How to read these numbers", "指标说明")}</summary>
           {tr(
             "pp = percentage points. The interval uses 2,000 paired bootstrap samples. Counts show correct turns out of eligible turns.",
             "按题配对抽样 2,000 次，估计置信区间。分项显示答对轮数 / 适用轮数。",
           )}
-        </p>
+        </details>
       </Panel>
     </>
   );

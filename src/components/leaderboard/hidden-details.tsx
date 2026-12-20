@@ -11,6 +11,8 @@ import hidden from "../../../public/benchmark/hidden.json";
 import type { HiddenPair, HiddenRow } from "./hidden";
 import { ModelMarks } from "./model-marks";
 import styles from "./leaderboard.module.css";
+import s from "./result-notes.module.css";
+import { More, ModelScore } from "./result-notes";
 import chart from "./hidden.module.css";
 
 const { repeats } = hidden;
@@ -34,45 +36,52 @@ export function HiddenRules() {
         <BookOpenText size={16} />
         {t("How we rank", "排名规则")}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-xl max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]">
+      <DialogContent
+        className={s.dialog + " sm:max-w-xl max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]"}
+      >
         <DialogTitle>{t("How we rank", "排名规则")}</DialogTitle>
         <DialogDescription>Frontier 100 · {t("Hidden test", "隐藏测试集")}</DialogDescription>
-        <div className={styles.notes}>
-          <p>
-            <b>{t("100 cross-store orders", "100 道跨店采购题")}</b>
-            {t(
-              "Each order has 625 or 1,024 possible bundles. The model reads ten requests and picks the best bundle, or answers NONE if no bundle qualifies. The 50 Chinese and 50 English tasks are distinct. We keep the tasks and answers private.",
-              "每题有 625 或 1,024 种候选组合。模型读完十轮需求，选出最优方案，无解时答 NONE。中文和英文各 50 题，题目互不重复。为保留复测价值，题面与答案不公开。",
-            )}
-          </p>
-          <p>
-            <b>{t("Accuracy and repeats", "正确率与复测")}</b>
-            {t(
-              `Each entry answers every task ${repeats} times. We score the final answer only, with equal weights. Truncation fails. Ties share a rank. Ten orders are infeasible, so always answering NONE would score 10%.`,
-              `每个模型和组合独立作答 ${repeats} 次，只评最后一轮。每次作答权重相同，截断算错，同分并列。100 题中有 10 题无解，始终回答 NONE 也会得到 10%。`,
-            )}
-          </p>
-          <p>
-            <b>{t("Second calls", "何时调用第二个模型")}</b>
-            {t(
-              "The first model’s answer goes through a check. NONE, invalid codes and orders that break any requirement trigger a second call. So does any bundle that can improve with one swap. The second model sees the original task. Only the final answer is graded. Both calls count toward time and token usage.",
-              "首答为 NONE、格式有误或违反条件时，第二个模型会根据原题独立重答。对于可行方案，逐件尝试替换，只要换一件就有更优解，也会交给第二个模型。只评最终答案，首答和重答都计入耗时和用量。",
-            )}
-          </p>
-          <p>
-            <b>{t("API, time and cost", "接口、耗时与费用")}</b>
-            {t(
-              "All requests set a 1,536-token output limit. OpenAI used low reasoning effort. Paratera requests asked for direct answers with thinking disabled. Providers may implement these settings differently. Scores describe the tested configurations. Time includes network delays. Entries with unverified prices show a dash and receive no cost rank.",
-              "两组请求的输出上限都设为 1,536 token。OpenAI 使用低推理强度，并行科技请求关闭思考。不同服务对这些参数的处理有差异，成绩只代表本次配置。耗时包括网络延迟。单价未核实的模型以“—”标注，不参与费用排名。",
-            )}
-          </p>
-          <p>
-            <b>{t("Reading the intervals", "怎样看置信区间")}</b>
-            {t(
-              `We draw 20,000 paired bootstrap samples, keeping each task’s repeats together and preserving the mix of languages, changes and catalogue sizes. We apply a Bonferroni correction for ${comparisons} pairs across both boards in the selected view.`,
-              `按题目语言、变更类型和候选组合数分层，配对重采样 20,000 次。每次都保留同一题的全部复测结果。比较正确率差距时，对当前语言范围内两个榜单的 ${comparisons} 组比较做 Bonferroni 校正。`,
-            )}
-          </p>
+        <div className={s.notes}>
+          <More title={t("100 cross-store orders", "100 道跨店采购题")}>
+            <p>
+              {t(
+                "Each order has 625 or 1,024 possible bundles. The model reads ten requests and picks the best bundle, or answers NONE if no bundle qualifies. The 50 Chinese and 50 English tasks are distinct. We keep the tasks and answers private.",
+                "每题有 625 或 1,024 种候选组合。模型读完十轮需求，选出最优方案，无解时答 NONE。中文和英文各 50 题，题目互不重复。为保留复测价值，题面与答案不公开。",
+              )}
+            </p>
+          </More>
+          <More title={t("Accuracy and repeats", "正确率与复测")} expanded>
+            <p>
+              {t(
+                `Each entry answers every task ${repeats} times. We score the final answer only, with equal weights. Truncation fails. Ties share a rank. Ten orders are infeasible, so always answering NONE would score 10%.`,
+                `每个模型和组合独立作答 ${repeats} 次，只评最后一轮。每次作答权重相同，截断算错，同分并列。100 题中有 10 题无解，始终回答 NONE 也会得到 10%。`,
+              )}
+            </p>
+          </More>
+          <More title={t("Second calls", "何时调用第二个模型")}>
+            <p>
+              {t(
+                "The first model’s answer goes through a check. NONE, invalid codes and orders that break any requirement trigger a second call. So does any bundle that can improve with one swap. The second model sees the original task. Only the final answer is graded. Both calls count toward time and token usage.",
+                "首答为 NONE、格式有误或违反条件时，第二个模型会根据原题独立重答。对于可行方案，逐件尝试替换，只要换一件就有更优解，也会交给第二个模型。只评最终答案，首答和重答都计入耗时和用量。",
+              )}
+            </p>
+          </More>
+          <More title={t("API, time and cost", "接口、耗时与费用")}>
+            <p>
+              {t(
+                "All requests set a 1,536-token output limit. OpenAI used low reasoning effort. Paratera requests asked for direct answers with thinking disabled. Providers may implement these settings differently. Scores describe the tested configurations. Time includes network delays. Entries with unverified prices show a dash and receive no cost rank.",
+                "两组请求的输出上限都设为 1,536 token。OpenAI 使用低推理强度，并行科技请求关闭思考。不同服务对这些参数的处理有差异，成绩只代表本次配置。耗时包括网络延迟。单价未核实的模型以“—”标注，不参与费用排名。",
+              )}
+            </p>
+          </More>
+          <More title={t("Reading the intervals", "怎样看置信区间")}>
+            <p>
+              {t(
+                `We draw 20,000 paired bootstrap samples, keeping each task’s repeats together and preserving the mix of languages, changes and catalogue sizes. We apply a Bonferroni correction for ${comparisons} pairs across both boards in the selected view.`,
+                `按题目语言、变更类型和候选组合数分层，配对重采样 20,000 次。每次都保留同一题的全部复测结果。比较正确率差距时，对当前语言范围内两个榜单的 ${comparisons} 组比较做 Bonferroni 校正。`,
+              )}
+            </p>
+          </More>
         </div>
         <div className={styles.links}>
           <a
@@ -107,7 +116,6 @@ export function HiddenModel({
   const count = n * repeats;
   const correct = (r: HiddenRow) => Math.round((r.score * count) / 100);
   const stats = [
-    [t("Correct answers", "答对次数"), `${correct(row)}/${count}`],
     [t("Feasible orders correct", "有解时选对"), `${row.feasibleHits}/${count * 0.9}`],
     [t("No match identified", "无解时答对"), `${row.correctNone}/${count * 0.1}`],
     [t("Answered NONE", "回答无解"), `${row.none}/${count}`],
@@ -119,8 +127,6 @@ export function HiddenModel({
           ],
         ]
       : []),
-    [t("Accuracy", "正确率"), row.score.toFixed(2) + "%"],
-    [t("95% CI", "95% 置信区间"), row.ci.join("–") + "%"],
     [t("Always right", "每次都对"), row.stable + "%"],
     [t("Mixed", "有对有错"), row.variable + "%"],
     [t("Always wrong", "每次都错"), 100 - row.stable - row.variable + "%"],
@@ -142,7 +148,9 @@ export function HiddenModel({
           {row.truncated > 0 && t(` · ${row.truncated} cut short`, ` · 截断 ${row.truncated} 次`)}
         </small>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-lg max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]">
+      <DialogContent
+        className={s.dialog + " sm:max-w-lg max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]"}
+      >
         <DialogTitle className={styles.modelHeading}>
           <ModelMarks name={row.name} />
           {row.name}
@@ -151,6 +159,7 @@ export function HiddenModel({
           Frontier 100 · {providerFor(row.name)} ·{" "}
           {t(`${n} tasks × ${repeats} runs`, `${n} 道题 × ${repeats} 次作答`)}
         </DialogDescription>
+        <ModelScore score={row.score} ci={row.ci} count={count} />
         <dl className={styles.stats + " " + chart.summary}>
           {stats.map(([label, value]) => (
             <div key={label}>
@@ -225,7 +234,7 @@ export function HiddenModel({
             </dl>
           </section>
         )}
-        <section className={styles.modelDetail}>
+        <section className={styles.modelDetail + " " + s.bars}>
           <h3>{t("Accuracy by run", "每次复测的正确率")}</h3>
           {row.rounds.map((score, i) => (
             <div key={i}>
@@ -267,7 +276,11 @@ export function HiddenComparison({
     [b, pair.losses],
   ] as const;
   return (
-    <section id="accuracy-gap" tabIndex={-1} className={styles.trends + " " + chart.panel}>
+    <section
+      id="accuracy-gap"
+      tabIndex={-1}
+      className={styles.trends + " " + chart.panel + " " + s.panel}
+    >
       <div className={chart.heading}>
         <h2>{t("Accuracy gap", "正确率差距")}</h2>
         <div className={styles.filters}>
@@ -285,14 +298,14 @@ export function HiddenComparison({
       </div>
       <div className={chart.comparison} aria-live="polite">
         <div className={chart.gap}>
-          <strong>
+          <strong key={index} className={s.amount}>
             {signed(pair.gap)} <small>{t("percentage points", "个百分点")}</small>
           </strong>
           <p>
             {uncertain
               ? t(
-                  "The adjusted interval includes zero. The lead is uncertain.",
-                  "校正后的区间包含 0，暂时无法确认谁能稳定领先。",
+                  "The adjusted interval includes zero. Neither entry has a clear lead.",
+                  "校正后区间含 0，领先优势不确定。",
                 )
               : pair.adjustedP >= 0.05
                 ? t(
@@ -316,8 +329,8 @@ export function HiddenComparison({
           </dl>
         </div>
         <div>
-          <h3>{t("Who got each task right more often?", "同一道题，谁答对的次数更多？")}</h3>
-          <div className={chart.bar} aria-hidden>
+          <h3>{t("More correct answers per task", "逐题胜负")}</h3>
+          <div className={chart.bar + " " + s.split} aria-hidden>
             {more.map(([name, count]) => (
               <i key={name} style={{ flex: count }} />
             ))}
@@ -332,16 +345,13 @@ export function HiddenComparison({
           </dl>
         </div>
       </div>
-      <p className={chart.note}>
-        {t(
-          `Intervals use 20,000 paired resamples. We keep repeat answers together and adjust for all ${comparisons} comparisons across both boards.`,
-          `按题目配对重采样 20,000 次，保留同一题的全部作答记录。校正范围包括两个榜单内的 ${comparisons} 组比较。`,
-        )}
-      </p>
-      <details className={chart.checks}>
-        <summary>
-          {t("Gaps after omitting a group and paired test", "去掉一类题后的分差与配对检验")}
-        </summary>
+      <More className={chart.checks} title={t("Sensitivity and paired test", "分组复核与配对检验")}>
+        <p className={chart.note}>
+          {t(
+            `Intervals use 20,000 paired resamples. We keep repeat answers together and adjust for all ${comparisons} comparisons across both boards.`,
+            `按题目配对重采样 20,000 次，保留同一题的全部作答记录。校正范围包括两个榜单内的 ${comparisons} 组比较。`,
+          )}
+        </p>
         <p>
           {t(
             `We omit each group in turn and compare accuracy on the remaining ${pair.omitGroup[0].n} tasks. Each gap is ${a} minus ${b}, in percentage points.`,
@@ -367,7 +377,7 @@ export function HiddenComparison({
           {t(`Bonferroni (${comparisons} pairs)`, `Bonferroni 校正（${comparisons} 组）`)}{" "}
           <b>p = {probability(pair.adjustedP)}</b>
         </p>
-      </details>
+      </More>
     </section>
   );
 }

@@ -1,11 +1,17 @@
-import { useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { ArrowDown, ArrowRight, Info } from "lucide-react";
+import { ArrowDown, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useLocale } from "@/components/locale";
 import type { RouteRelease, RouteRow } from "@/lib/suite/adaptive-types";
 import type { Grade } from "@/lib/suite/graded-types";
-import { BoardFilters, BoardHeader, useBoardLinks, type RoutingRun } from "./board-controls";
+import {
+  BoardFilters,
+  BoardNote,
+  SortPicker,
+  useBoardMetric,
+  BoardHeader,
+  useBoardLinks,
+  type RoutingRun,
+} from "./board-controls";
 import { RankingTable } from "./ranking-table";
 import { Difficulty, grades, useDifficulty, type Level, type LanguageFilter } from "./difficulty";
 import { GradedTasks } from "./graded-tasks";
@@ -143,10 +149,6 @@ export function RoutingBoard({
   const { t } = useLocale();
   const href = useBoardLinks(run);
   const { titles, subtitles } = useDifficulty();
-  const initial = useSearchParams().get("metric");
-  const [sortBy, sort] = useState<Metric>(
-    initial === "mean" || initial === "cost" ? initial : "score",
-  );
   const report = release.reports[language][level];
   const { rows, n } = report;
   const count = n * release.repeats;
@@ -218,7 +220,7 @@ export function RoutingBoard({
       lower: true,
     },
   );
-  const metric = columns.some((c) => c.id === sortBy) ? sortBy : "score";
+  const [metric, sort] = useBoardMetric(columns);
   const lower = !!columns.find((c) => c.id === metric)?.lower;
   const board = rows
     .filter((r) => r.team === teams)
@@ -243,8 +245,8 @@ export function RoutingBoard({
         singles={singles}
         combinations={rows.length - singles}
         summary={t(
-          `${scope} · ${n} orders × ${release.repeats} runs · ${count} answers per entry`,
-          `${scope} · ${n} 道采购题 × ${release.repeats} 轮 · 每组 ${count} 次作答`,
+          `${n} tasks · ${release.repeats} runs each`,
+          `${n} 题 · 每题 ${release.repeats} 次`,
         )}
         recorded={release.createdAt}
         browse={<GradedTasks source={source} level={level} teams={teams} language={language} />}
@@ -257,20 +259,12 @@ export function RoutingBoard({
       >
         <div className={styles.controls}>
           <Difficulty run={run} level={level} />
-          <BoardFilters run={run} language={language}>
-            <label>
-              {t("Sort by", "排序")}
-              <select value={metric} onChange={(e) => sort(e.target.value as Metric)}>
-                {columns.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <BoardFilters run={run} language={language} expandable>
+            <SortPicker columns={columns} metric={metric} sort={sort} />
           </BoardFilters>
         </div>
         <RankingTable
+          primary={["score", "mean", "cost", "escalation"]}
           teams={teams}
           rows={ranked}
           columns={columns}
@@ -314,15 +308,12 @@ export function RoutingBoard({
             {run === "hybrid" ? "Route 120" : "Hybrid 120"} <ArrowRight size={14} />
           </Link>
         </div>
-        <div className={styles.foot}>
-          <Info size={15} />
-          <span>
-            {t(
-              "Times include retries. Estimates use uncached prices for all calls, including fallback. Select a name for details.",
-              "耗时含重试等待，费用按首答和兜底的未缓存单价估算。点击名称查看调用明细。",
-            )}
-          </span>
-        </div>
+        <BoardNote>
+          {t(
+            "Times include retries. Estimates use uncached prices for all calls, including fallback. Select a name for details.",
+            "耗时含重试等待，费用按首答和兜底的未缓存单价估算。点击名称查看调用明细。",
+          )}
+        </BoardNote>
       </section>
       <RouteReview run={run} report={report} count={count} title={title} />
     </div>

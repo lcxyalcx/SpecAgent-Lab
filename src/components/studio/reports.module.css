@@ -1,0 +1,274 @@
+.intro h1 > span:first-child {
+  display: inline;
+  padding-bottom: 0.08em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 10' preserveAspectRatio='none'%3E%3Cpath d='M2 8 Q 84 -1 218 5 Q132 3 43 9' fill='none' stroke='%23c26140' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E")
+    no-repeat left bottom / min(100%, 6em) 0.22em;
+}
+.mode {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #efede7;
+}
+.mode button {
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 8px;
+  color: #68645a;
+}
+.mode button:hover {
+  color: var(--link);
+}
+.mode [aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    0 1px 4px #332a1515,
+    0 0 0 1px #2e201509;
+}
+.charts {
+  --baseline: #608b7e;
+}
+.charts .legend {
+  gap: 5px 14px;
+  align-items: baseline;
+}
+.charts .legend b {
+  font-weight: 550;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.legend > span > b {
+  min-width: 4.8ch;
+}
+.chart .cursor {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-left: 1px dashed #bd715461;
+  pointer-events: none;
+}
+.chart button[data-current="true"] {
+  color: var(--link);
+  font-weight: 600;
+}
+.chart button[data-current="true"] i {
+  outline: 4px solid #c261401c;
+  outline-offset: 2px;
+}
+.chart button[aria-pressed="true"] > span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.more.more > summary {
+  color: var(--link);
+  margin: 0;
+  width: fit-content;
+}
+.more summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.change.change summary {
+  margin: 0;
+  padding-block: 9px;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.change > summary::-webkit-details-marker {
+  display: none;
+}
+.change > summary::after {
+  content: "+";
+  font-size: 21px;
+  font-weight: 350;
+  line-height: 1;
+  color: var(--link);
+}
+.change[open] > summary::after {
+  transform: rotate(45deg);
+}
+.change + .change {
+  border-top: 1px solid var(--line);
+}
+.change > div {
+  padding-bottom: 14px;
+}
+.history tr:first-child th {
+  border-top: 0;
+}
+.timeline {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.timeline button {
+  position: relative;
+  flex: 1 1 26px;
+  max-width: 57px;
+  min-height: 34px;
+  border-radius: 7px;
+  background: #e8f0eb;
+  color: #376453;
+  font-weight: 550;
+}
+.timeline button[data-state="failed"] {
+  background: #b55032;
+  color: white;
+}
+.timeline button[data-state="warn"] {
+  background: #fbf0d5;
+  color: #87571c;
+}
+.timeline button b {
+  margin-left: 2px;
+  font-size: 11px;
+}
+.timeline button:hover {
+  box-shadow:
+    0 0 0 1px currentColor,
+    0 0 0 2px #ccb097;
+}
+.jumps.jumps {
+  background: transparent;
+  padding: 0;
+  font-size: 12px;
+}
+.turn.turn:not([open]) {
+  padding-block: 12px;
+}
+.turn.turn:not([open]) > summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.turn.turn:not([open]) > summary > span:nth-child(2) {
+  flex: 1;
+  min-width: min(100%, 150px);
+  font: inherit;
+}
+.turn.turn:not([open]) > summary > svg {
+  margin-left: auto;
+}
+.turn.turn[open] {
+  box-shadow: inset 3px 0 0 var(--accent-ink);
+}
+.start.start {
+  align-self: start;
+}
+.guide.guide {
+  background: transparent;
+  box-shadow: none;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.guide h2 {
+  color: var(--ink);
+}
+.ballot.ballot > div:global(.ev-box) {
+  background: transparent;
+  padding: 0 0 14px;
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+.ballot legend {
+  margin-bottom: 10px;
+}
+.ballot fieldset label {
+  border: 1px solid var(--line);
+  padding: 10px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.ballot fieldset label:has(:checked) {
+  background: #fbf3eb;
+  border-color: #d89675;
+}
+@media (max-width: 760px) {
+  .guide.guide {
+    border-width: 1px 0 0;
+  }
+  .timeline {
+    gap: 4px;
+  }
+  .timeline button {
+    flex-basis: 21px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 400px) {
+  .timeline {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .timeline button {
+    max-width: none;
+  }
+  .turn.turn:not([open]) > summary {
+    display: grid;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chart .cursor {
+    transition: left 0.15s ease-out;
+  }
+  .mode [aria-pressed="true"] {
+    animation: appear 0.2s ease-out;
+  }
+  .charts :global(.ev-ring) {
+    animation: appear 0.46s ease-out both;
+  }
+  .intro + div b,
+  .charts :global(.ev-causes) button {
+    animation: appear 0.25s ease-out both;
+  }
+  .charts :global(.ev-causes) button:nth-child(2) {
+    animation-delay: 0.07s;
+  }
+  .charts :global(.ev-causes) button:nth-child(n + 3) {
+    animation-delay: 0.14s;
+  }
+  .change summary::after,
+  .timeline.timeline button {
+    transition: transform 0.18s ease;
+  }
+  .timeline button:hover {
+    transform: translateY(-2px);
+  }
+  .ballot,
+  .more[open] > p,
+  .change[open] > div {
+    animation: appear 0.23s ease-out both;
+  }
+  .ballot fieldset label {
+    transition:
+      background 0.18s,
+      border-color 0.18s;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0.1;
+      transform: translateY(5px);
+    }
+  }
+}
+@media (max-width: 480px) {
+  .mode button {
+    padding: 5px 9px;
+  }
+  .charts .legend {
+    gap: 4px 9px;
+  }
+  .charts .legend span {
+    gap: 4px;
+  }
+}

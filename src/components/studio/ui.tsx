@@ -1,14 +1,16 @@
 import { useLocale } from "@/components/locale";
 import { studioLabels } from "./labels";
 import {
+  useRef,
   useState,
-  type ButtonHTMLAttributes,
+  type ComponentPropsWithRef,
   type ReactNode,
   type SelectHTMLAttributes,
 } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  ArrowUpRight,
   ChartNoAxesCombined,
   MessagesSquare,
   Play,
@@ -32,7 +34,7 @@ import {
 
 import { LanguageSwitch } from "@/components/locale";
 import { translate } from "@/lib/locale";
-import { getLegacyLinks } from "@/components/app/top-nav";
+import { getLegacyLinks, ScoutMark } from "@/components/app/top-nav";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 const makeSections = (tr: ReturnType<typeof translate>) => ({
@@ -56,7 +58,7 @@ export function Action({
   quiet,
   className = "",
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
+}: ComponentPropsWithRef<"button"> & {
   primary?: boolean;
   quiet?: boolean;
 }) {
@@ -173,13 +175,30 @@ export function Failure({ children }: { children: ReactNode }) {
   );
 }
 
+function NavGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="ev-nav-group" open>
+      <summary>
+        {title}
+        <ChevronDown size={14} aria-hidden />
+      </summary>
+      <div>{children}</div>
+    </details>
+  );
+}
+
 function Sidebar({ section, close }: { section: Section; close?: () => void }) {
   const { locale } = useLocale();
   const { tr } = studioLabels(locale);
   const home = usePathname() + "#top";
 
   const sections = makeSections(tr);
-  const icons = { "/playground": MessagesSquare, "/benchmark": Play, "/dashboard": ChartNoAxesCombined, "/runs/demo-run": BookOpen };
+  const icons = {
+    "/playground": MessagesSquare,
+    "/benchmark": Play,
+    "/dashboard": ChartNoAxesCombined,
+    "/runs/demo-run": BookOpen,
+  };
   const item = (key: Section) => {
     const { title, icon: Icon } = sections[key];
     return (
@@ -197,36 +216,50 @@ function Sidebar({ section, close }: { section: Section; close?: () => void }) {
   return (
     <>
       <a className="ev-brand" href={home} onClick={close}>
+        <ScoutMark />
         <span>
           SpecAgent <em>Lab</em>
         </span>
       </a>
-      <nav className="ev-nav" aria-label={tr("Workspace", "工作区")}>
-        <span>{tr("Workspace", "工作区")}</span>
+      <nav className="ev-nav" aria-label={tr("Workspace", "工作台")}>
         {item("dataset")}
-        <Link href="/leaderboard" prefetch={false} onClick={close}>
-          <Trophy size={17} />{tr("Leaderboard", "模型榜单")}
+        <Link href="/leaderboard?run=hybrid" prefetch={false} onClick={close}>
+          <Trophy size={17} />
+          {tr("Leaderboard", "模型榜单")}
+          <ArrowUpRight size={14} aria-hidden />
         </Link>
         <Link href="/suite" prefetch={false} onClick={close}>
-          <ChartNoAxesCombined size={17} />{tr("Benchmark", "评测中心")}
+          <ChartNoAxesCombined size={17} />
+          {tr("Benchmark", "评测中心")}
+          <ArrowUpRight size={14} aria-hidden />
         </Link>
-        <span>{tr("Workflow evaluation", "工作流评测")}</span>
-        {getLegacyLinks(locale).filter(link => !["/suite", "/leaderboard"].includes(link.href)).map(({ href, label }) => {
-          const Icon = icons[href as keyof typeof icons] ?? BookOpen;
-          return (
-            <Link href={href} key={href} prefetch={false} onClick={close}>
-              <Icon size={17} />{label}
-            </Link>
-          );
-        })}
-        <span>{tr("Shopping assistant", "购物助手")}</span>
-        {item("overview")}
-        {item("history")}
-        {item("compare")}
-        {item("cases")}
-        {item("review")}
+        <NavGroup title={tr("Workflow evaluation", "工作流评测")}>
+          {getLegacyLinks(locale)
+            .filter((link) => !["/suite", "/leaderboard"].includes(link.href))
+            .map(({ href, label }) => {
+              const Icon = icons[href as keyof typeof icons] ?? BookOpen;
+              return (
+                <Link href={href} key={href} prefetch={false} onClick={close}>
+                  <Icon size={17} />
+                  {label}
+                </Link>
+              );
+            })}
+        </NavGroup>
+        <NavGroup
+          key={section === "dataset" || section === "settings" ? "idle" : "active"}
+          title={tr("Shopping assistant", "购物助手")}
+        >
+          {item("overview")}
+          {item("history")}
+          {item("compare")}
+          {item("cases")}
+          {item("review")}
+        </NavGroup>
       </nav>
-      <nav className="ev-nav ev-settings">{item("settings")}</nav>
+      <nav className="ev-nav ev-settings" aria-label={tr("Settings", "设置")}>
+        {item("settings")}
+      </nav>
     </>
   );
 }
@@ -251,30 +284,31 @@ export function Frame({
 
   const [drawer, setDrawer] = useState(false);
   const [compact, setCompact] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
   return (
     <div className={"ev ev-layout" + (compact ? " ev-compact" : "")}>
-      <aside className="ev-sidebar">
+      <aside className="ev-sidebar" id="ev-sidebar" inert={compact}>
         <Sidebar section={section} />
       </aside>
-      {drawer && (
-        <Dialog open onOpenChange={setDrawer}>
-          <DialogContent
-            aria-describedby={undefined}
-            className="ev ev-drawer left-0 top-0 translate-x-0 translate-y-0"
-          >
-            <DialogTitle className="sr-only">
-              {tr("Workspace navigation", "工作区导航")}
-            </DialogTitle>
-            <Sidebar section={section} close={() => setDrawer(false)} />
-          </DialogContent>
-        </Dialog>
-      )}
+      <Dialog open={drawer} onOpenChange={setDrawer}>
+        <DialogContent
+          aria-describedby={undefined}
+          onCloseAutoFocus={() => opener.current?.focus()}
+          className="ev ev-drawer left-0 top-0 translate-x-0 translate-y-0"
+        >
+          <DialogTitle className="sr-only">{tr("Workspace navigation", "工作区导航")}</DialogTitle>
+          <Sidebar section={section} close={() => setDrawer(false)} />
+        </DialogContent>
+      </Dialog>
       <div className="ev-work">
         <header className="ev-toolbar">
           <div className="ev-row">
             <Action
               quiet
               className="ev-menu"
+              ref={opener}
+              aria-haspopup="dialog"
+              aria-expanded={drawer}
               aria-label={tr("Open navigation", "打开导航")}
               onClick={() => setDrawer(true)}
             >
@@ -283,6 +317,7 @@ export function Frame({
             <Action
               quiet
               className="ev-collapse"
+              aria-controls="ev-sidebar"
               aria-expanded={!compact}
               aria-label={compact ? tr("Show sidebar", "展开侧栏") : tr("Hide sidebar", "收起侧栏")}
               onClick={() => setCompact(!compact)}
@@ -291,7 +326,7 @@ export function Frame({
             </Action>
             <span className="ev-crumb">
               {section === "dataset"
-                ? tr("Workspace", "工作区")
+                ? tr("Workspace", "工作台")
                 : section === "settings"
                   ? tr("Settings", "设置")
                   : tr("Shopping assistant", "购物助手")}
@@ -318,9 +353,18 @@ export function Frame({
                         <span className="ev-export-label">{tr("Export", "导出")}</span>
                       </Action>
                     )}
-                    <Action primary onClick={create} disabled={!download || busy}>
+                    <Action
+                      primary
+                      onClick={create}
+                      disabled={!download || busy}
+                      aria-label={
+                        busy ? tr("Loading…", "加载中…") : tr("New experiment", "新建实验")
+                      }
+                    >
                       <Plus size={16} />
-                      {busy ? tr("Loading…", "加载中…") : tr("New experiment", "新建实验")}
+                      <span>
+                        {busy ? tr("Loading…", "加载中…") : tr("New experiment", "新建实验")}
+                      </span>
                     </Action>
                   </div>
                 )}

@@ -3,8 +3,7 @@
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Info } from "lucide-react";
-import { BoardFilters, BoardHeader, useBoardLinks } from "./board-controls";
+import { BoardFilters, BoardNote, BoardHeader, useBoardLinks } from "./board-controls";
 import { RankingTable } from "./ranking-table";
 import { HiddenLeaderboard } from "./hidden";
 import { useLocale } from "@/components/locale";
@@ -176,7 +175,7 @@ export function Leaderboard({
     {
       id: "escalation",
       fixed: true,
-      title: t("Escalated", "升级率"),
+      title: t("Fallback", "兜底率"),
       note: t(
         `Share of ${decisions} turns sent to the second model`,
         `${decisions} 轮中调用第二个模型的占比`,
@@ -282,6 +281,9 @@ export function Leaderboard({
     <div className={styles.page}>
       <BoardHeader
         run={run}
+        onRunChange={() => {
+          if (!categories) sort("score");
+        }}
         singles={legacy ? archive.length : singles.length}
         combinations={combinations.length}
         summary={
@@ -305,7 +307,8 @@ export function Leaderboard({
       />
       <section className={styles.panel} aria-label={teams ? teamTitle : singleTitle}>
         {teams && (
-          <p className={styles.routing}>
+          <details className={styles.routing}>
+            <summary>{t("Routing rules", "路由规则")}</summary>
             {frontier
               ? t(
                   "Luna answers first. At turn 4, the second model takes over for NONE or invalid codes. At turns 7 and 10 and after the edit, it always answers independently.",
@@ -315,7 +318,7 @@ export function Leaderboard({
                   "Luna answers first. In the first five turns, the second model takes over if Luna gives no valid product ID. From turn 6 it always answers independently.",
                   "Luna 先答。前五轮若未给出目录中的商品编号（含返回 NONE），由第二个模型重答。第 6 轮起，每轮都由第二个模型独立重答。",
                 )}
-          </p>
+          </details>
         )}
         <div className={styles.controls}>
           <div className={styles.switch} role="group" aria-label={t("Breakdown", "榜单维度")}>
@@ -326,13 +329,7 @@ export function Leaderboard({
               {t("By category", "分品类")}
             </button>
           </div>
-          <BoardFilters
-            run={run}
-            language={language}
-            onRunChange={() => {
-              if (!categories) sort("score");
-            }}
-          >
+          <BoardFilters run={run} language={language}>
             {legacy && (
               <label>
                 {t("Runtime", "运行环境")}
@@ -420,25 +417,22 @@ export function Leaderboard({
             {t("No complete runs for this selection.", "没有符合筛选条件的完整记录。")}
           </p>
         )}
-        <div className={styles.foot}>
-          <Info size={15} />
-          <span>
-            {legacy
-              ? t(
-                  "Select a model to view its original results. Compare times within the same runtime.",
-                  "点击模型名可查看原始记录。比较耗时前，请先选择同一运行环境。",
-                )
-              : t(
-                  `Measured over ${decisions} turns. Times include network delays. Costs use standard API rates per 1,000 turns without cache discounts.`,
-                  `共统计 ${decisions} 轮，耗时含网络延迟。每千轮费用按 API 标准价格估算，不计缓存折扣。`,
-                )}
-            {teams &&
-              t(
-                " Open a team to compare it with the second model alone.",
-                "点击组合名，可查看与第二个模型单独作答时的差距。",
+        <BoardNote>
+          {legacy
+            ? t(
+                "Select a model to view its original results. Compare times within the same runtime.",
+                "点击模型名可查看原始记录。比较耗时前，请先选择同一运行环境。",
+              )
+            : t(
+                `Measured over ${decisions} turns. Times include network delays. Costs use standard API rates per 1,000 turns without cache discounts.`,
+                `共统计 ${decisions} 轮，耗时含网络延迟。每千轮费用按 API 标准价格估算，不计缓存折扣。`,
               )}
-          </span>
-        </div>
+          {teams &&
+            t(
+              " Open a team to compare it with the second model alone.",
+              "点击组合名，可查看与第二个模型单独作答时的差距。",
+            )}
+        </BoardNote>
       </section>
       {models.length > 0 && (frontier || scoring.values.overall > 0) && (
         <Trajectory

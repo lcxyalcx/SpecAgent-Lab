@@ -13,10 +13,23 @@
 
 ## News
 
-**2026-12-20** · [Hybrid 120](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid) measures [routing with and without an L3 check](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-comparison) on 120 fresh orders, with [timing and costs](docs/leaderboard.md) for every fallback.
+**2026-12-20** · [Single models](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid) and [model teams](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams) now show accuracy, time and cost together. [All metrics](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams&columns=all) adds difficulty splits and 95% intervals.
+
+<details>
+<summary>Preview the rankings and workspace</summary>
+
+[![Single models on Hybrid 120](docs/single-board.png)](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid)
+
+[![Model teams on Hybrid 120, including fallback rates](docs/team-board.png)](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams)
+
+[![Switch between per-turn and cumulative pass rates in the sample report](docs/workspace.png)](https://spec-agent-lab.vercel.app/#overview)
+
+</details>
 
 <details>
 <summary>Earlier results</summary>
+
+**2026-12-20** · [Hybrid 120](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid) measures [routing with and without an L3 check](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-comparison) on 120 fresh orders, with [timing and costs](docs/leaderboard.md) for every fallback.
 
 **2026-12-20** · [Route 120](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) compares single models and [routing strategies](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams#adaptive-comparison) on 120 fresh tasks, counting both the discarded draft and the fallback in [time and cost](docs/leaderboard.md).
 

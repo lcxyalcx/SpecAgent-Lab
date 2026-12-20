@@ -13,10 +13,23 @@
 
 ## News
 
-**2026-12-20** · [Hybrid 120](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid) 用 120 道新题对比单模型和[分档、混合、自适应路由](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-comparison)，[报告](docs/zh/leaderboard.md)单列 L3 质检耗时和兜底开销。
+**2026-12-20** · [单模型榜](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid)和[模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams)并排展示正确率、耗时与费用，展开[全部指标](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams&columns=all)可查看分档得分和 95% 置信区间。
+
+<details>
+<summary>预览榜单和工作台</summary>
+
+[![Hybrid 120 单模型榜](docs/zh-single-board.png)](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid)
+
+[![Hybrid 120 模型组合榜，含兜底率](docs/zh-team-board.png)](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams)
+
+[![示例报告，可切换逐轮与累计通过率](docs/zh-workspace.png)](https://spec-agent-lab.vercel.app/#overview)
+
+</details>
 
 <details>
 <summary>往期更新</summary>
+
+**2026-12-20** · [Hybrid 120](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid) 用 120 道新题对比单模型和[分档、混合、自适应路由](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-comparison)，[报告](docs/zh/leaderboard.md)单列 L3 质检耗时和兜底开销。
 
 **2026-12-20** · [Route 120](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) 用 120 道新题对比单模型和[新旧路由](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams#adaptive-comparison)，[耗时与费用](docs/zh/leaderboard.md)均计入未采纳的初答和大模型兜底。
 

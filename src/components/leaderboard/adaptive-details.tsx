@@ -20,6 +20,8 @@ import { grades, useDifficulty } from "./difficulty";
 import type { RoutingRun } from "./board-controls";
 import { HybridBreakdown, HybridRules, HybridRoutes } from "./hybrid-details";
 import styles from "./leaderboard.module.css";
+import s from "./result-notes.module.css";
+import { More, ModelScore } from "./result-notes";
 import graded from "./graded.module.css";
 import css from "./adaptive.module.css";
 
@@ -46,97 +48,107 @@ export function RouteRules({ run, release }: { run: RoutingRun; release: RouteRe
         <BookOpenText size={16} />
         {t("How we rank", "排名规则")}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-2xl max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]">
+      <DialogContent
+        className={s.dialog + " sm:max-w-2xl max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]"}
+      >
         <DialogTitle>{t("How we rank", "排名规则")}</DialogTitle>
         <DialogDescription>
           {run === "hybrid" ? "Hybrid 120" : "Route 120"} ·{" "}
           {release.decisions.toLocaleString("en-US")} {t("decisions", "次决策")} ·{" "}
           {release.calls.toLocaleString("en-US")} {t("completed calls", "次已完成调用")}
         </DialogDescription>
-        <div className={styles.notes}>
-          <p>
-            <b>{t("Fresh orders", "新题对照")}</b>
-            {t(
-              "The three levels use the Graded 120 format with new catalogs. Each level has 20 Chinese and 20 English orders. Each entry answers every order three times. An exact final ID or a correct NONE earns one point. Truncated answers earn zero. Entries rank separately on each board by mean accuracy, with ties sharing a rank.",
-              "沿用 Graded 120 的三档题型，换用全新目录，每档中英文各 20 题。每个配置每题独立作答三次，最终编号完全匹配或正确回答 NONE 得一分，截断计错。单模型与组合分榜按平均正确率排名，同分并列。",
-            )}
-          </p>
-          <p>
-            <b>{t("Original and compact inputs", "原始与精简输入")}</b>
-            {t(
-              "The original gives the full request history. Compact inputs keep every candidate and state the current rules. They omit free shipping on L1, add shipping to each L2 item and retain store fees on L3. Results include this preprocessing.",
-              "原始输入包含逐轮需求。精简版先解析历史，保留所有候选和最终生效条件。L1 省去零运费，L2 把运费计入每件商品的总价，L3 保留各店运费。成绩包含这一步预处理的影响。",
-            )}
-          </p>
+        <div className={s.notes}>
+          <More title={t("Fresh orders", "新题对照")} expanded>
+            <p>
+              {t(
+                "The three levels use the Graded 120 format with new catalogs. Each level has 20 Chinese and 20 English orders. Each entry answers every order three times. An exact final ID or a correct NONE earns one point. Truncated answers earn zero. Entries rank separately on each board by mean accuracy, with ties sharing a rank.",
+                "沿用 Graded 120 的三档题型，换用全新目录，每档中英文各 20 题。每个配置每题独立作答三次，最终编号完全匹配或正确回答 NONE 得一分，截断计错。单模型与组合分榜按平均正确率排名，同分并列。",
+              )}
+            </p>
+          </More>
+          <More title={t("Original and compact inputs", "原始与精简输入")}>
+            <p>
+              {t(
+                "The original gives the full request history. Compact inputs keep every candidate and state the current rules. They omit free shipping on L1, add shipping to each L2 item and retain store fees on L3. Results include this preprocessing.",
+                "原始输入包含逐轮需求。精简版先解析历史，保留所有候选和最终生效条件。L1 省去零运费，L2 把运费计入每件商品的总价，L3 保留各店运费。成绩包含这一步预处理的影响。",
+              )}
+            </p>
+          </More>
           {run === "hybrid" ? (
             <HybridRules />
           ) : (
             <>
-              <p>
-                <b>{t("Routing policies", "路由方案")}</b>
-                {t(
-                  "V1 checks format and hard constraints, sending NONE and failed checks to the second model. Level only sends L1 and L2 to Qwen3.8-Max and L3 to GLM-5.2. Adaptive uses AirX first for L1 capacity changes. Max answers independently if that draft fails the stricter check. Direct and fallback answers are final.",
-                  "V1 检查格式和硬约束，首答为 NONE 或未通过检查时由第二个模型重答。仅按难度分配时，L1 和 L2 交给 Qwen3.8-Max，L3 交给 GLM-5.2。自适应版只在 L1 修改容量时让 AirX 先答，未通过更严格的检查则由 Max 独立重答。直答和兜底结果都不再重试。",
-                )}
-              </p>
-              <p>
-                <b>{t("Paired 95% intervals", "配对 95% 区间")}</b>
-                {t(
-                  "We resample whole orders 20,000 times within language and level, keeping all calls and repeats together. The two main comparisons use Adaptive · Compact against the original GLM-5.2 and V1 Flash → Max. Other comparisons and subsets are exploratory. Intervals are unadjusted for multiple comparisons.",
-                  "按语言和难度分层，整题重采样 20,000 次，保留同一题的全部配置和复测。主对照为精简自适应路由分别与原始输入 GLM-5.2、V1 Flash → Max 比较。其余对照和分组结果用于探索。区间未做多重比较校正。",
-                )}
-              </p>
+              <More title={t("Routing policies", "路由方案")}>
+                <p>
+                  {t(
+                    "V1 checks format and hard constraints, sending NONE and failed checks to the second model. Level only sends L1 and L2 to Qwen3.8-Max and L3 to GLM-5.2. Adaptive uses AirX first for L1 capacity changes. Max answers independently if that draft fails the stricter check. Direct and fallback answers are final.",
+                    "V1 检查格式和硬约束，首答为 NONE 或未通过检查时由第二个模型重答。仅按难度分配时，L1 和 L2 交给 Qwen3.8-Max，L3 交给 GLM-5.2。自适应版只在 L1 修改容量时让 AirX 先答，未通过更严格的检查则由 Max 独立重答。直答和兜底结果都不再重试。",
+                  )}
+                </p>
+              </More>
+              <More title={t("Paired 95% intervals", "配对 95% 区间")}>
+                <p>
+                  {t(
+                    "We resample whole orders 20,000 times within language and level, keeping all calls and repeats together. The two main comparisons use Adaptive · Compact against the original GLM-5.2 and V1 Flash → Max. Other comparisons and subsets are exploratory. Intervals are unadjusted for multiple comparisons.",
+                    "按语言和难度分层，整题重采样 20,000 次，保留同一题的全部配置和复测。主对照为精简自适应路由分别与原始输入 GLM-5.2、V1 Flash → Max 比较。其余对照和分组结果用于探索。区间未做多重比较校正。",
+                  )}
+                </p>
+              </More>
             </>
           )}
-          <p>
-            <b>{t("Time and estimated cost", "耗时与估算费用")}</b>
-            {t(
-              "Time includes local processing and checks, network time, discarded drafts and fallback. Estimates use uncached list prices per 1,000 decisions, without discounts or CPU costs. Actual Paratera charges may differ.",
-              "总耗时包含本地处理与检查、网络、首答和兜底。按未缓存的原厂公开价格估算每千次决策费用，未计折扣和本地计算费用。并行科技实际扣费以账单为准。",
-            )}
-          </p>
-          <p>
-            <b>{t("Recorded usage", "本轮用量")}</b>
-            {t(
-              `The API reported ${release.tokens.toLocaleString("en-US")} tokens, estimated at $${release.totalUsd.toFixed(4)}.`,
-              `本轮共记录 ${release.tokens.toLocaleString("en-US")} 个 token，按公开价格约合 ${release.totalUsd.toFixed(4)} 美元。`,
-            )}
-            {release.interruptions > 0 &&
-              (run === "hybrid"
-                ? t(
-                    ` Latency includes retries for ${release.interruptions} interrupted requests. Their token counts and cost are unknown.`,
-                    `${release.interruptions} 次中断后的重试等待已计入延迟。中断请求未返回用量，无法计价。`,
-                  )
-                : t(
-                    ` All ${release.interruptions} interruptions occurred on the second run of R007, with compact inputs to Qwen3.8-Max alone, Level only and Adaptive. Each affected Max call took about 239 seconds including retry waits. We kept these times. Interrupted attempts returned no token counts, so their cost is unknown.`,
-                    `${release.interruptions} 次中断均发生在 R007 第二轮，涉及精简输入下的 Qwen3.8-Max 单模型、仅按难度分配和自适应路由。受影响的 Max 调用各耗时约 239 秒，含重试等待，全部计入延迟。中断请求未返回用量，无法计价。`,
-                  ))}
-          </p>
-          <table className={styles.prices}>
-            <caption>
-              {t("List prices in USD per million tokens", "原厂单价，美元/百万 token")}
-            </caption>
-            <thead>
-              <tr>
-                <th>{t("Model and source", "模型及来源")}</th>
-                <th>{t("Input", "输入")}</th>
-                <th>{t("Output", "输出")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(release.prices).map(([name, p]) => (
-                <tr key={name}>
-                  <th scope="row">
-                    <a className={styles.compare} href={p.url} target="_blank" rel="noreferrer">
-                      {name} <ExternalLink size={13} />
-                    </a>
-                  </th>
-                  <td>{p.input}</td>
-                  <td>{p.output}</td>
+          <More title={t("Time and estimated cost", "耗时与估算费用")}>
+            <p>
+              {t(
+                "Time includes local processing and checks, network time, discarded drafts and fallback. Estimates use uncached list prices per 1,000 decisions, without discounts or CPU costs. Actual Paratera charges may differ.",
+                "总耗时包含本地处理与检查、网络、首答和兜底。按未缓存的原厂公开价格估算每千次决策费用，未计折扣和本地计算费用。并行科技实际扣费以账单为准。",
+              )}
+            </p>
+          </More>
+          <More title={t("Recorded usage", "本轮用量")}>
+            <p>
+              {t(
+                `The API reported ${release.tokens.toLocaleString("en-US")} tokens, estimated at $${release.totalUsd.toFixed(4)}.`,
+                `本轮共记录 ${release.tokens.toLocaleString("en-US")} 个 token，按公开价格约合 ${release.totalUsd.toFixed(4)} 美元。`,
+              )}
+              {release.interruptions > 0 &&
+                (run === "hybrid"
+                  ? t(
+                      ` Latency includes retries for ${release.interruptions} interrupted requests. Their token counts and cost are unknown.`,
+                      `${release.interruptions} 次中断后的重试等待已计入延迟。中断请求未返回用量，无法计价。`,
+                    )
+                  : t(
+                      ` All ${release.interruptions} interruptions occurred on the second run of R007, with compact inputs to Qwen3.8-Max alone, Level only and Adaptive. Each affected Max call took about 239 seconds including retry waits. We kept these times. Interrupted attempts returned no token counts, so their cost is unknown.`,
+                      `${release.interruptions} 次中断均发生在 R007 第二轮，涉及精简输入下的 Qwen3.8-Max 单模型、仅按难度分配和自适应路由。受影响的 Max 调用各耗时约 239 秒，含重试等待，全部计入延迟。中断请求未返回用量，无法计价。`,
+                    ))}
+            </p>
+          </More>
+          <More title={t("Model prices", "各模型单价")}>
+            <table className={styles.prices}>
+              <caption>
+                {t("List prices in USD per million tokens", "原厂单价，美元/百万 token")}
+              </caption>
+              <thead>
+                <tr>
+                  <th>{t("Model and source", "模型及来源")}</th>
+                  <th>{t("Input", "输入")}</th>
+                  <th>{t("Output", "输出")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {Object.entries(release.prices).map(([name, p]) => (
+                  <tr key={name}>
+                    <th scope="row">
+                      <a className={styles.compare} href={p.url} target="_blank" rel="noreferrer">
+                        {name} <ExternalLink size={13} />
+                      </a>
+                    </th>
+                    <td>{p.input}</td>
+                    <td>{p.output}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </More>
         </div>
         <div className={styles.links}>
           {[
@@ -173,7 +185,6 @@ export function RouteDetails({
   const marks = r.models.join(" → ");
   const fallback = Math.round((count * r.escalation) / 100);
   const metrics = [
-    [t("Correct", "答对次数"), Math.round((r.score * count) / 100) + " / " + count],
     [t("Completed calls", "已完成调用"), count + fallback],
     [t("Fallbacks", "兜底次数"), fallback],
     [t("Mean time", "平均耗时"), r.mean + " ms"],
@@ -195,7 +206,9 @@ export function RouteDetails({
           {t("95% CI", "95% 区间")} {r.ci.map((v) => v.toFixed(2)).join("–")}%
         </small>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-lg max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]">
+      <DialogContent
+        className={s.dialog + " sm:max-w-lg max-h-[88dvh] overflow-y-auto p-6 bg-[#fffefa]"}
+      >
         <DialogTitle className={styles.modelHeading}>
           <ModelMarks name={marks} />
           {name}
@@ -208,6 +221,7 @@ export function RouteDetails({
               ? t("Compact input", "精简输入")
               : t("Full history", "原始输入")}
         </DialogDescription>
+        <ModelScore score={r.score} ci={r.ci} count={count} />
         <dl className={styles.stats}>
           {metrics.map(([label, v]) => (
             <div key={label}>
@@ -236,7 +250,7 @@ export function RouteDetails({
           </div>
         )}
         {run === "hybrid" && <HybridBreakdown row={r} fallback={fallback} />}
-        <section className={styles.modelDetail}>
+        <section className={styles.modelDetail + " " + s.bars}>
           <h3>{t("Accuracy by level", "分档正确率")}</h3>
           {grades.map((g) => (
             <div key={g}>
@@ -264,13 +278,13 @@ function format(value: number, digits: number, signed = false) {
 
 function finding(t: Translate, { ci: [low, high] }: Contrast, accuracy = false) {
   if (accuracy) {
-    if (low >= 0) return { status: "good", label: t("No loss", "正确率不降") };
-    if (high < 0) return { status: "bad", label: t("Less accurate", "正确率下降") };
+    if (low >= 0) return { status: "good", label: t("No loss", "不降") };
+    if (high < 0) return { status: "bad", label: t("Less accurate", "下降") };
   } else {
     if (high < 0) return { status: "good", label: t("Lower", "下降") };
     if (low > 0) return { status: "bad", label: t("Higher", "上升") };
   }
-  return { status: "uncertain", label: t("Inconclusive", "尚不确定") };
+  return { status: "uncertain", label: t("Uncertain", "不确定") };
 }
 
 export function RouteReview({
@@ -319,13 +333,13 @@ export function RouteReview({
       ));
   return (
     <>
-      <section className={styles.trends} id={run + "-comparison"}>
+      <section className={styles.trends + " " + s.panel} id={run + "-comparison"}>
         <h2>{t("Route comparison", "路由对比")}</h2>
         <p>
           {title} ·{" "}
           {t(
-            "Route minus baseline, with accuracy in percentage points.",
-            "新版减去对照，正确率差以百分点计。",
+            "Route − baseline · Accuracy in percentage points",
+            "方案 − 对照 · 正确率差按百分点计",
           )}
         </p>
         <div className={styles.filters + " " + css.compare}>
@@ -333,7 +347,7 @@ export function RouteReview({
             <strong>{entryName(a, t)}</strong>
           ) : (
             <label>
-              {t("Route", "新版方案")}
+              {t("Route", "方案")}
               <select
                 value={route}
                 onChange={(e) => {
@@ -350,7 +364,7 @@ export function RouteReview({
             </label>
           )}
           <label>
-            {t("Compare with", "对照方案")}
+            {t("Compare with", "对照")}
             <select value={base} onChange={(e) => setBase(e.target.value)}>
               <optgroup label={t("Single models", "单模型")}>{options(singles)}</optgroup>
               <optgroup label={t("Teams", "模型组合")}>
@@ -359,7 +373,7 @@ export function RouteReview({
             </select>
           </label>
           {hybrid ? (
-            <div className={css.shortcuts}>
+            <div className={css.shortcuts + " " + s.shortcuts}>
               {["GLM-5.2", "direct-compact", "adaptive-compact", "mixed"].map((id) => (
                 <button
                   type="button"
@@ -382,12 +396,12 @@ export function RouteReview({
             </button>
           )}
         </div>
-        <table className={graded.delta}>
+        <table className={graded.delta + " " + s.delta}>
           <thead>
             <tr>
               <th>{t("Metric", "指标")}</th>
               {[
-                t("Route", "新版"),
+                t("Route", "方案"),
                 t("Baseline", "对照"),
                 t("Difference", "差值"),
                 t("Paired 95% interval", "配对 95% 区间"),
@@ -403,14 +417,26 @@ export function RouteReview({
                 <tr key={key}>
                   <th scope="row">{label}</th>
                   <td>
-                    <small>{t("Route", "新版")}</small>
-                    {key === "score" ? pct(a[key]) : format(a[key], digits)}
+                    <small>{t("Route", "方案")}</small>
+                    <span className={s.value} data-lane="a">
+                      {key === "score" ? pct(a[key]) : format(a[key], digits)}
+                      <i
+                        aria-hidden
+                        style={{ width: (100 * a[key]) / (Math.max(a[key], b[key]) || 1) + "%" }}
+                      />
+                    </span>
                   </td>
                   <td>
                     <small>{t("Baseline", "对照")}</small>
-                    {key === "score" ? pct(b[key]) : format(b[key], digits)}
+                    <span className={s.value} data-lane="b">
+                      {key === "score" ? pct(b[key]) : format(b[key], digits)}
+                      <i
+                        aria-hidden
+                        style={{ width: (100 * b[key]) / (Math.max(a[key], b[key]) || 1) + "%" }}
+                      />
+                    </span>
                   </td>
-                  <td className={css.gap} data-status={findings[key].status}>
+                  <td key={route + base} className={css.gap} data-status={findings[key].status}>
                     <small>{t("Difference", "差值")}</small>
                     {format(gap, digits, true)}
                     <span>{findings[key].label}</span>
@@ -424,19 +450,30 @@ export function RouteReview({
             })}
           </tbody>
         </table>
-        <div className={css.verdict} data-pass={pass} aria-live="polite">
-          <b>
+        <div className={s.verdict} data-pass={pass}>
+          <b role="status">
             {pass
               ? t("Accuracy held while time and cost fell", "正确率不降，耗时与费用均降低")
-              : t(
-                  "No clear gain across all three measures",
-                  "尚未同时证实正确率不降、耗时缩短和费用降低",
-                )}
+              : findings.score.status === "good" &&
+                  findings.mean.status === "bad" &&
+                  findings.cost.status === "bad"
+                ? t(
+                    "Accuracy held, but answers took longer and cost more.",
+                    "正确率没有下降，但耗时和费用都增加了。",
+                  )
+                : t(
+                    "No clear evidence of faster, cheaper answers at equal or better accuracy.",
+                    "还不能确认在保持正确率的同时省时、省钱。",
+                  )}
           </b>
-          {t(
-            "The accuracy interval must start at zero or above. The time and cost intervals must both end below zero. Intervals are unadjusted for multiple comparisons.",
-            "正确率差的区间下限须不低于 0，耗时差与费用差的区间上限须同时小于 0。区间未做多重比较校正。",
-          )}
+          <More title={t("How to read the gaps", "怎样判断差异？")}>
+            <p>
+              {t(
+                "Each bar compares two values within its row. The accuracy interval must start at zero or above. The time and cost intervals must both end below zero. Intervals are unadjusted for multiple comparisons.",
+                "条形长度只在同一行内比较。正确率差的区间下限须不低于 0，耗时差与费用差的区间上限须同时小于 0。区间未做多重比较校正。",
+              )}
+            </p>
+          </More>
         </div>
       </section>
       {hybrid ? (
@@ -461,7 +498,7 @@ function AdaptiveRoutes({ row: a, count, title }: { row: RouteRow; count: number
     [t("GLM-5.2 direct", "GLM-5.2 直答"), a.first[glm]],
   ] as const;
   return (
-    <section id="adaptive-routes" className={styles.trends}>
+    <section id="adaptive-routes" className={styles.trends + " " + s.panel}>
       <h2>{t("First answers and fallback", "首答与兜底")}</h2>
       <p>
         {title} · {entryName(a, t)} · {t(`${count} decisions`, `${count} 次决策`)}
@@ -473,7 +510,7 @@ function AdaptiveRoutes({ row: a, count, title }: { row: RouteRow; count: number
             )
           : t("No first calls to AirX", "本组未调用 AirX")}
       </p>
-      <div className={css.bar} aria-hidden>
+      <div className={css.bar + " " + s.split} aria-hidden>
         {paths.map(([name, n]) => (
           <i key={name} style={{ width: (n / count) * 100 + "%" }} />
         ))}
@@ -488,25 +525,23 @@ function AdaptiveRoutes({ row: a, count, title }: { row: RouteRow; count: number
           </div>
         ))}
       </dl>
-      <div className={css.notes}>
-        <div>
-          <h3>{t("What Graded 120 showed", "Graded 120 上的能力边界")}</h3>
+      <div className={s.pair}>
+        <More title={t("What Graded 120 showed", "Graded 120 上的能力边界")}>
           <p>
             {t(
               "On L1, AirX needed about 356 ms and Max 860 ms. At those speeds, more than 41% of drafts must be kept to save time. AirX got 32/60 capacity changes right but only 20/60 ranking changes.",
               "在此前的 L1 上，AirX 平均耗时约 356 毫秒，Max 约 860 毫秒。按当时的速度估算，首答采纳率需超过 41% 才能省时。AirX 在修改容量时答对 32/60 次，修改排序时仅答对 20/60 次。",
             )}
           </p>
-        </div>
-        <div>
-          <h3>{t("Routing rules", "分配与检查规则")}</h3>
+        </More>
+        <More title={t("Routing rules", "分配与检查规则")}>
           <p>
             {t(
               "AirX goes first only on L1 capacity changes. The checker rejects incomplete, invalid or suboptimal choices. NONE passes only when no item meets capacity. Max handles rejected drafts, other L1 tasks and L2. GLM-5.2 handles L3.",
               "只在 L1 修改容量时由 AirX 先答。若回答不完整、选项无效或存在更优选择，就交给 Max。仅在所有商品容量均不足时采纳 NONE。其余 L1 和 L2 由 Max 直答，L3 由 GLM-5.2 直答。",
             )}
           </p>
-        </div>
+        </More>
       </div>
     </section>
   );

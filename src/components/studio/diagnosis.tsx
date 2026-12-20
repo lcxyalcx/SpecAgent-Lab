@@ -9,6 +9,7 @@ import type { Change, EvalCase, Experiment, Trace, Trial } from "@/lib/assessmen
 import { firstIssueTurn, isSearchIssue, primaryIssue, time, usd, type CaseFilter } from "./labels";
 import { Action, Failure, Heading, Panel, Pick, Tag } from "./ui";
 import "./diagnosis.css";
+import s from "./reports.module.css";
 
 const productNames = new Map(catalog.map(({ sku, name }) => [sku, name]));
 
@@ -18,7 +19,7 @@ function Turn({ trace, initial }: { trace: Trace; initial: boolean }) {
 
   const { grade, prompt, target, query, candidates, choice } = trace;
   return (
-    <details className="ev-turn" id={"ev-turn-" + trace.turn} open={initial}>
+    <details className={"ev-turn " + s.turn} id={"ev-turn-" + trace.turn} open={initial}>
       <summary>
         <span className="ev-row ev-wrap">
           <strong>{turnLabel(trace.turn)}</strong>
@@ -35,6 +36,16 @@ function Turn({ trace, initial }: { trace: Trace; initial: boolean }) {
       <dl>
         <dt>{tr("Requirements", "实际要求")}</dt>
         <dd>{queryLabel(target)}</dd>
+        <dt>{tr("Answer", "回答")}</dt>
+        <dd>
+          {choice.explanation && choice.action === "no_match" && (
+            <b>{tr("No match ·", "无匹配 ·")} </b>
+          )}
+          {choice.explanation && choice.sku && <code>{choice.sku} </code>}
+          {choice.explanation || tr("No valid response", "没有有效回答")}
+        </dd>
+        <dt>{tr("Verdict", "判定依据")}</dt>
+        <dd className={grade.pass ? "ev-up" : "ev-down"}>{grade.reason}</dd>
         <dt>{tr("Query", "检索条件")}</dt>
         <dd>
           {query.category ? (
@@ -94,16 +105,6 @@ function Turn({ trace, initial }: { trace: Trace; initial: boolean }) {
               ))
             : tr("No product meets all requirements", "没有满足全部要求的商品")}
         </dd>
-        <dt>{tr("Answer", "回答")}</dt>
-        <dd>
-          {choice.explanation && choice.action === "no_match" && (
-            <b>{tr("No match ·", "无匹配 ·")} </b>
-          )}
-          {choice.explanation && choice.sku && <code>{choice.sku} </code>}
-          {choice.explanation || tr("No valid response", "没有有效回答")}
-        </dd>
-        <dt>{tr("Verdict", "判定依据")}</dt>
-        <dd className={grade.pass ? "ev-up" : "ev-down"}>{grade.reason}</dd>
         <dt>{tr("Usage", "用量")}</dt>
         <dd>
           {time(trace.latencyMs)} · {trace.tokens ?? "—"} tokens
@@ -127,7 +128,7 @@ function Details({
   turn?: number;
 }) {
   const { locale } = useLocale();
-  const { changeLabels, armName, tr, turnLabel } = studioLabels(locale);
+  const { changeLabels, armName, issueLabels, tr, turnLabel } = studioLabels(locale);
 
   const firstSearch = trial.turns.find((t) => t.grade.issues.some(isSearchIssue));
   const firstFailure = trial.turns.find((t) => !t.grade.pass);
@@ -140,7 +141,8 @@ function Details({
     if (!(detail instanceof HTMLDetailsElement)) return;
     detail.open = true;
     detail.querySelector("summary")?.focus({ preventScroll: true });
-    detail.scrollIntoView({ block: "start" });
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    detail.scrollIntoView({ block: "start", behavior: reduce ? "instant" : "smooth" });
   }
   return (
     <Panel
@@ -178,17 +180,25 @@ function Details({
             </Action>
           ))}
         </div>
-        {task && changeLabels[task.change] + " · "}
-        {trial.caseId} · {time(trial.latencyMs)} · {trial.tokens ?? "—"} tokens
-        {trial.costUsd != null && " · " + usd(trial.costUsd)}
+        <details key={trial.id} className={s.more}>
+          <summary>
+            {task && changeLabels[task.change] + " · "}
+            {trial.caseId} · {tr("Run details", "运行详情")}
+            {trial.judge && " · " + trial.judge.rating + " / 2"}
+          </summary>
+          <p>
+            {time(trial.latencyMs)} · {trial.tokens ?? "—"} tokens
+            {trial.costUsd != null && " · " + usd(trial.costUsd)}
+          </p>
+          {trial.judge && (
+            <p>
+              {tr("Judge", "自动评审")} {trial.judge.rating} / 2 · {trial.judge.reason}
+            </p>
+          )}
+        </details>
         {trial.error && <Failure>{trial.error}</Failure>}
         {!trial.error && !isComplete(trial) && (
           <Failure>{tr("This conversation is incomplete.", "这段对话的轮次不完整。")}</Failure>
-        )}
-        {trial.judge && (
-          <p>
-            {tr("Judge", "自动评审")} {trial.judge.rating} / 2 · {trial.judge.reason}
-          </p>
         )}
         {trial.judgeError && (
           <p>
@@ -197,7 +207,9 @@ function Details({
         )}
         {reviews.length > 0 && (
           <details>
-            <summary>{tr("Human ratings and notes", "人工评分与备注")} · {reviews.length}</summary>
+            <summary>
+              {tr("Human ratings and notes", "人工评分与备注")} · {reviews.length}
+            </summary>
             {reviews.map((r) => (
               <p key={r.reviewer}>
                 {r.reviewer} · {r.rating} / 2 {r.note && " · " + r.note}
@@ -205,19 +217,57 @@ function Details({
             ))}
           </details>
         )}
-        {(firstSearch || firstFailure) && (
-          <div className="ev-row ev-wrap ev-dx-jumps">
+        {trial.turns.length > 0 && (
+          <div
+            className={s.timeline}
+            role="group"
+            aria-label={tr("Jump to a turn", "跳转到指定轮次")}
+          >
+            {trial.turns.map((trace) => {
+              const issues = trace.grade.issues.map((issue) => issueLabels[issue]);
+              const label = [
+                turnLabel(trace.turn),
+                trace.grade.pass ? tr("Passed", "通过") : tr("Failed", "未通过"),
+                ...issues,
+              ].join(" · ");
+              return (
+                <button
+                  key={trace.turn}
+                  type="button"
+                  title={label}
+                  aria-label={label}
+                  aria-controls={"ev-turn-" + trace.turn}
+                  data-state={!trace.grade.pass ? "failed" : issues.length ? "warn" : "passed"}
+                  onClick={() => jump(trace)}
+                >
+                  {trace.turn}
+                  {!trace.grade.pass ? (
+                    <b aria-hidden>×</b>
+                  ) : (
+                    !!issues.length && <b aria-hidden>!</b>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {(firstSearch || firstFailure || turn) && (
+          <div className={"ev-row ev-wrap ev-dx-jumps " + s.jumps}>
             {firstSearch && (
               <button className="ev-link" onClick={() => jump(firstSearch)}>
-                {tr("First search issue", "首次检索偏差")} · {turnLabel(firstSearch.turn)}
+                {firstSearch === firstFailure
+                  ? tr("First search issue and failure", "首次检索偏差与失败")
+                  : tr("First search issue", "首次检索偏差")}{" "}
+                · {turnLabel(firstSearch.turn)}
               </button>
             )}
-            {firstFailure ? (
+            {firstFailure && firstFailure !== firstSearch && (
               <button className="ev-link" onClick={() => jump(firstFailure)}>
                 {tr("First failed turn", "首次未通过")} · {turnLabel(firstFailure.turn)}
               </button>
-            ) : passedTrial(trial) && tr("All answers passed", "各轮回答均通过")}
-            {turn && focusTurn !== firstSearch && focusTurn !== firstFailure && (
+            )}
+            {firstSearch && passedTrial(trial) && tr("All answers passed", "各轮回答均通过")}
+            {turn && focusTurn && focusTurn !== firstSearch && focusTurn !== firstFailure && (
               <button className="ev-link" onClick={() => jump(focusTurn)}>
                 {tr("Selected issue", "所选问题")} · {turnLabel(focusTurn.turn)}
               </button>
@@ -255,9 +305,11 @@ export function Diagnosis({
     partial: tr("Partial", "部分匹配"),
   };
   const taskTypes = ["", ...(Object.keys(changeLabels) as Change[])] as const;
-  const [status, setStatus] = useState<string>(filter.status === "all" ? "" : filter.status ?? "failed");
+  const [status, setStatus] = useState<string>(
+    filter.status === "all" ? "" : (filter.status ?? "failed"),
+  );
   const [issue, setIssue] = useState(
-    filter.firstFailure ? "first:" + filter.firstFailure : filter.issue ?? "",
+    filter.firstFailure ? "first:" + filter.firstFailure : (filter.issue ?? ""),
   );
   const [caseId, setCase] = useState(filter.caseId ?? "");
   const [trialId, select] = useState("");
@@ -405,13 +457,19 @@ export function Diagnosis({
           <option value="">{tr("All issues", "全部问题")}</option>
           <optgroup label={tr("Any turn, including passes", "任意轮次，含通过案例")}>
             {Object.entries(issueLabels).map(([k, v]) => (
-              <option key={k} value={k}>{v}</option>
+              <option key={k} value={k}>
+                {v}
+              </option>
             ))}
           </optgroup>
           <optgroup label={tr("First failure only", "仅首个失败原因")}>
-            {Object.entries(issueLabels).filter(([k]) => !isSearchIssue(k)).map(([k, v]) => (
-              <option key={k} value={"first:" + k}>{tr("First", "首次失败")} · {v}</option>
-            ))}
+            {Object.entries(issueLabels)
+              .filter(([k]) => !isSearchIssue(k))
+              .map(([k, v]) => (
+                <option key={k} value={"first:" + k}>
+                  {tr("First", "首次失败")} · {v}
+                </option>
+              ))}
           </optgroup>
         </Pick>
         <Pick aria-label={tr("Filter by task", "按题筛选")} value={caseId} onPick={pickCase}>
