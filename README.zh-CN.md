@@ -13,12 +13,18 @@
 
 ## News
 
+**2026-12-20** · [并排回放同一道题](https://spec-agent-lab.vercel.app/compare?run=core)，逐轮看兜底有没有改对答案，多花了多少时间和费用。
+
 **2026-12-20** · [回放 Qwen 的 10 轮对话](https://spec-agent-lab.vercel.app/runs/routing-example)，查看[第 8 轮](https://spec-agent-lab.vercel.app/runs/routing-example#turn-8)的草稿为何通过复核后又被质检拦下，以及大模型重答花了多少时间和成本。
 
 **2026-12-20** · 在[评测中心](https://spec-agent-lab.vercel.app/suite)查看各题集的能力覆盖率，在[试用台](https://spec-agent-lab.vercel.app/playground)试答，再用[批量测试](https://spec-agent-lab.vercel.app/benchmark)和[评测结果](https://spec-agent-lab.vercel.app/dashboard)逐题对比得分、耗时和费用。
 
 <details>
-<summary>查看运行详情、试用台和评测结果示例</summary>
+<summary>查看同题回放、运行详情、试用台和评测结果示例</summary>
+
+[![Core 30 单模型和模型组合的同题回放](docs/zh-paired-replay.png)](https://spec-agent-lab.vercel.app/compare?run=core&lang=zh&task=holdout-03#turn-10)
+
+可从榜单的模型行、评测结果中已配对的题目或运行详情的当前轮进入。[Core 30](https://spec-agent-lab.vercel.app/compare?run=core) 可回放十轮，[Hybrid 120](https://spec-agent-lab.vercel.app/compare?run=hybrid&lang=zh&task=H004&repeat=2) 只记录各次复测的最后一次决策。橙色部分是已计入总量的兜底开销。Qwen 盲评分覆盖整段对话。Frontier 100 隐去题面和回答。
 
 [![逐轮路由、耗时和成本单位，第 8 轮因回复重复触发大模型重答](docs/zh-run-details.png)](https://spec-agent-lab.vercel.app/runs/routing-example)
 

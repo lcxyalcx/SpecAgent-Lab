@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useRef, useEffect, type MouseEvent } from "react";
+import Link from "next/link";
 import {
+  Columns2,
   ArrowUp,
   ArrowUpRight,
   ChevronDown,
@@ -38,6 +40,7 @@ type Row = {
   finalReasons?: string[];
 };
 type Props = {
+  compareHref?: string | null;
   rows: Row[];
   relative: boolean;
   total: number;
@@ -352,7 +355,7 @@ function Conversation({
     </div>
   );
 }
-export function TurnExplorer({ rows, relative, total, draft, models, lang }: Props) {
+export function TurnExplorer({ rows, relative, total, draft, models, lang, compareHref }: Props) {
   const { t } = useLocale();
   const first = relative
     ? Math.max(
@@ -564,6 +567,12 @@ export function TurnExplorer({ rows, relative, total, draft, models, lang }: Pro
         <div className={s.sectionHead}>
           <h2 aria-live="polite">{title}</h2>
           <div className={s.controls}>
+            {compareHref && (
+              <Link className={s.paired} href={compareHref + "#turn-" + num} prefetch={false}>
+                <Columns2 size={14} />
+                {t("Compare", "同题对比")}
+              </Link>
+            )}
             <a className={s.back} href="#turns">
               <ArrowUp size={13} />
               {t("Turns", "轮次")}

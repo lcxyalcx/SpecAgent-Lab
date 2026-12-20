@@ -80,7 +80,7 @@ function Masthead({ path }: { path: string }) {
   const evaluation = legacyLinks.filter(({ href }) =>
     ["/suite", "/playground", "/benchmark", "/dashboard"].includes(href),
   );
-  const section = path.startsWith("/runs/") ? "/dashboard" : path;
+  const section = path.startsWith("/runs/") || path === "/compare" ? "/dashboard" : path;
   const inEvaluation = evaluation.some((link) => link.href === section);
   const [open, setOpen] = useState(false),
     [expanded, setExpanded] = useState(false);

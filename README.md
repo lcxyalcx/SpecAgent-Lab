@@ -13,12 +13,18 @@
 
 ## News
 
+**2026-12-20** · [Replay the same task side by side](https://spec-agent-lab.vercel.app/compare?run=core) to see when a fallback changes the answer and how much time and money it adds.
+
 **2026-12-20** · [Replay ten Qwen turns](https://spec-agent-lab.vercel.app/runs/routing-example) to see why [turn 8](https://spec-agent-lab.vercel.app/runs/routing-example#turn-8) passed review but failed the repetition check, and how much time and cost the retry added.
 
 **2026-12-20** · Explore [skill coverage](https://spec-agent-lab.vercel.app/suite), try a question in the [Playground](https://spec-agent-lab.vercel.app/playground), then [run a batch](https://spec-agent-lab.vercel.app/benchmark) and [compare scores, latency and cost by task](https://spec-agent-lab.vercel.app/dashboard).
 
 <details>
-<summary>Preview run details, the playground and results</summary>
+<summary>Preview paired replay, run details, the playground and results</summary>
+
+[![Core 30 single model and team compared at the same turn](docs/paired-replay.png)](https://spec-agent-lab.vercel.app/compare?run=core&lang=en&task=holdout-16#turn-6)
+
+Use the comparison icon on either leaderboard, a matched task in Results, or the current turn in Run details. [Core 30](https://spec-agent-lab.vercel.app/compare?run=core) covers ten turns. [Hybrid 120](https://spec-agent-lab.vercel.app/compare?run=hybrid&lang=zh&task=H004&repeat=2) records the final decision for each trial. Orange segments show the retry already included in the total. Qwen blind scores cover the whole conversation. Frontier 100 keeps prompts and answers private.
 
 [![Per-turn routing, time and cost units with a large-model retry on turn 8](docs/run-details.png)](https://spec-agent-lab.vercel.app/runs/routing-example)
 

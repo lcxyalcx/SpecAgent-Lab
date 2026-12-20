@@ -238,6 +238,7 @@ export default function GradedLeaderboard({
           </BoardFilters>
         </div>
         <RankingTable
+          replay="graded"
           primary={["score", "mean", "tokens", "escalation"]}
           rows={ranked}
           teams={teams}

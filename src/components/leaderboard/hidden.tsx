@@ -283,6 +283,7 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
           </BoardFilters>
         </div>
         <RankingTable
+          replay="hidden"
           primary={view === "overview" ? ["score", "mean", "stable", "escalation"] : undefined}
           rows={ranked}
           teams={teams}

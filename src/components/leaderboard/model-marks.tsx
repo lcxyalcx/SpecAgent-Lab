@@ -14,7 +14,7 @@ const marks = [
 export function ModelMarks({ name }: { name: string }) {
   return (
     <span className={styles.marks} aria-hidden>
-      {name.split(/\s*(?:→|->)\s*/).map((model, i) => {
+      {name.split(/\s*(?:→|->)\s*|\s+\/\s+/).map((model, i) => {
         const mark = marks.find(({ match }) => match.test(model));
         return (
           <i key={i} title={mark?.label ?? model}>

@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowUpRight, RotateCcw } from "lucide-react";
+import { ArrowUpRight, RotateCcw, Columns2 } from "lucide-react";
+import { sameExperiment } from "@/lib/replay/match";
+import { replayHref } from "@/lib/replay/links";
 import { useLocale } from "@/components/locale";
 import { Action, Panel, Pick, Tag } from "@/components/studio/ui";
 import { formatCategory, MAX_BENCHMARK_TASKS } from "@/lib/benchmark/task-categories";
@@ -213,6 +215,24 @@ export function TaskReview({
                         {p.title}
                       </strong>
                       <small>{formatCategory(p.category, locale)}</small>
+                      {p.matched &&
+                        draft &&
+                        baselines[0] &&
+                        sameExperiment(baselines[0], draft) && (
+                          <Link
+                            className={styles.paired}
+                            prefetch={false}
+                            aria-label={t("Compare turns", "逐轮对比") + " · " + p.title}
+                            href={replayHref({
+                              run: demo ? "demo" : "saved",
+                              anchor: draft.id,
+                              lang: demo ? locale : undefined,
+                            })}
+                          >
+                            <Columns2 size={13} />
+                            {t("Compare turns", "逐轮对比")}
+                          </Link>
+                        )}
                       {p.issues.map((issue) => (
                         <Tag key={issue} tone="warn">
                           {issues[issue]}

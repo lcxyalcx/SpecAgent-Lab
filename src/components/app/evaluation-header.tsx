@@ -1,10 +1,32 @@
 import type { ReactNode } from "react";
 import s from "./evaluation-header.module.css";
 
-type Kind = "suite" | "playground" | "benchmark" | "dashboard" | "run";
+type Kind = "suite" | "playground" | "benchmark" | "dashboard" | "run" | "compare";
 
 function Subject({ kind }: { kind: Kind }) {
   switch (kind) {
+    case "compare":
+      return (
+        <g transform="rotate(-5 84 58)">
+          <path d="M24 23h112l-1 73H25Z" fill="#fffdf6" />
+          <path d="M24 38h112M80 38v58M34 30h25" />
+          <path
+            d="M34 50h30m-30 12h18m-18 12h35"
+            className={s.draw}
+            pathLength="1"
+            stroke="#538579"
+            strokeWidth="5"
+          />
+          <path
+            d="M91 50h26M91 62h32M91 74h17"
+            className={s.draw}
+            pathLength="1"
+            stroke="#cc6a46"
+            strokeWidth="5"
+          />
+          <path d="M60 15h27l-6-6m6 6-6 6m23 8H77l6-6m-6 6 6 6" strokeWidth="2.2" />
+        </g>
+      );
     case "run":
       return (
         <g transform="rotate(-6 81 60)">

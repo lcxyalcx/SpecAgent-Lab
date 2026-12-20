@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { replayHref } from "@/lib/replay/links";
 import { ChevronLeft, ChevronRight, Download, BookOpen } from "lucide-react";
 import type { Grade, Language } from "@/lib/suite/graded-types";
 import release from "../../../public/benchmark/graded.json";
@@ -204,7 +206,14 @@ function TaskDetails({ task, teams, source }: { task: Item; teams: boolean; sour
   return (
     <div className={css.example}>
       <h3>
-        {t("Catalog and rules", "目录和规则")} · {task.id}
+        {t("Catalog and rules", "目录和规则")} · {task.id}{" "}
+        <Link
+          className={styles.compare}
+          prefetch={false}
+          href={replayHref({ run: source.run, task: task.id, lang: task.lang })}
+        >
+          {t("Compare runs", "同题对比")} ↗
+        </Link>
       </h3>
       <p>{[intro, choice, fees, format].join("\n")}</p>
       <table>
