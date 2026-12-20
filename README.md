@@ -13,10 +13,16 @@
 
 ## News
 
+**2026-12-20** · [Replay ten Qwen turns](https://spec-agent-lab.vercel.app/runs/routing-example) to see why [turn 8](https://spec-agent-lab.vercel.app/runs/routing-example#turn-8) passed review but failed the repetition check, and how much time and cost the retry added.
+
 **2026-12-20** · Explore [skill coverage](https://spec-agent-lab.vercel.app/suite), try a question in the [Playground](https://spec-agent-lab.vercel.app/playground), then [run a batch](https://spec-agent-lab.vercel.app/benchmark) and [compare scores, latency and cost by task](https://spec-agent-lab.vercel.app/dashboard).
 
 <details>
-<summary>Preview the playground and results</summary>
+<summary>Preview run details, the playground and results</summary>
+
+[![Per-turn routing, time and cost units with a large-model retry on turn 8](docs/run-details.png)](https://spec-agent-lab.vercel.app/runs/routing-example)
+
+This local run uses the [original report’s token weights](docs/zh/quality-routing.md). Turn 8 took 1,729 ms and 2,564 cost units, including 848 ms and 1,285 units for the retry. The check was not timed separately.
 
 [![Playground with a sample laptop question](docs/playground.png)](https://spec-agent-lab.vercel.app/playground)
 

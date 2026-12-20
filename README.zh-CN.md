@@ -13,10 +13,16 @@
 
 ## News
 
+**2026-12-20** · [回放 Qwen 的 10 轮对话](https://spec-agent-lab.vercel.app/runs/routing-example)，查看[第 8 轮](https://spec-agent-lab.vercel.app/runs/routing-example#turn-8)的草稿为何通过复核后又被质检拦下，以及大模型重答花了多少时间和成本。
+
 **2026-12-20** · 在[评测中心](https://spec-agent-lab.vercel.app/suite)查看各题集的能力覆盖率，在[试用台](https://spec-agent-lab.vercel.app/playground)试答，再用[批量测试](https://spec-agent-lab.vercel.app/benchmark)和[评测结果](https://spec-agent-lab.vercel.app/dashboard)逐题对比得分、耗时和费用。
 
 <details>
-<summary>查看试用台和评测结果示例</summary>
+<summary>查看运行详情、试用台和评测结果示例</summary>
+
+[![逐轮路由、耗时和成本单位，第 8 轮因回复重复触发大模型重答](docs/zh-run-details.png)](https://spec-agent-lab.vercel.app/runs/routing-example)
+
+这次本地实测按[原报告](docs/zh/quality-routing.md)的权重折算成本。第 8 轮合计 1,729 毫秒、2,564 个成本单位，其中重答占 848 毫秒、1,285 个单位。原记录没有单独计时质检步骤。
 
 [![试用台，可切换直接回答和起草与复核](docs/zh-playground.png)](https://spec-agent-lab.vercel.app/playground)
 

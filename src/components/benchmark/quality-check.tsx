@@ -6,12 +6,9 @@ function duration(ms: number) {
   return Number(ms.toFixed(ms < 10 ? 2 : 0)) + " ms";
 }
 
-export function QualityCheck({ check, locale }: {
-  check: NonNullable<AgentTurnTrace["qualityCheck"]>;
-  locale: Locale;
-}) {
+export function qualityReasonLabels(locale: Locale) {
   const t = translate(locale);
-  const reasons = new Map([
+  return new Map([
     ["empty_answer", t("Empty answer", "回答为空")],
     ["user_echo", t("Echoes the prompt", "复述用户提问")],
     ["repeated_answer", t("Repeats an earlier answer", "重复先前回答")],
@@ -27,6 +24,14 @@ export function QualityCheck({ check, locale }: {
     ["truncated", t("Truncated output", "输出被截断")],
     ["tool_failure", t("Tool call failed", "工具调用失败")],
   ]);
+}
+
+export function QualityCheck({ check, locale }: {
+  check: NonNullable<AgentTurnTrace["qualityCheck"]>;
+  locale: Locale;
+}) {
+  const t = translate(locale);
+  const reasons = qualityReasonLabels(locale);
   return (
     <div className="space-y-1 rounded-md border bg-muted/30 px-3 py-2 text-xs leading-5">
       <p className="font-medium">

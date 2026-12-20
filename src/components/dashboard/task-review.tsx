@@ -10,7 +10,6 @@ import type { ReportRun, TaskPair, TurnRoute } from "@/lib/dashboard/types";
 import { workflowNames } from "@/lib/dashboard/routing";
 import styles from "./report.module.css";
 
-const runHref = (r: ReportRun) => "/runs/" + encodeURIComponent(r.id);
 const signed = (v: number, digits: number) => (v > 0 ? "+" : "") + v.toFixed(digits);
 
 export function TaskReview({
@@ -35,6 +34,8 @@ export function TaskReview({
   capabilityRouting?: boolean;
 }) {
   const { t, locale } = useLocale();
+  const runHref = (r: ReportRun) =>
+    (demo ? "/runs/demo-run?sample=" : "/runs/") + encodeURIComponent(r.id);
   const names = workflowNames(t, routingPolicy, qualityGate, capabilityRouting);
   const [filter, setFilter] = useState("all");
   const [domain, setDomain] = useState("");
@@ -104,24 +105,20 @@ export function TaskReview({
           : row.judgeControlsPassed === false
             ? t("Needs review", "待复核")
             : (row.taskSuccessScore * 100).toFixed(1) + "%"}
-        {!demo && <ArrowUpRight size={12} />}
+        <ArrowUpRight size={12} />
       </>
     );
     const mode = names[row.mode];
     return (
       <div key={row.id}>
-        {demo ? (
-          content
-        ) : (
-          <Link
-            className="ev-link"
-            href={runHref(row)}
-            prefetch={false}
-            aria-label={title + " · " + mode}
-          >
-            {content}
-          </Link>
-        )}
+        <Link
+          className="ev-link"
+          href={runHref(row)}
+          prefetch={false}
+          aria-label={title + " · " + mode}
+        >
+          {content}
+        </Link>
         <small>
           {(row.latencyMs / 1000).toFixed(2)} s · {row.turnCount ?? "—"} {t("turns", "轮")}
         </small>
@@ -240,16 +237,7 @@ export function TaskReview({
                                 t("Turn " + (i + 1), "第 " + (i + 1) + " 轮") +
                                 " · " +
                                 labels[route];
-                              return demo ? (
-                                <span
-                                  key={i}
-                                  data-route={route}
-                                  data-dim={activeRoute !== null && activeRoute !== route}
-                                  title={label}
-                                >
-                                  {i + 1}
-                                </span>
-                              ) : (
+                              return (
                                 <Link
                                   key={i}
                                   href={runHref(draft) + "#turn-" + (i + 1)}
@@ -300,15 +288,10 @@ export function TaskReview({
       )}
       <details className={"ev-foot " + styles.info}>
         <summary>{t("Run details and retesting", "查看记录与复测")}</summary>
-        {demo
-          ? t(
-              "Run and save the sample tasks to open individual turns. ",
-              "运行并保存示例题后，可逐轮查看详情。",
-            )
-          : t(
-              "Open a score for the full run or a turn for the decision. ",
-              "点击得分查看完整对话，点击轮次查看当轮处理过程。",
-            )}
+        {t(
+          "Open a score for the full run or a turn for the decision. ",
+          "点击得分查看完整对话，点击轮次查看当轮处理过程。",
+        )}
         {external &&
           t(
             "Tasks outside the library can be rerun from their original task file. ",

@@ -1,0 +1,188 @@
+import answers from "../../../docs/zh/quality-routing-answers.json";
+import measurements from "../../../docs/zh/quality-routing-measurements.json";
+import type { ModelCallTrace } from "@/lib/agents/conversation";
+import { getBenchmarkTasks } from "@/lib/benchmark/tasks";
+import { finalRoute, routeCounts } from "@/lib/dashboard/routing";
+import type { Locale } from "@/lib/locale";
+import {
+  buildProductInterpretation,
+  buildRunDetailViewModel,
+  type RunDetailViewModel,
+} from "./run-detail";
+
+const taskId = "travel-pet-friendly-weekend";
+
+// The tuple order is defined in the public measurements file. The archive
+// records the configured models but no response IDs or cache counters.
+function readCall([role, stepCount, inputTokens, outputTokens, latencyMs]: (string | number)[]) {
+  if (
+    (role !== "small_direct" &&
+      role !== "large_direct" &&
+      role !== "draft" &&
+      role !== "verifier" &&
+      role !== "large_fallback") ||
+    typeof stepCount !== "number" ||
+    typeof inputTokens !== "number" ||
+    typeof outputTokens !== "number" ||
+    typeof latencyMs !== "number"
+  )
+    throw new Error("Unexpected archived model call");
+
+  const models = measurements.models;
+  const requestedModel =
+    role === "small_direct" || role === "draft"
+      ? models.draft
+      : role === "verifier"
+        ? models.verifier
+        : models.baseline;
+  return {
+    role,
+    requestedModel,
+    responseModel: null,
+    inputTokens,
+    outputTokens,
+    cachedInputTokens: null,
+    latencyMs,
+    stepCount,
+    usageMissing: false,
+    success: measurements.execution.clean,
+  } satisfies ModelCallTrace;
+}
+
+/** Read only the published Chinese replay. No inference or persistence. */
+export function routingExample(locale: Locale): RunDetailViewModel {
+  const record = answers[taskId];
+  const run = measurements.series.find((row) => row.id === taskId)?.quality;
+  const window = measurements.windows.find(
+    (row) => row.taskId === taskId && row.mode === "quality",
+  );
+  if (
+    !run ||
+    !window ||
+    !measurements.execution.clean ||
+    run.turns.length !== record.user.length ||
+    run.turns.length !== record.quality.answers.length ||
+    run.turns.length !== record.route.length
+  ) {
+    throw new Error("Incomplete routing example");
+  }
+
+  const task = getBenchmarkTasks("zh").find((item) => item.id === taskId);
+  const toolCalls = record.quality.tools.map(([turnNumber, toolName, input, output], i) => {
+    if (
+      typeof turnNumber !== "number" ||
+      typeof toolName !== "string" ||
+      !output ||
+      typeof output !== "object" ||
+      !("ok" in output) ||
+      !output.ok
+    ) {
+      throw new Error("Unexpected archived tool call");
+    }
+    return {
+      id: "routing-example-tool-" + (i + 1),
+      sequence: i + 1,
+      turnNumber,
+      toolName,
+      status: "SUCCEEDED" as const,
+      input,
+      output,
+      error: null,
+      latencyMs:
+        "latencyMs" in output && typeof output.latencyMs === "number" ? output.latencyMs : null,
+    };
+  });
+  const turnTraces = run.turns.map(({ ms, calls }, i) => {
+    const turnNumber = i + 1;
+    const modelCalls = calls.map(readCall);
+    const inputTokens = modelCalls.reduce((n, call) => n + call.inputTokens, 0);
+    const outputTokens = modelCalls.reduce((n, call) => n + call.outputTokens, 0);
+    const routing = record.route[i];
+    // In this trial both reviewed drafts passed review. The later rule
+    // check could still reject the candidate and request a new answer.
+    const reviewed = routing.route === "review";
+    return {
+      turnNumber,
+      status: "succeeded",
+      userPrompt: record.user[i],
+      assistantResponse: record.quality.answers[i],
+      routing,
+      modelCalls,
+      latencyMs: ms,
+      estimatedCostUsd: null,
+      inputTokens,
+      outputTokens,
+      totalTokens: inputTokens + outputTokens,
+      toolCallCount: toolCalls.filter((call) => call.turnNumber === turnNumber).length,
+      toolErrorCount: 0,
+      draftAccepted: reviewed ? true : null,
+      verifierDecision: reviewed ? "accept" : null,
+      verifierEscalated: modelCalls.some(
+        (call) => call.role !== "small_direct" && call.role !== "draft",
+      ),
+    };
+  });
+  const vm = buildRunDetailViewModel(
+    {
+      id: "routing-example",
+      name: record.title,
+      status: "SUCCEEDED",
+      createdAt: new Date(window.start),
+      startedAt: new Date(window.start),
+      finishedAt: new Date(window.end),
+      agentConfig: {
+        name: measurements.versions.quality,
+        mode: "DRAFT_VERIFIER",
+        model: measurements.models.verifier,
+      },
+      benchmarkTask: null,
+      toolCalls,
+      input: {
+        locale: "zh",
+        provider: measurements.provider,
+        benchmarkId: measurements.batch,
+        taskId,
+        taskTitle: record.title,
+        category: task?.category,
+        difficulty: task?.difficulty,
+        routerVersion: measurements.versions.quality,
+        routingPolicy: "difficulty",
+        qualityGate: true,
+        modelProfile: measurements.models,
+        userPrompt: record.user[0],
+        conversation: record.user,
+      },
+      output: {
+        turnTraces,
+        outputText: record.quality.answers.at(-1),
+        toolCallTurns: toolCalls.map((call) => call.turnNumber),
+      },
+      metrics: {
+        latencyMs: run.ms,
+        estimatedCostUsd: null,
+        judgeControlsPassed: measurements.controls.passed,
+        evaluationMethod: "llm_judge",
+      },
+      summary: { turnCount: run.turns.length },
+    },
+    locale,
+  );
+
+  // The public trial did not record a separate duration for rule checks.
+  for (const { turn, escalated, reasons, candidate } of record.checks) {
+    vm.turnTraces[turn - 1].archivedCheck = { escalated, reasons, candidate };
+  }
+  vm.routingSummary = routeCounts([
+    {
+      mode: "draft_verifier",
+      turnCount: vm.turnCount,
+      routes: vm.turnTraces.map((trace) =>
+        finalRoute(trace.routing?.route, trace.archivedCheck?.escalated),
+      ),
+    },
+  ]);
+  vm.verifierEscalationRate = vm.routingSummary.largeRate;
+  vm.productInterpretation = buildProductInterpretation(vm, locale);
+  vm.dashboardHref = "/dashboard";
+  return vm;
+}
