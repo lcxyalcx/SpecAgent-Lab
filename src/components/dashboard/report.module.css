@@ -463,6 +463,20 @@
   max-width: 320px;
   white-space: normal;
 }
+.report .paired {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--link);
+  font-size: 12px;
+  line-height: 1.8;
+  margin-top: 2px;
+  font-weight: 540;
+}
+.paired:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .report .tasks td:first-child > span {
   margin: 3px 5px 0 0;
 }

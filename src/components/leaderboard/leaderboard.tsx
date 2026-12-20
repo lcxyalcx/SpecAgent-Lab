@@ -281,6 +281,7 @@ export function Leaderboard({
     <div className={styles.page}>
       <BoardHeader
         run={run}
+        coreOnly={coreOnly}
         onRunChange={() => {
           if (!categories) sort("score");
         }}
@@ -388,6 +389,7 @@ export function Leaderboard({
           </span>
         </div>
         <RankingTable
+          replay={legacy ? undefined : frontier ? "frontier" : coreOnly ? "core" : "challenge"}
           rows={ranked}
           teams={teams}
           columns={columns}

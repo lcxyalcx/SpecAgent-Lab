@@ -264,6 +264,35 @@
 .controls {
   gap: 6px;
 }
+.paired {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 550;
+  color: #9f4224;
+  background: #f9ebe1;
+  padding: 8px 13px;
+  border-radius: 24px;
+}
+.paired:hover {
+  background: #f4daca;
+}
+@media (max-width: 520px) {
+  .paired {
+    padding: 7px 9px;
+  }
+  .paired svg {
+    display: none;
+  }
+  .sectionHead:has(.paired) {
+    gap: 6px;
+  }
+  .sectionHead:has(.paired) .controls {
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+}
 .controls button,
 .select {
   height: 34px;

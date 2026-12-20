@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { EvaluationHeader } from "@/components/app/evaluation-header";
-import { qualityReasonLabels } from "@/components/benchmark/quality-check";
+import { qualityReasonLabels } from "@/lib/runs/check-labels";
 import { formatCategory } from "@/lib/benchmark/task-categories";
 import { translate, type Locale } from "@/lib/locale";
 import { formatFallback, formatDecision, type RunDetailViewModel } from "@/lib/runs/run-detail";
@@ -50,6 +50,7 @@ export function MissingRun({ id, locale, error }: { id: string; locale: Locale; 
 }
 
 type Props = {
+  compareHref?: string | null;
   vm: RunDetailViewModel;
   locale: Locale;
   source: "database" | "file" | "demo" | "archive";
@@ -82,7 +83,7 @@ function Fold({
   );
 }
 
-export function RunReport({ vm, locale, source, warning }: Props) {
+export function RunReport({ vm, locale, source, warning, compareHref }: Props) {
   const t = translate(locale),
     { benchmarkMeta: meta } = vm;
   const single = vm.workflowMode === "baseline";
@@ -236,7 +237,7 @@ export function RunReport({ vm, locale, source, warning }: Props) {
         <span>
           <i data-failed={failed} />
           {badge} · {vm.modeLabel}
-          {relative && " · Qwen3 0.6B → 4B"}
+          {relative && (single ? " · Qwen3 4B" : " · Qwen3 0.6B → 4B")}
         </span>
         {relative ? (
           <a href="#costs">
@@ -257,6 +258,7 @@ export function RunReport({ vm, locale, source, warning }: Props) {
         )}
       </div>
       <TurnExplorer
+        compareHref={compareHref}
         key={vm.id}
         rows={rows}
         relative={relative}

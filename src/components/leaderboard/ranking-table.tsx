@@ -1,6 +1,9 @@
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Columns2 } from "lucide-react";
+import Link from "next/link";
+import { fromBoard } from "@/lib/replay/links";
+import type { ReplaySource } from "@/lib/replay/types";
 import { useLocale } from "@/components/locale";
 import styles from "./leaderboard.module.css";
 
@@ -56,6 +59,7 @@ function useRankMotion(order: string) {
 
 export function RankingTable<R extends { rank: number | null }, M extends string>({
   rows,
+  replay,
   primary,
   teams,
   columns,
@@ -71,6 +75,7 @@ export function RankingTable<R extends { rank: number | null }, M extends string
   format,
 }: {
   rows: R[];
+  replay?: ReplaySource;
   primary?: readonly M[];
   teams: boolean;
   columns: Column<M>[];
@@ -87,7 +92,8 @@ export function RankingTable<R extends { rank: number | null }, M extends string
 }) {
   const { t } = useLocale();
 
-  const expanded = useSearchParams().get("columns") === "all";
+  const search = useSearchParams();
+  const expanded = search.get("columns") === "all";
   const compact = !!primary && !expanded;
   // Always show the sorted column, even for a secondary metric selected by URL.
   const shown = compact
@@ -164,7 +170,24 @@ export function RankingTable<R extends { rank: number | null }, M extends string
                 )}
               </span>
             </td>
-            <th scope="row">{model(row)}</th>
+            <th scope="row">
+              {replay ? (
+                <div className={styles.replayRow}>
+                  {model(row)}
+                  <Link
+                    className={styles.replayLink}
+                    prefetch={false}
+                    href={fromBoard(replay, search, keyFor(row))}
+                    title={t("Compare on the same task", "同题对比")}
+                    aria-label={t("Compare on the same task", "同题对比") + " · " + keyFor(row)}
+                  >
+                    <Columns2 size={15} aria-hidden />
+                  </Link>
+                </div>
+              ) : (
+                model(row)
+              )}
+            </th>
             {shown.map((c, index) => {
               const score = value(row, c.id),
                 active = metric === c.id;

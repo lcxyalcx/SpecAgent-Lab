@@ -10,13 +10,29 @@ import {
   type RunDetailViewModel,
 } from "./run-detail";
 
-const taskId = "travel-pet-friendly-weekend";
+export const defaultArchiveTask = "travel-pet-friendly-weekend";
+type ArchiveTask = keyof typeof answers;
+type ArchiveMode = "baseline" | "difficulty" | "quality";
+
+export function archiveSample(sample?: string) {
+  const [mode, taskId, context, ...rest] = (sample ?? "quality:" + defaultArchiveTask).split(":");
+  if (
+    (mode !== "quality" && mode !== "difficulty" && mode !== "baseline") ||
+    !Object.hasOwn(answers, taskId) ||
+    (context !== undefined && (mode !== "baseline" || context !== "difficulty")) ||
+    rest.length
+  )
+    return null;
+  const team = mode === "difficulty" || context === "difficulty" ? "difficulty" : "quality";
+  return { mode: mode as ArchiveMode, taskId: taskId as ArchiveTask, team } as const;
+}
 
 // The tuple order is defined in the public measurements file. The archive
 // records the configured models but no response IDs or cache counters.
 function readCall([role, stepCount, inputTokens, outputTokens, latencyMs]: (string | number)[]) {
   if (
-    (role !== "small_direct" &&
+    (role !== "baseline" &&
+      role !== "small_direct" &&
       role !== "large_direct" &&
       role !== "draft" &&
       role !== "verifier" &&
@@ -50,25 +66,28 @@ function readCall([role, stepCount, inputTokens, outputTokens, latencyMs]: (stri
 }
 
 /** Read only the published Chinese replay. No inference or persistence. */
-export function routingExample(locale: Locale): RunDetailViewModel {
+export function routingExample(locale: Locale, sample?: string): RunDetailViewModel {
+  const selection = archiveSample(sample);
+  if (!selection) throw new Error("Unknown routing example");
+  const { mode, taskId, team } = selection;
+  const baseline = mode === "baseline";
   const record = answers[taskId];
-  const run = measurements.series.find((row) => row.id === taskId)?.quality;
-  const window = measurements.windows.find(
-    (row) => row.taskId === taskId && row.mode === "quality",
-  );
+  const result = record[mode];
+  const run = measurements.series.find((row) => row.id === taskId)?.[mode];
+  const window = measurements.windows.find((row) => row.taskId === taskId && row.mode === mode);
   if (
     !run ||
     !window ||
     !measurements.execution.clean ||
     run.turns.length !== record.user.length ||
-    run.turns.length !== record.quality.answers.length ||
+    run.turns.length !== result.answers.length ||
     run.turns.length !== record.route.length
   ) {
     throw new Error("Incomplete routing example");
   }
 
   const task = getBenchmarkTasks("zh").find((item) => item.id === taskId);
-  const toolCalls = record.quality.tools.map(([turnNumber, toolName, input, output], i) => {
+  const toolCalls = result.tools.map(([turnNumber, toolName, input, output], i) => {
     if (
       typeof turnNumber !== "number" ||
       typeof toolName !== "string" ||
@@ -97,15 +116,15 @@ export function routingExample(locale: Locale): RunDetailViewModel {
     const modelCalls = calls.map(readCall);
     const inputTokens = modelCalls.reduce((n, call) => n + call.inputTokens, 0);
     const outputTokens = modelCalls.reduce((n, call) => n + call.outputTokens, 0);
-    const routing = record.route[i];
-    // In this trial both reviewed drafts passed review. The later rule
+    const routing = baseline ? undefined : record.route[i];
+    // In this trial all reviewed drafts passed review. The later rule
     // check could still reject the candidate and request a new answer.
-    const reviewed = routing.route === "review";
+    const reviewed = routing?.route === "review";
     return {
       turnNumber,
       status: "succeeded",
       userPrompt: record.user[i],
-      assistantResponse: record.quality.answers[i],
+      assistantResponse: result.answers[i],
       routing,
       modelCalls,
       latencyMs: ms,
@@ -117,23 +136,23 @@ export function routingExample(locale: Locale): RunDetailViewModel {
       toolErrorCount: 0,
       draftAccepted: reviewed ? true : null,
       verifierDecision: reviewed ? "accept" : null,
-      verifierEscalated: modelCalls.some(
-        (call) => call.role !== "small_direct" && call.role !== "draft",
-      ),
+      verifierEscalated: baseline
+        ? null
+        : modelCalls.some((call) => call.role !== "small_direct" && call.role !== "draft"),
     };
   });
   const vm = buildRunDetailViewModel(
     {
-      id: "routing-example",
+      id: sample ? "routing-example:" + sample : "routing-example",
       name: record.title,
       status: "SUCCEEDED",
       createdAt: new Date(window.start),
       startedAt: new Date(window.start),
       finishedAt: new Date(window.end),
       agentConfig: {
-        name: measurements.versions.quality,
-        mode: "DRAFT_VERIFIER",
-        model: measurements.models.verifier,
+        name: baseline ? measurements.models.baseline : measurements.versions[team],
+        mode: baseline ? "BASELINE" : "DRAFT_VERIFIER",
+        model: baseline ? measurements.models.baseline : measurements.models.verifier,
       },
       benchmarkTask: null,
       toolCalls,
@@ -145,16 +164,16 @@ export function routingExample(locale: Locale): RunDetailViewModel {
         taskTitle: record.title,
         category: task?.category,
         difficulty: task?.difficulty,
-        routerVersion: measurements.versions.quality,
+        routerVersion: measurements.versions[team],
         routingPolicy: "difficulty",
-        qualityGate: true,
+        qualityGate: mode === "quality",
         modelProfile: measurements.models,
         userPrompt: record.user[0],
         conversation: record.user,
       },
       output: {
         turnTraces,
-        outputText: record.quality.answers.at(-1),
+        outputText: result.answers.at(-1),
         toolCallTurns: toolCalls.map((call) => call.turnNumber),
       },
       metrics: {
@@ -169,6 +188,8 @@ export function routingExample(locale: Locale): RunDetailViewModel {
   );
 
   // The public trial did not record a separate duration for rule checks.
+  vm.dashboardHref = "/dashboard";
+  if (mode !== "quality") return vm;
   for (const { turn, escalated, reasons, candidate } of record.checks) {
     vm.turnTraces[turn - 1].archivedCheck = { escalated, reasons, candidate };
   }
@@ -183,6 +204,5 @@ export function routingExample(locale: Locale): RunDetailViewModel {
   ]);
   vm.verifierEscalationRate = vm.routingSummary.largeRate;
   vm.productInterpretation = buildProductInterpretation(vm, locale);
-  vm.dashboardHref = "/dashboard";
   return vm;
 }

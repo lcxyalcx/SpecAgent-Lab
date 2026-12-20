@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { fromBoard } from "@/lib/replay/links";
 import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import {
   ArrowDownWideNarrow,
   ChevronDown,
   Columns3,
+  Columns2,
   Download,
   Languages,
   Minimize2,
@@ -108,6 +110,7 @@ export function useBoardSort() {
 
 export function BoardHeader({
   run,
+  coreOnly,
   summary,
   recorded,
   browse,
@@ -118,6 +121,7 @@ export function BoardHeader({
   onRunChange,
 }: {
   run: Run;
+  coreOnly?: boolean;
   summary: string;
   recorded?: string;
   browse?: ReactNode;
@@ -128,7 +132,8 @@ export function BoardHeader({
   onRunChange?: () => void;
 }) {
   const { t } = useLocale();
-  const teams = useSearchParams().get("board") === "teams";
+  const search = useSearchParams();
+  const teams = search.get("board") === "teams";
   const href = useBoardLinks(run);
   return (
     <header className={styles.hero} data-ranking="">
@@ -196,6 +201,16 @@ export function BoardHeader({
           </BoardLink>
         </nav>
         <div className={styles.actions}>
+          {run !== "legacy" && (
+            <Link
+              className={styles.action + " " + styles.replayAction}
+              href={fromBoard(run === "challenge" && coreOnly ? "core" : run, search)}
+              prefetch={false}
+            >
+              <Columns2 size={15} />
+              {t("Compare runs", "同题对比")}
+            </Link>
+          )}
           {browse}
           {rules}
           <button className={styles.action} disabled={!download} onClick={download}>

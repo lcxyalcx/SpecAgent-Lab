@@ -596,6 +596,34 @@
   text-align: left;
   padding-inline: 0 6px;
 }
+.replayRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px;
+}
+.replayLink {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  color: #79746a;
+  transition:
+    color 0.2s,
+    background-color 0.2s;
+}
+.replayLink:is(:hover, :focus-visible) {
+  background: #f7e6d9;
+  color: var(--rust);
+}
+.actions .replayAction {
+  color: var(--rust);
+}
+.tools,
+.actions {
+  flex-wrap: wrap;
+}
 .table tbody tr:is(:hover, :focus-within) {
   background: #f7f4ec;
 }

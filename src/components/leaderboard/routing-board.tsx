@@ -264,6 +264,7 @@ export function RoutingBoard({
           </BoardFilters>
         </div>
         <RankingTable
+          replay={run}
           primary={["score", "mean", "cost", "escalation"]}
           teams={teams}
           rows={ranked}
