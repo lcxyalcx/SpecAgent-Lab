@@ -39,6 +39,10 @@ body .ev-layout {
 .site-main:not(:has(.ev-layout, [data-index])) {
   max-width: 1344px;
 }
+.site-main:not(:has(.ev-layout, [data-index])):has([data-ranking]) {
+  width: var(--content);
+  padding-inline: 0;
+}
 .site-main:not(:has(.ev-layout, [data-index])) h1,
 .site-main .font-heading {
   font-family: var(--font-editorial);

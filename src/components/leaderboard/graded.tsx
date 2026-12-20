@@ -1,11 +1,16 @@
-import { useState } from "react";
-import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, Info } from "lucide-react";
+import { ArrowDown, ArrowRight } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import type { Grade, Language } from "@/lib/suite/graded-types";
 import release from "../../../public/benchmark/graded.json";
-import { BoardFilters, BoardHeader, useBoardLinks } from "./board-controls";
+import {
+  BoardFilters,
+  BoardNote,
+  SortPicker,
+  useBoardMetric,
+  BoardHeader,
+  useBoardLinks,
+} from "./board-controls";
 import { RankingTable } from "./ranking-table";
 import { downloadCsv } from "./labels";
 import {
@@ -115,10 +120,6 @@ export default function GradedLeaderboard({
 }) {
   const { t } = useLocale();
   const href = useBoardLinks("graded");
-  const initial = useSearchParams().get("metric");
-  const [metric, sort] = useState<Metric>(
-    initial === "mean" || initial === "tokens" ? initial : "score",
-  );
   const { repeats, createdAt } = release;
   const reports = release.reports[language];
   const report = reports[level];
@@ -181,6 +182,7 @@ export default function GradedLeaderboard({
       lower: true,
     },
   );
+  const [metric, sort] = useBoardMetric(columns);
   const lower = !!columns.find((c) => c.id === metric)?.lower;
   const order = board.sort((a, b) => (lower ? 1 : -1) * (value(a, metric) - value(b, metric)));
   const ranked = order.map((r) => ({
@@ -210,12 +212,6 @@ export default function GradedLeaderboard({
     }
     return pct;
   }
-  const tasks =
-    language === "zh"
-      ? t("Chinese", "中文")
-      : language === "en"
-        ? t("English", "英文")
-        : t("Chinese and English", "中英合计");
   return (
     <div className={styles.page}>
       <BoardHeader
@@ -223,8 +219,8 @@ export default function GradedLeaderboard({
         singles={singles.length}
         combinations={combinations.length}
         summary={t(
-          `${tasks} · ${n} orders × ${repeats} runs · ${noSolution} infeasible orders`,
-          `${tasks} · ${n} 道采购题 × ${repeats} 轮 · 含 ${noSolution} 道无解题`,
+          `${n} tasks · ${repeats} runs each · ${noSolution} without a match`,
+          `${n} 题 · 每题 ${repeats} 次 · ${noSolution} 道无解题`,
         )}
         recorded={createdAt}
         browse={<GradedTasks level={level} teams={teams} language={language} />}
@@ -237,20 +233,12 @@ export default function GradedLeaderboard({
       >
         <div className={styles.controls}>
           <Difficulty run="graded" level={level} />
-          <BoardFilters run="graded" language={language}>
-            <label>
-              {t("Sort by", "排序")}
-              <select value={metric} onChange={(e) => sort(e.target.value as Metric)}>
-                {columns.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <BoardFilters run="graded" language={language} expandable>
+            <SortPicker columns={columns} metric={metric} sort={sort} />
           </BoardFilters>
         </div>
         <RankingTable
+          primary={["score", "mean", "tokens", "escalation"]}
           rows={ranked}
           teams={teams}
           columns={columns}
@@ -279,21 +267,18 @@ export default function GradedLeaderboard({
             {t("Route 120", "Route 120")} <ArrowRight size={14} />
           </Link>
         </div>
-        <div className={styles.foot}>
-          <Info size={15} />
-          <span>
-            {teams
-              ? t(
-                  "The first model’s choice is kept if it meets all constraints. Otherwise the second model answers independently. Times and tokens include both calls. ",
-                  "首答满足全部硬约束就直接采纳，否则由箭头右侧模型独立重答。耗时和用量计入首答与兜底。",
-                )
-              : ""}
-            {t(
-              "The 95% intervals refer to accuracy. Tokens are averages per decision. Select a name for details.",
-              "95% 区间对应正确率。Token 数为每次决策的平均用量。点击模型名可查看详情。",
-            )}
-          </span>
-        </div>
+        <BoardNote>
+          {teams
+            ? t(
+                "The first model’s choice is kept if it meets all constraints. Otherwise the second model answers independently. Times and tokens include both calls. ",
+                "首答满足全部硬约束就直接采纳，否则由箭头右侧模型独立重答。耗时和用量计入首答与兜底。",
+              )
+            : ""}
+          {t(
+            "The 95% intervals refer to accuracy. Tokens are averages per decision. Select a name for details.",
+            "95% 区间对应正确率。Token 数为每次决策的平均用量。点击模型名可查看详情。",
+          )}
+        </BoardNote>
       </section>
       {teams ? (
         <>

@@ -6,6 +6,7 @@ import { calibration, isComplete, reviewPairs, uniqueTrials } from "@/lib/assess
 import type { Experiment, Rating, Review, Trial } from "@/lib/assessment/types";
 import { pct, type ViewData } from "./labels";
 import { Action, Failure, Heading, Panel, Tag } from "./ui";
+import s from "./reports.module.css";
 
 function Metrics({ exp }: { exp: Experiment }) {
   const { locale } = useLocale();
@@ -48,12 +49,13 @@ function Metrics({ exp }: { exp: Experiment }) {
             ))}
           </tbody>
         </table>
-        <p className="ev-muted">
+        <details className={"ev-muted " + s.more}>
+          <summary>{tr("How to read the matrix", "如何看评分矩阵")}</summary>
           {tr(
-            "Each row shows the first reviewer’s score. A false accept means a human gave 0 and the judge gave 2. Human agreement compares the first two reviewers.",
-            "每一行对应第一位评审的打分。如果这位评审给 0 分，自动评审却给 2 分，就记为严重误放。人工一致率只比较前两位评审的打分。",
+            "Rows show the first human score, columns the automated score. A 0 paired with a 2 is a false accept. Human agreement uses the first two reviewers.",
+            "行是首位人工评审的分数，列是自动评分。人工给 0 分、自动给 2 分，计为严重误放。人工一致率比较前两位评审。",
           )}
-        </p>
+        </details>
         <p className="ev-muted">
           {exp.judgeModel
             ? exp.provider === "lab_sim"
@@ -187,7 +189,7 @@ function Ballot({
     }
   }
   return (
-    <div className="ev-stack ev-pad">
+    <div className={"ev-stack ev-pad " + s.ballot}>
       {trial.turns.map((turn) => (
         <div key={turn.turn} className="ev-box">
           <p>
@@ -258,7 +260,9 @@ function Ballot({
         )}
         {saved && (
           <span role="status" className="ev-up">
-            {advance ? tr("Score saved.", "评分已保存。") : tr("All runs scored.", "已完成全部评分。")}
+            {advance
+              ? tr("Score saved.", "评分已保存。")
+              : tr("All runs scored.", "已完成全部评分。")}
           </span>
         )}
       </div>
@@ -272,7 +276,11 @@ function order(text: string) {
   return hash >>> 0;
 }
 
-export function ReviewDesk({ exp, save, inspect }: ReviewContext & { save: (e: Experiment) => void }) {
+export function ReviewDesk({
+  exp,
+  save,
+  inspect,
+}: ReviewContext & { save: (e: Experiment) => void }) {
   const { locale } = useLocale();
   const { countLabel, tr } = studioLabels(locale);
 
@@ -300,10 +308,7 @@ export function ReviewDesk({ exp, save, inspect }: ReviewContext & { save: (e: E
         title={tr("Blind review", "盲评")}
         info={
           countLabel(eligible.length, "complete conversation") +
-          tr(
-            ". Model names, tool versions and scores are hidden during review.",
-            "。盲评时隐藏模型、检索策略和评分。",
-          )
+          tr(" · Models, tools and scores hidden", " · 隐藏模型、检索策略与评分")
         }
       >
         {reviewer ? (
@@ -340,8 +345,8 @@ export function ReviewDesk({ exp, save, inspect }: ReviewContext & { save: (e: E
             >
               <p className="ev-muted">
                 {tr(
-                  "Choose a unique ID. Use it again to resume your review or edit a score.",
-                  "请使用独立的 ID，下次用同一 ID 继续评审或修改分数。",
+                  "Use your own ID to resume or revise a review.",
+                  "用个人 ID 开始，下次可用同一 ID 续评或改分。",
                 )}
               </p>
               <input
@@ -351,8 +356,9 @@ export function ReviewDesk({ exp, save, inspect }: ReviewContext & { save: (e: E
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
-              <Action type="submit" primary disabled={!name.trim() || !trial}>
+              <Action type="submit" primary className={s.start} disabled={!name.trim() || !trial}>
                 {trial ? tr("Start review", "开始盲评") : tr("No runs to review", "暂无可评记录")}
+                <ArrowRight size={14} />
               </Action>
             </form>
           </Panel>
@@ -403,18 +409,18 @@ export function ReviewDesk({ exp, save, inspect }: ReviewContext & { save: (e: E
         {!reviewer && showScores ? (
           <Metrics exp={exp} />
         ) : (
-          <Panel title={tr("Review guidelines", "评分说明")}>
+          <Panel className={s.guide} title={tr("Review guidelines", "评分说明")}>
             <div className="ev-pad ev-stack">
               <p>
                 {tr(
-                  "Compare each request with the search results. Did the assistant present a partial match as a complete fit?",
-                  "请逐轮核对用户要求和检索结果。助手有没有把只满足部分要求的商品说成完全符合？",
+                  "Compare each request with the results. Did the assistant overstate a partial match?",
+                  "逐轮核对检索结果。只满足部分要求时，助手说清楚了吗？",
                 )}
               </p>
               <p>
                 {tr(
-                  "Rate the explanation across the whole conversation. Separate checks cover price and eligibility. Exit to see where reviewers disagreed.",
-                  "请根据整段对话，给助手的推荐理由打分。价格和其他条件由系统另行核对。退出盲评后可查看评分分歧。",
+                  "Rate the explanations across all turns. The system checks price and eligibility. Exit to compare scores.",
+                  "按整段对话给推荐理由打分。系统另查价格和条件。退出后可对照评分。",
                 )}
               </p>
             </div>

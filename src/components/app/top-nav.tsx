@@ -27,33 +27,39 @@ export function getLegacyLinks(locale: Locale = "en") {
 
 export const repository = "https://github.com/lcxyalcx/SpecAgent-Lab";
 
+export function ScoutMark() {
+  return (
+    <svg
+      viewBox="0 0 45 38"
+      width="39"
+      height="34"
+      aria-hidden
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.15"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <g transform="rotate(-8 21 20)">
+        <path d="M23 9l5-6" />
+        <circle cx="29" cy="3.8" r="2.5" fill="#d57956" strokeWidth="1.8" />
+        <path d="M5 17q-5 1-3 8l4 1M38 17q6 0 4 7l-4 1" fill="#efba98" />
+        <path d="M5 15q0-6 6-6h21q7 0 7 7v10q0 7-7 7H11q-6 0-6-7Z" fill="#de805d" />
+        <path
+          d="M9 18q0-4 4-4h17q4 0 4 4v7q0 4-4 4H13q-4 0-4-4Z"
+          fill="#fffaf1"
+          strokeWidth="1.7"
+        />
+        <path d="M15 20v2m12-2v2m-8 2q2 2 4 0" strokeWidth="2" />
+      </g>
+    </svg>
+  );
+}
+
 export function Signature() {
   return (
     <Link href="/" className={styles.wordmark} aria-label="SpecAgent Lab">
-      <svg
-        viewBox="0 0 45 38"
-        width="39"
-        height="34"
-        aria-hidden
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.15"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <g transform="rotate(-8 21 20)">
-          <path d="M23 9l5-6" />
-          <circle cx="29" cy="3.8" r="2.5" fill="#d57956" strokeWidth="1.8" />
-          <path d="M5 17q-5 1-3 8l4 1M38 17q6 0 4 7l-4 1" fill="#efba98" />
-          <path d="M5 15q0-6 6-6h21q7 0 7 7v10q0 7-7 7H11q-6 0-6-7Z" fill="#de805d" />
-          <path
-            d="M9 18q0-4 4-4h17q4 0 4 4v7q0 4-4 4H13q-4 0-4-4Z"
-            fill="#fffaf1"
-            strokeWidth="1.7"
-          />
-          <path d="M15 20v2m12-2v2m-8 2q2 2 4 0" strokeWidth="2" />
-        </g>
-      </svg>
+      <ScoutMark />
       <span>
         SpecAgent <em>Lab</em>
       </span>

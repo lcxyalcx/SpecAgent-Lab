@@ -1,7 +1,6 @@
-import Link from "next/link";
 import type { Grade, Language } from "@/lib/suite/graded-types";
 import { useLocale } from "@/components/locale";
-import { useBoardLinks, type RoutingRun } from "./board-controls";
+import { BoardLink, useBoardLinks, type RoutingRun } from "./board-controls";
 import css from "./graded.module.css";
 
 export const grades = ["L1", "L2", "L3"] as const;
@@ -31,19 +30,18 @@ export function Difficulty({ level, run }: { level: Level; run: "graded" | Routi
   return (
     <nav className={css.levels} aria-label={t("Difficulty", "题目难度")}>
       {(["all", ...grades] as const).map((g) => (
-        <Link
+        <BoardLink
           key={g}
           title={subtitles[g]}
           href={href("level", g === "all" ? "" : g)}
-          scroll={false}
-          aria-current={level === g ? "page" : undefined}
+          active={level === g}
         >
           <b>
             {g !== "all" && <span>{g}</span>}
             {titles[g]}
           </b>
           <small className="sr-only">{subtitles[g]}</small>
-        </Link>
+        </BoardLink>
       ))}
     </nav>
   );

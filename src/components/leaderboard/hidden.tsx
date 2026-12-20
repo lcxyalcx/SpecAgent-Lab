@@ -1,11 +1,18 @@
-import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowDown, Info } from "lucide-react";
+import { useState } from "react";
+import { ArrowDown } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import type { Pair, Row } from "@/lib/suite/hidden-analysis";
 import type { VendorComparison } from "@/lib/suite/vendor-comparison";
 import hidden from "../../../public/benchmark/hidden.json";
-import { BoardFilters, BoardHeader } from "./board-controls";
+import {
+  BoardFilters,
+  BoardNote,
+  SortPicker,
+  useBoardLinks,
+  useBoardSort,
+  BoardHeader,
+} from "./board-controls";
 import { RankingTable } from "./ranking-table";
 import { downloadCsv } from "./labels";
 import { HiddenComparison, HiddenModel, HiddenRules, providerFor } from "./hidden-details";
@@ -102,9 +109,10 @@ function format(value: number, id: string) {
 
 export function HiddenLeaderboard({ teams, language }: { teams: boolean; language: Tasks }) {
   const { t } = useLocale();
-  const [view, setView] = useState<View>("overview");
-  const initial = useSearchParams().get("metric");
-  const [sortBy, sort] = useState(initial === "mean" || initial === "stable" ? initial : "score");
+  const href = useBoardLinks("hidden");
+  const selected = useSearchParams().get("view");
+  const view: View = selected === "tasks" || selected === "runs" ? selected : "overview";
+  const [sortBy, sort] = useBoardSort();
   const [pairIndex, setPair] = useState(0);
   const { n, rows, pairs }: { n: number; rows: HiddenRow[]; pairs: HiddenPair[] } =
     hidden.reports[language];
@@ -234,19 +242,16 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
   const scale = ["mean", "p95", "cost"].includes(current.id)
     ? Math.max(Number.EPSILON, ...order.flatMap(({ value }) => (value == null ? [] : [value])))
     : 100;
-  const subtitle =
-    language === "all"
-      ? t("100 cross-store orders · 50 Chinese, 50 English", "100 道跨店采购题，中英文各 50 道")
-      : language === "zh"
-        ? t("50 cross-store orders in Chinese", "50 道中文跨店采购题")
-        : t("50 cross-store orders in English", "50 道英文跨店采购题");
   return (
     <div className={styles.page}>
       <BoardHeader
         run="hidden"
         singles={singles.length}
         combinations={combinations.length}
-        summary={subtitle + t(` · ${repeats} runs per task`, ` · 每题 ${repeats} 次`)}
+        summary={t(
+          `${n} tasks · ${repeats} runs each · Hidden set`,
+          `${n} 题 · 每题 ${repeats} 次 · 隐藏题集`,
+        )}
         recorded={createdAt}
         rules={<HiddenRules />}
         download={() => exportRanking(ranked, current.id, language)}
@@ -262,28 +267,23 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
                 key={key}
                 aria-pressed={view === key}
                 onClick={() => {
-                  setView(key);
-                  sort("score");
+                  window.history.replaceState(
+                    null,
+                    "",
+                    href("view", key === "overview" ? "" : key),
+                  );
                 }}
               >
                 {views[key]}
               </button>
             ))}
           </div>
-          <BoardFilters run="hidden" language={language}>
-            <label>
-              {t("Sort by", "排序")}
-              <select value={current.id} onChange={(e) => sort(e.target.value)}>
-                {columns.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <BoardFilters run="hidden" language={language} expandable={view === "overview"}>
+            <SortPicker columns={columns} metric={current.id} sort={sort} />
           </BoardFilters>
         </div>
         <RankingTable
+          primary={view === "overview" ? ["score", "mean", "stable", "escalation"] : undefined}
           rows={ranked}
           teams={teams}
           columns={columns}
@@ -334,30 +334,27 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
             </a>
           )}
         </div>
-        <div className={styles.foot}>
-          <Info size={15} />
-          <span>
-            {view === "tasks"
+        <BoardNote>
+          {view === "tasks"
+            ? t(
+                `Each task has one final change and one catalogue size. Each change covers ${n / 5} tasks, each size ${n / 2}.`,
+                `同一题分别按最后一次需求变更和候选组合数归类。每种变更 ${n / 5} 题，每种规模 ${n / 2} 题。`,
+              )
+            : view === "runs"
               ? t(
-                  `Each task has one final change and one catalogue size. Each change covers ${n / 5} tasks, each size ${n / 2}.`,
-                  `同一题分别按最后一次需求变更和候选组合数归类。每种变更 ${n / 5} 题，每种规模 ${n / 2} 题。`,
+                  "Every run uses the same tasks. Mixed means a task had both right and wrong answers.",
+                  "每次复测使用相同的题目。“有对有错”指同一题至少答对一次，也至少答错一次。",
                 )
-              : view === "runs"
-                ? t(
-                    "Every run uses the same tasks. Mixed means a task had both right and wrong answers.",
-                    "每次复测使用相同的题目。“有对有错”指同一题至少答对一次，也至少答错一次。",
-                  )
-                : t(
-                    "The 95% intervals refer to accuracy. Times include API and network delays. A dash means the price is unverified and excluded from cost rankings.",
-                    "95% 置信区间对应正确率。耗时含接口和网络延迟。费用栏的“—”表示单价尚未核实，不参与费用排名。",
-                  )}
-            {teams &&
-              t(
-                " Select a team to compare it with its fallback model.",
-                "首答与兜底均计入统计。点击组合名查看兜底模型单独作答时的表现。",
-              )}
-          </span>
-        </div>
+              : t(
+                  "The 95% intervals refer to accuracy. Times include API and network delays. A dash means the price is unverified and excluded from cost rankings.",
+                  "95% 置信区间对应正确率。耗时含接口和网络延迟。费用栏的“—”表示单价尚未核实，不参与费用排名。",
+                )}
+          {teams &&
+            t(
+              " Select a team to compare it with its fallback model.",
+              "首答与兜底均计入统计。点击组合名查看兜底模型单独作答时的表现。",
+            )}
+        </BoardNote>
       </section>
       {comparison && <VendorPanel report={comparison} models={combinations} language={language} />}
       <HiddenComparison

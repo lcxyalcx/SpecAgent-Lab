@@ -4,6 +4,8 @@ import type { VendorReport } from "@/lib/suite/vendor-comparison";
 import type { HiddenRow } from "./hidden";
 import { ModelMarks } from "./model-marks";
 import styles from "./leaderboard.module.css";
+import s from "./result-notes.module.css";
+import { More } from "./result-notes";
 import css from "./vendor-panel.module.css";
 
 type Metric = keyof VendorReport["delta"];
@@ -145,59 +147,62 @@ export function VendorPanel({
       id="vendor-comparison"
       aria-labelledby="vendor-title"
       tabIndex={-1}
-      className={styles.trends + " " + css.panel}
+      className={styles.trends + " " + css.panel + " " + s.panel}
     >
       <header>
-        <h2 id="vendor-title">{t("Same vs. cross-vendor teams", "同厂商与跨厂商组合")}</h2>
+        <h2 id="vendor-title">{t("Same vs. cross-vendor teams", "同厂与跨厂")}</h2>
         <span>{t(`Exploratory · ${n} tasks`, `探索性对照 · ${n} 题`)}</span>
       </header>
       <p>
         {delta.score === 0
           ? t("Both groups have the same average accuracy.", "两组的平均正确率相同。")
           : t(
-              `Average accuracy was ${gap} percentage points ${change} for cross-vendor teams.`,
-              `跨厂商组合的平均正确率比同厂商组合${change} ${gap} 个百分点。`,
+              `Cross-vendor accuracy was ${gap} percentage points ${change}.`,
+              `跨厂组合正确率${change} ${gap} 个百分点。`,
             )}
         {uncertain &&
           t(
             " The 95% interval includes zero, so the lead is uncertain.",
-            "95% 区间包含 0，暂时无法确认哪一组更准。",
+            "95% 区间含 0，领先优势不确定。",
           )}
       </p>
       <p>
         {t(
-          `Out of ${attempts} decisions per group, same-vendor teams kept ${retained(same.escalation)} drafts and cross-vendor teams kept ${retained(cross.escalation)}.`,
-          `每组各作答 ${attempts} 次。同厂商组合直接采纳了 ${retained(same.escalation)} 次首答，跨厂商组合采纳了 ${retained(cross.escalation)} 次。`,
+          `Drafts kept · Same vendor ${retained(same.escalation)}/${attempts} · Cross-vendor ${retained(cross.escalation)}/${attempts}.`,
+          `采纳首答 · 同厂 ${retained(same.escalation)}/${attempts} · 跨厂 ${retained(cross.escalation)}/${attempts}。`,
         )}
         {Math.min(same.escalation, cross.escalation) >= 99 &&
           t(
             " The fallback answered independently, so the gap mainly reflects variation across repeated calls.",
-            " 兜底模型独立作答，分差主要来自多次调用间的波动。",
+            "兜底模型独立作答，分差主要来自复测波动。",
           )}
       </p>
       {tables("frontier")}
-      <aside className={css.core}>
-        <h3>{t("Core 30 · What changes on simpler tasks?", "Core 30 · 换成单件选购会怎样？")}</h3>
-        <p>
+      <More title={t("Core 30 · What changes on simpler tasks?", "Core 30 · 换成单件选购会怎样？")}>
+        <aside className={css.core}>
+          <p>
+            {t(
+              `The same four teams ran on 30 public tasks. Same-vendor teams kept ${accepted(comparison.same.escalation)} of ${perSide} drafts and scored ${comparison.same.score}%. Cross-vendor teams kept ${accepted(comparison.cross.escalation)} and scored ${comparison.cross.score}%.`,
+              `同样四种搭配再测 30 道公开题。同厂、跨厂各作答 ${perSide} 次。同厂商组合采纳了 ${accepted(comparison.same.escalation)} 次首答，正确率 ${comparison.same.score}%。跨厂商组合采纳了 ${accepted(comparison.cross.escalation)} 次，正确率 ${comparison.cross.score}%。`,
+            )}
+          </p>
+          <p>
+            {t(
+              `Cross minus same is ${comparison.delta.score} percentage points (95% interval [${comparison.ci.score.join(", ")}]). Here the check only requires a listed item within budget. These results are separate from the ranking.`,
+              `跨厂商减同厂商为 ${comparison.delta.score} 个百分点，95% 区间 [${comparison.ci.score.join(", ")}]。这里仅检查首答是否选中目录内且未超预算的商品，结果不计入排名。`,
+            )}
+          </p>
+          {tables("core")}
+        </aside>
+      </More>
+      <More title={t("Pairings and intervals", "搭配与区间算法")}>
+        <p className={css.note}>
           {t(
-            `The same four teams ran on 30 public tasks. Same-vendor teams kept ${accepted(comparison.same.escalation)} of ${perSide} drafts and scored ${comparison.same.score}%. Cross-vendor teams kept ${accepted(comparison.cross.escalation)} and scored ${comparison.cross.score}%.`,
-            `同样四种搭配再测 30 道公开题。同厂、跨厂各作答 ${perSide} 次。同厂商组合采纳了 ${accepted(comparison.same.escalation)} 次首答，正确率 ${comparison.same.score}%。跨厂商组合采纳了 ${accepted(comparison.cross.escalation)} 次，正确率 ${comparison.cross.score}%。`,
+            "Only GLM and Qwen have all four pairings. Each counts equally. Accuracy and fallback gaps are in percentage points. Time and tokens include both calls. The 95% intervals use 20,000 paired resamples of whole tasks. Each Core 30 task keeps its translations together. These exploratory intervals are unadjusted.",
+            "仅 GLM 和 Qwen 有完整的四种搭配，结果只适用于这四组。每组权重相同。正确率和兜底率的差值以百分点计，耗时和用量含首答与兜底。按整题配对重采样 20,000 次，Core 30 同一题的两种译本一起抽取。探索性区间未做多重比较校正。",
           )}
         </p>
-        <p>
-          {t(
-            `Cross minus same is ${comparison.delta.score} percentage points (95% interval [${comparison.ci.score.join(", ")}]). Here the check only requires a listed item within budget. These results are separate from the ranking.`,
-            `跨厂商减同厂商为 ${comparison.delta.score} 个百分点，95% 区间 [${comparison.ci.score.join(", ")}]。这里仅检查首答是否选中目录内且未超预算的商品，结果不计入排名。`,
-          )}
-        </p>
-        {tables("core")}
-      </aside>
-      <p className={css.note}>
-        {t(
-          "Only GLM and Qwen have all four pairings. Each counts equally. Accuracy and fallback gaps are in percentage points. Time and tokens include both calls. The 95% intervals use 20,000 paired resamples of whole tasks. Each Core 30 task keeps its translations together. These exploratory intervals are unadjusted.",
-          "仅 GLM 和 Qwen 有完整的四种搭配，结果只适用于这四组。每组权重相同。正确率和兜底率的差值以百分点计，耗时和用量含首答与兜底。按整题配对重采样 20,000 次，Core 30 同一题的两种译本一起抽取。探索性区间未做多重比较校正。",
-        )}
-      </p>
+      </More>
     </section>
   );
 }

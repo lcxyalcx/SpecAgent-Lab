@@ -11,8 +11,18 @@ import {
   uniqueTrials,
 } from "@/lib/assessment/stats";
 import type { Arm, Experiment, Issue, Summary } from "@/lib/assessment/types";
-import { firstIssueTurn, pairFor, pct, primaryIssue, time, usd, type Pair, type ViewData } from "./labels";
+import {
+  firstIssueTurn,
+  pairFor,
+  pct,
+  primaryIssue,
+  time,
+  usd,
+  type Pair,
+  type ViewData,
+} from "./labels";
 import { Action, Panel, Pick, Tag } from "./ui";
+import s from "./reports.module.css";
 
 function Metrics({ summary, baseline }: { summary: Summary; baseline?: Summary }) {
   const { locale } = useLocale();
@@ -22,14 +32,15 @@ function Metrics({ summary, baseline }: { summary: Summary; baseline?: Summary }
     {
       label: tr("Task pass rate", "任务通过率"),
       value: pct(summary.passRate),
-      detail: baseline?.passRate != null && summary.passRate != null ? (
-        <span className={summary.passRate >= baseline.passRate ? "ev-up" : "ev-down"}>
-          {pp(summary.passRate - baseline.passRate)}{" "}
-          <span className="ev-muted">{tr("vs. baseline", "相比基线")}</span>
-        </span>
-      ) : (
-        summary.passed + " / " + summary.total + tr(" passed", " 道通过")
-      ),
+      detail:
+        baseline?.passRate != null && summary.passRate != null ? (
+          <span className={summary.passRate >= baseline.passRate ? "ev-up" : "ev-down"}>
+            {pp(summary.passRate - baseline.passRate)}{" "}
+            <span className="ev-muted">{tr("vs. baseline", "相比基线")}</span>
+          </span>
+        ) : (
+          summary.passed + " / " + summary.total + tr(" passed", " 道通过")
+        ),
     },
     {
       label: tr("Failed runs", "失败次数"),
@@ -45,9 +56,9 @@ function Metrics({ summary, baseline }: { summary: Summary; baseline?: Summary }
       detail: "P50  " + time(summary.p50),
     },
     {
-      label: tr("Avg. tokens", "平均用量"),
+      label: tr("Avg. tokens", "平均 Token 数"),
       value: summary.avgTokens?.toLocaleString() ?? "—",
-      detail: tr("per run", "每次运行的 token 数"),
+      detail: tr("per run", "每次运行"),
     },
   ];
   return (
@@ -55,7 +66,7 @@ function Metrics({ summary, baseline }: { summary: Summary; baseline?: Summary }
       {items.map(({ label, value, detail }) => (
         <div key={label}>
           <span>{label}</span>
-          <b>{value}</b>
+          <b key={value}>{value}</b>
           <div>{detail}</div>
         </div>
       ))}
@@ -69,6 +80,7 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
 
   const [mode, setMode] = useState("cumulative");
   const [hover, setHover] = useState<number | null>(null);
+  const [locked, pin] = useState<number | null>(null);
   const groups = [pair.base, pair.candidate]
     .filter((arm): arm is Arm => !!arm)
     .map((arm) => ({ arm, runs: trialsByCase(exp, arm.id) }));
@@ -91,6 +103,7 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
       </Panel>
     );
   const rounds = Array.from({ length: count }, (_, i) => i);
+  const current = Math.min(hover ?? locked ?? count - 1, count - 1);
   const spacing = 100 / Math.max(count - 1, 1);
   const series = groups.map(({ arm, runs }) => {
     const trials = [...runs.values()];
@@ -115,30 +128,48 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
     <Panel
       title={tr("Pass rate by turn", "各轮通过率")}
       actions={
-        <Pick
+        <div
+          className={s.mode}
+          role="group"
           aria-label={tr("Pass rate calculation", "通过率统计方式")}
-          value={mode}
-          onPick={setMode}
         >
-          <option value="cumulative">{tr("Cumulative", "累计")}</option>
-          <option value="round">{tr("Per turn", "单轮")}</option>
-        </Pick>
+          {["cumulative", "round"].map((key) => (
+            <button
+              type="button"
+              key={key}
+              aria-pressed={mode === key}
+              onClick={() => setMode(key)}
+            >
+              {key === "cumulative" ? tr("Cumulative", "累计") : tr("Per turn", "单轮")}
+            </button>
+          ))}
+        </div>
       }
     >
-      <div className="ev-legend">
-        {series.map(({ arm, candidate }) => (
-          <span key={arm.id} title={armName(arm)}>
+      <div className={"ev-legend " + s.legend}>
+        <b>{turnLabel(current + 1)}</b>
+        {series.map(({ arm, candidate, values }) => (
+          <span
+            key={arm.id}
+            title={
+              pair.base
+                ? (candidate ? tr("Candidate", "候选组") : tr("Baseline", "基线组")) +
+                  " · " +
+                  armName(arm)
+                : armName(arm)
+            }
+          >
             <i className={candidate ? "ev-candidate" : ""} />
-            {pair.base
-              ? candidate
-                ? tr("Candidate", "候选组")
-                : tr("Baseline", "基线组")
-              : tr("Selected", "当前组")}{" "}
-            · {pair.base?.model !== pair.candidate.model ? armName(arm) : strategies[arm.strategy]}
+            {pair.base?.model !== pair.candidate.model ? armName(arm) : strategies[arm.strategy]}
+            <b>{pct(values[current])}</b>
           </span>
         ))}
       </div>
-      <div className="ev-chart" key={mode + pair.candidate.id} onMouseLeave={() => setHover(null)}>
+      <div
+        className={"ev-chart " + s.chart}
+        key={mode + pair.candidate.id}
+        onPointerLeave={() => setHover(null)}
+      >
         {[0, 1, 2, 3, 4].map((i) => (
           <div key={i} className="ev-gridline" style={{ top: i * 25 + "%" }}>
             <span>{Math.round((1 - i * step) * 100)}%</span>
@@ -168,15 +199,36 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
             );
           })}
         </svg>
+        <span aria-hidden className={s.cursor} style={{ left: current * spacing + "%" }} />
         {rounds.map((i) => (
           <button
             key={i}
             className="ev-point"
             style={{ left: i * spacing + "%", width: `min(${spacing}%, 70px)` }}
-            onFocus={() => setHover(i)}
-            onMouseEnter={() => setHover(i)}
+            aria-pressed={locked === i}
+            data-current={current === i}
+            onFocus={(e) => {
+              if (e.currentTarget.matches(":focus-visible")) setHover(i);
+            }}
+            onPointerEnter={(e) => {
+              if (e.pointerType !== "touch") setHover(i);
+            }}
             onBlur={() => setHover(null)}
-            onClick={() => setHover(i)}
+            onClick={() => {
+              pin(locked === i ? null : i);
+              setHover(null);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                pin(null);
+                setHover(null);
+              }
+              const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+              if (!step) return;
+              event.preventDefault();
+              const buttons = event.currentTarget.parentElement?.querySelectorAll("button");
+              buttons?.[i + step]?.focus();
+            }}
             aria-label={
               turnLabel(i + 1) +
               " " +
@@ -191,21 +243,6 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
                 style={{ top: y(s.values[i]) + "%" }}
               />
             ))}
-            {hover === i && (
-              <span className="ev-tooltip">
-                <span>{turnLabel(i + 1)}</span>
-                {series.map((s) => (
-                  <span key={s.arm.id}>
-                    {pair.base
-                      ? s.candidate
-                        ? tr("Candidate", "候选组")
-                        : tr("Baseline", "基线组")
-                      : tr("Selected", "当前组")}{" "}
-                    {pct(s.values[i])}
-                  </span>
-                ))}
-              </span>
-            )}
           </button>
         ))}
       </div>
@@ -214,9 +251,9 @@ function RoundChart({ exp, pair }: { exp: Experiment; pair: Pair }) {
 }
 
 const palette = [
-  "#c76746",
-  "#6b8176",
-  "#cd9849",
+  "#d98160",
+  "#83a99b",
+  "#94a9c9",
   "#817692",
   "#588594",
   "#987258",
@@ -255,10 +292,7 @@ function Errors({ exp, inspect }: Pick<ViewData, "exp" | "inspect">) {
       }
     >
       <div className="ev-sub">
-        {tr(
-          "First failed answer or execution error per run, across all groups.",
-          "汇总所有组，每次运行只计首次回答错误或执行异常。",
-        )}
+        {tr("First failure per run, all groups", "所有组 · 每次运行只计首个错误")}
       </div>
       <div className="ev-breakdown">
         <div
@@ -290,10 +324,13 @@ function Errors({ exp, inspect }: Pick<ViewData, "exp" | "inspect">) {
       </div>
       {searchIssues > 0 && (
         <div className="ev-foot">
-          <button className="ev-link" onClick={() => inspect({ status: "passed", issue: "wrong_query" })}>
+          <button
+            className="ev-link"
+            onClick={() => inspect({ status: "passed", issue: "wrong_query" })}
+          >
             {tr(
-              `${searchIssues} of ${passed.length} passing runs had search errors`,
-              `${passed.length} 次通过的运行中，有 ${searchIssues} 次检索条件有误`,
+              `Search issues in ${searchIssues} of ${passed.length} passes`,
+              `${passed.length} 次通过中有 ${searchIssues} 次检索偏差`,
             )}
             <ArrowRight size={13} />
           </button>
@@ -355,11 +392,15 @@ export function Overview({ exp, pair, setPair, inspect }: ViewData) {
   const summary = summarize(exp, candidate.id);
   return (
     <>
-      <section className="ev-intro">
+      <section className={"ev-intro " + s.intro}>
         <div className="ev-intro-copy">
           <div className="ev-kicker">
-            <span>{exp.provider === "lab_sim" ? "Lab Sim" : tr("Live API", "在线模型")}</span>
-              {exp.id.startsWith("demo") && tr("Sample · ", "示例 · ")}
+            <span>
+              {exp.provider === "lab_sim"
+                ? tr("Lab Sim · estimates", "Lab Sim · 模拟估算")
+                : tr("Live API", "在线模型")}
+            </span>
+            {exp.id.startsWith("demo") && tr("Sample · ", "示例 · ")}
             {splits[exp.split]} · {countLabel(exp.caseIds.length, "task")} ·{" "}
             {countLabel(exp.arms.length, "group")}
             {!exp.id.startsWith("demo") && (
@@ -377,7 +418,14 @@ export function Overview({ exp, pair, setPair, inspect }: ViewData) {
           <Pick
             aria-label={tr("Candidate group", "候选组")}
             value={candidate.id}
-            onPick={(id) => setPair(pairFor(exp, exp.arms.find((a) => a.id === id)!))}
+            onPick={(id) =>
+              setPair(
+                pairFor(
+                  exp,
+                  exp.arms.find((a) => a.id === id)!,
+                ),
+              )
+            }
           >
             {exp.arms.map((a) => (
               <option key={a.id} value={a.id}>
@@ -389,7 +437,7 @@ export function Overview({ exp, pair, setPair, inspect }: ViewData) {
         <Scout exp={exp} pair={pair} inspect={inspect} />
       </section>
       <Metrics summary={summary} baseline={base && summarize(exp, base.id)} />
-      <div className="ev-charts">
+      <div className={"ev-charts " + s.charts}>
         <RoundChart exp={exp} pair={pair} />
         <Errors key={exp.id} exp={exp} inspect={inspect} />
       </div>
@@ -473,7 +521,8 @@ export function Overview({ exp, pair, setPair, inspect }: ViewData) {
             </tbody>
           </table>
         </div>
-        <div className="ev-foot">
+        <details className={"ev-foot " + s.more}>
+          <summary>{tr("Measurement notes and versions", "统计口径与版本")}</summary>
           {exp.provider === "lab_sim"
             ? tr(
                 "Local runs use estimated time and token counts. ",
@@ -487,7 +536,7 @@ export function Overview({ exp, pair, setPair, inspect }: ViewData) {
           <br />
           {tr("Dataset", "数据版本")} {exp.datasetVersion} · {tr("Grader", "判分规则")}{" "}
           {exp.graderVersion}
-        </div>
+        </details>
       </Panel>
     </>
   );

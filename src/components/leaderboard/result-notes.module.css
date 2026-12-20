@@ -1,0 +1,259 @@
+.panel.panel {
+  border-radius: 16px;
+  padding: clamp(16px, 2vw, 28px);
+}
+.panel.panel h2 {
+  font: 500 clamp(23px, 2.1vw, 30px)/1.24 var(--font-editorial);
+  letter-spacing: -0.035em;
+}
+.panel.panel h2:lang(zh) {
+  letter-spacing: -0.015em;
+}
+.panel p {
+  text-wrap: pretty;
+}
+.more.more {
+  margin-top: 14px;
+  border-top: 1px solid var(--line, #e4e0d7);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.more.more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 12px 1px;
+  list-style: none;
+  cursor: pointer;
+  color: #433f37;
+  font-weight: 550;
+}
+.more summary::-webkit-details-marker {
+  display: none;
+}
+.more summary:focus-visible {
+  outline: 2px solid #b95d3c;
+  outline-offset: 4px;
+}
+.more.more summary:hover,
+.more[open] summary {
+  color: #a24a2b;
+}
+.more summary svg {
+  flex: none;
+  color: #a24a2b;
+}
+.more[open] summary svg {
+  transform: rotate(45deg);
+}
+.more > div {
+  margin-top: 8px;
+  color: #69645a;
+}
+.more p {
+  max-width: 88ch;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.dialog.dialog {
+  --rust: #aa4d30;
+  --line: #e3dfd4;
+  border-radius: 16px;
+  gap: 14px;
+  font-family: var(--font-ui);
+  overflow-wrap: anywhere;
+}
+.dialog [data-slot="dialog-title"] {
+  font: 500 24px/1.2 var(--font-editorial);
+  letter-spacing: -0.025em;
+  padding-right: 22px;
+}
+.dialog [data-slot="dialog-description"] {
+  color: #716b60;
+  font-size: 13px;
+  margin-top: -5px;
+}
+.notes .more {
+  margin: 0;
+  font-size: 14px;
+}
+.notes .more summary {
+  padding: 11px 0;
+  font-weight: 500;
+  font-size: 15px;
+}
+.notes .more > div {
+  margin: 0 0 14px;
+}
+.score {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+  color: #5b574e;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.score strong {
+  font: 500 32px/1 var(--font-editorial);
+  color: #ab4e2f;
+  letter-spacing: -0.035em;
+}
+.score span:last-child {
+  margin-left: auto;
+}
+.split.split {
+  gap: 0;
+  height: 14px;
+}
+.value {
+  display: inline-grid;
+  min-width: 6em;
+  font-weight: 550;
+  gap: 6px;
+  position: relative;
+}
+.value::after,
+.value i {
+  height: 4px;
+  border-radius: 8px;
+}
+.value::after {
+  content: "";
+  background: #eeebe5;
+}
+.value i {
+  position: absolute;
+  bottom: 0;
+  background: #d98160;
+}
+.value[data-lane="b"] i {
+  background: #83a99b;
+}
+.delta tbody td[data-status] {
+  font-weight: 650;
+}
+.delta tbody td[data-status] span {
+  font-weight: 450;
+}
+.delta tbody tr:hover {
+  background-color: #f8f6f0;
+}
+.verdict {
+  font-size: 14px;
+  padding-top: 4px;
+}
+.verdict b {
+  font-weight: 550;
+  color: #5d4a3c;
+}
+.verdict[data-pass="true"] b {
+  color: #236955;
+}
+.verdict .more {
+  margin-top: 12px;
+}
+.amount {
+  display: inline-block;
+}
+.breakdown.breakdown {
+  margin-top: 16px;
+}
+.dialog .breakdown {
+  margin-top: 0;
+}
+.dialog dl dd {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 880px) {
+  /* The baseline selector already includes every shortcut. */
+  .panel .shortcuts {
+    display: none;
+  }
+}
+@media (min-width: 881px) {
+  .value {
+    text-align: right;
+  }
+  .value i {
+    right: 0;
+  }
+  .delta td[data-status] {
+    width: 20%;
+  }
+}
+@media (max-width: 700px) {
+  .pair {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .panel.panel {
+    padding: 16px;
+  }
+}
+@media (max-width: 540px) {
+  .score strong {
+    font-size: 28px;
+  }
+  .score span:last-child {
+    margin-left: 0;
+  }
+  .dialog.dialog {
+    padding-inline: 16px;
+  }
+  .dialog [data-slot="dialog-title"] {
+    font-size: 20px;
+  }
+  .dialog dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dialog .score {
+    gap: 4px 10px;
+  }
+  .delta td {
+    overflow-wrap: anywhere;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .more summary svg {
+    transition: transform 0.24s ease;
+  }
+  .more[open] > div,
+  .amount,
+  .delta tbody td[data-status] {
+    animation: reveal 0.36s ease-out;
+  }
+  .value i,
+  .split i,
+  .bars i {
+    transition:
+      width 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+      flex-grow 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .bars i {
+    transform-origin: left;
+    animation: extend 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialog.dialog {
+    animation: none;
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0.2;
+    translate: 0 4px;
+  }
+}
+@keyframes extend {
+  from {
+    transform: scaleX(0);
+  }
+}

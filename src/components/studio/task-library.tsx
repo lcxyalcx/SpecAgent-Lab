@@ -1,8 +1,27 @@
 import { useLocale } from "@/components/locale";
 import { studioLabels } from "./labels";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Search, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Search,
+  X,
+  MessageSquareQuote,
+  Eye,
+  TrainFront,
+  Headset,
+  ClipboardList,
+  ChartLine,
+  ShoppingBag,
+  ListPlus,
+  Replace,
+  ListMinus,
+  CircleSlash,
+  CircleDashed,
+  type LucideIcon,
+} from "lucide-react";
 
 import type { Change, EvalCase } from "@/lib/assessment/types";
 import { getBenchmarkTasks, type BenchmarkTaskDefinition } from "@/lib/benchmark/tasks";
@@ -18,6 +37,18 @@ import "./library.css";
 
 import type { Locale, translate } from "@/lib/locale";
 type Task = EvalCase | BenchmarkTaskDefinition;
+const categoryIcons: Record<string, LucideIcon> = {
+  "travel-planning": TrainFront,
+  "customer-support": Headset,
+  "product-requirement-clarification": ClipboardList,
+  "data-analysis": ChartLine,
+  "product-recommendation": ShoppingBag,
+  add: ListPlus,
+  replace: Replace,
+  remove: ListMinus,
+  no_match: CircleSlash,
+  partial: CircleDashed,
+};
 function getExamples(tr: ReturnType<typeof translate>) {
   const abilities: Record<Change, string> = {
     add: tr("The laptop also needs all-day battery life.", "笔记本要轻，电池还得撑一整天。"),
@@ -71,17 +102,19 @@ export function LibrarySearch({
 }) {
   const { locale } = useLocale();
   const { tr } = studioLabels(locale);
+  const input = useRef<HTMLInputElement>(null);
 
   return (
-    <label className="ev-search ev-find">
+    <div className="ev-search ev-find" role="search">
       <Search size={16} aria-hidden />
       <input
         type="search"
+        ref={input}
         value={value}
         aria-label={tr("Search tasks", "搜索任务")}
         placeholder={
           home
-            ? tr("Search tasks, topics or IDs", "搜索题目、类型或编号")
+            ? tr("Search tasks or IDs", "搜索题目或编号")
             : tr("Search this list", "在当前列表搜索")
         }
         onChange={(e) => onSearch(e.target.value)}
@@ -93,21 +126,26 @@ export function LibrarySearch({
         <button
           type="button"
           aria-label={tr("Clear search", "清空搜索")}
-          onClick={() => onSearch("")}
+          onClick={() => {
+            onSearch("");
+            input.current?.focus();
+          }}
         >
           <X size={14} />
         </button>
       )}
-    </label>
+    </div>
   );
 }
 
 function CategoryLink({
+  category,
   href,
   title,
   count,
   example,
 }: {
+  category: string;
   href: string;
   title: string;
   count: number;
@@ -115,13 +153,17 @@ function CategoryLink({
 }) {
   const { locale } = useLocale();
   const { countLabel } = studioLabels(locale);
+  const Icon = categoryIcons[category] ?? ClipboardList;
 
   return (
     <a href={href} className="ev-category">
+      <Icon size={19} aria-hidden />
       <strong>{title}</strong>
       <span className="ev-category-count">{countLabel(count, "task")}</span>
       <ArrowRight size={15} aria-hidden />
-      <span className="ev-description">{example}</span>
+      <span className="ev-description">
+        <span>{example}</span>
+      </span>
     </a>
   );
 }
@@ -172,8 +214,17 @@ function Tasks({
         const shop = "change" in t;
         return (
           <div key={t.id} className="ev-task-row">
-            <button className="ev-task-name" onClick={() => choose(t)}>
-              <strong>{t.title}</strong>
+            <button
+              className="ev-task-name"
+              onClick={() => choose(t)}
+              aria-haspopup="dialog"
+              title={tr("Preview ", "预览 ") + t.title}
+            >
+              <strong>
+                <span className="sr-only">{tr("Preview ", "预览 ")}</span>
+                {t.title}
+                <Eye className="ev-preview" size={15} aria-hidden />
+              </strong>
               <span>
                 {shop
                   ? changeLabels[t.change] +
@@ -183,13 +234,6 @@ function Tasks({
                     splits[t.split]
                   : formatCategory(t.category, locale) + " · " + getLevels(tr)[t.difficulty]}
               </span>
-            </button>
-            <button
-              onClick={() => choose(t)}
-              className="ev-link ev-preview"
-              aria-label={tr("Preview ", "预览 ") + t.title}
-            >
-              {tr("Preview", "预览")}
             </button>
             {shop ? (
               <Action
@@ -289,6 +333,7 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
   const benchmarkTaskLibrary = getBenchmarkTasks(locale);
   const benchmarkCategories = getBenchmarkCategories(locale);
   const [task, preview] = useState<Task>();
+  const [examples, setExamples] = useState(false);
   const [, family, slug, partition] = path.split("/");
   const shop = family === "shop";
   const classic = family === "scenario";
@@ -314,18 +359,39 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
   );
   if (home && !query)
     return (
-      <div className="ev-library">
+      <div className="ev-library" data-examples={examples}>
         <section className="ev-intro">
           <div className="ev-intro-copy">
-            <h1>{tr("Task library", "任务库")}</h1>
+            <h1>
+              {tr("Task ", "")}
+              <em>
+                {tr("library", "任务库")}
+                <svg viewBox="0 0 180 14" preserveAspectRatio="none" aria-hidden>
+                  <path
+                    d="M2 11Q80 -2 178 7 Q101 4 31 11"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.3"
+                    strokeLinecap="round"
+                    pathLength="1"
+                  />
+                </svg>
+              </em>
+            </h1>
             <p>
               {countLabel(cases.length + benchmarkTaskLibrary.length, "task")}
-              {tr(`, each with at least ${minTurns} turns.`, `，每题至少 ${minTurns} 轮。`)}
+              {tr(` · ${minTurns}+ turns each`, ` · 每题至少 ${minTurns} 轮`)}
             </p>
-            <Link className="ev-link" href="/suite" prefetch={false}>
-              {tr("Skills by task", "每道题测什么")}
-              <ArrowUpRight size={15} aria-hidden />
-            </Link>
+            <div className="ev-library-tools">
+              <button type="button" aria-pressed={examples} onClick={() => setExamples(!examples)}>
+                <MessageSquareQuote size={15} aria-hidden />
+                {examples ? tr("Hide examples", "收起例句") : tr("Show examples", "显示例句")}
+              </button>
+              <Link className="ev-link" href="/suite" prefetch={false}>
+                {tr("Skills", "能力覆盖")}
+                <ArrowUpRight size={15} aria-hidden />
+              </Link>
+            </div>
           </div>
           <button
             className="ev-scout"
@@ -339,7 +405,7 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
             <i aria-hidden="true" />
           </button>
         </section>
-        <section aria-label={scenarioTitle}>
+        <section aria-label={scenarioTitle} className="ev-catalog">
           <div className="ev-shelf">
             <h2>{scenarioTitle}</h2>
             <a href={scenarioUrl("all")}>
@@ -351,6 +417,7 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
             {benchmarkCategories.map(({ id, label, tasks }) => (
               <CategoryLink
                 key={id}
+                category={id}
                 title={label}
                 example={scenarios[id] ?? tasks[0].title}
                 count={tasks.length}
@@ -359,7 +426,7 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
             ))}
           </div>
         </section>
-        <section aria-label={shopTitle}>
+        <section aria-label={shopTitle} className="ev-catalog">
           <div className="ev-shelf">
             <h2>{shopTitle}</h2>
             <a href={shopUrl("all")}>
@@ -371,6 +438,7 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
             {changes.map((key) => (
               <CategoryLink
                 key={key}
+                category={key}
                 title={changeLabels[key]}
                 example={abilities[key]}
                 count={cases.filter((t) => t.change === key).length}
