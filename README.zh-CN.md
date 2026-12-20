@@ -13,11 +13,11 @@
 
 ## News
 
-**2026-12-20** · [4 款 OpenAI 模型及其组合](public/benchmark/openai-120.csv)完成三套 120 题复测，[Luna → Sol 混合路由](https://spec-agent-lab.vercel.app/compare?run=hybrid&lang=zh&task=H004&repeat=2&team=luna-hybrid)在 [Hybrid 120](docs/zh/leaderboard.md) 上答对 348/360 次（96.67%）。
+**2026-12-20** · [4 款 OpenAI 模型及其组合](public/benchmark/openai-120.csv)已完成三套各 120 题的公开评测，[Luna → Sol 混合路由](https://spec-agent-lab.vercel.app/compare?run=hybrid&lang=zh&task=H004&repeat=2&team=luna-hybrid)在 [Hybrid 120](docs/zh/leaderboard.md) 的 360 次作答中答对 348 次（96.67%）。
 
-**2026-12-20** · [并排回放同一道题](https://spec-agent-lab.vercel.app/compare?run=core)，逐轮看兜底有没有改对答案，多花了多少时间和费用。
+**2026-12-20** · [并排回放同一道题](https://spec-agent-lab.vercel.app/compare?run=core)，逐轮查看兜底是否纠正了首答，以及重答增加的耗时和费用。
 
-**2026-12-20** · [回放 Qwen 的 10 轮对话](https://spec-agent-lab.vercel.app/runs/routing-example)，查看[第 8 轮](https://spec-agent-lab.vercel.app/runs/routing-example#turn-8)的草稿为何通过复核后又被质检拦下，以及大模型重答花了多少时间和成本。
+**2026-12-20** · [回放 Qwen 的 10 轮对话](https://spec-agent-lab.vercel.app/runs/routing-example)，查看[第 8 轮](https://spec-agent-lab.vercel.app/runs/routing-example#turn-8)的草稿通过复核后为什么仍因重复被拦下，以及大模型重答的耗时和成本。
 
 **2026-12-20** · 在[评测中心](https://spec-agent-lab.vercel.app/suite)查看各题集的能力覆盖率，在[试用台](https://spec-agent-lab.vercel.app/playground)试答，再用[批量测试](https://spec-agent-lab.vercel.app/benchmark)和[评测结果](https://spec-agent-lab.vercel.app/dashboard)逐题对比得分、耗时和费用。
 
@@ -26,11 +26,11 @@
 
 [![Core 30 单模型和模型组合的同题回放](docs/zh-paired-replay.png)](https://spec-agent-lab.vercel.app/compare?run=core&lang=zh&task=holdout-03#turn-10)
 
-可从榜单的模型行、评测结果中已配对的题目或运行详情的当前轮进入。[Core 30](https://spec-agent-lab.vercel.app/compare?run=core) 可回放十轮，[Hybrid 120](https://spec-agent-lab.vercel.app/compare?run=hybrid&lang=zh&task=H004&repeat=2) 只记录各次复测的最后一次决策。橙色部分是已计入总量的兜底开销。Qwen 盲评分覆盖整段对话。Frontier 100 隐去题面和回答。
+从榜单、评测结果或运行详情进入同题回放。[Core 30](https://spec-agent-lab.vercel.app/compare?run=core) 可以逐轮查看十次选择。[Hybrid 120](https://spec-agent-lab.vercel.app/compare?run=hybrid&lang=zh&task=H004&repeat=2) 每次只要求模型给出最后的选择，可切换查看三次独立作答。橙色标出了已计入总耗时和总费用的兜底部分。Qwen 盲评为整段对话打分。Frontier 100 不公开题面和回答。
 
 [![逐轮路由、耗时和成本单位，第 8 轮因回复重复触发大模型重答](docs/zh-run-details.png)](https://spec-agent-lab.vercel.app/runs/routing-example)
 
-这次本地实测按[原报告](docs/zh/quality-routing.md)的权重折算成本。第 8 轮合计 1,729 毫秒、2,564 个成本单位，其中重答占 848 毫秒、1,285 个单位。原记录没有单独计时质检步骤。
+这次本地实测按[原报告](docs/zh/quality-routing.md)的权重折算成本。第 8 轮合计 1,729 毫秒、2,564 个成本单位，其中重答占 848 毫秒、1,285 个单位。本次记录未单独统计质检耗时。
 
 [![试用台，可切换直接回答和起草与复核](docs/zh-playground.png)](https://spec-agent-lab.vercel.app/playground)
 
@@ -38,7 +38,7 @@
 
 </details>
 
-**2026-12-20** · [单模型榜](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid)和[模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams)并排展示正确率、耗时与费用，展开[全部指标](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams&columns=all)可查看分档得分和 95% 置信区间。
+**2026-12-20** · [单模型榜](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid)和[模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams)分别展示正确率、耗时与费用，展开[全部指标](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams&columns=all)可查看各档正确率和 95% 置信区间。
 
 <details>
 <summary>预览榜单和工作台</summary>
@@ -54,9 +54,9 @@
 <details>
 <summary>往期更新</summary>
 
-**2026-12-20** · [Hybrid 120](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid) 用 120 道新题对比单模型和[分档、混合、自适应路由](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-comparison)，[报告](docs/zh/leaderboard.md)单列 L3 质检耗时和兜底开销。
+**2026-12-20** · [Hybrid 120](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid) 用 120 道新题对比单模型和[按难度分配、混合路由和自适应路由](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-comparison)，[报告](docs/zh/leaderboard.md)单列 L3 复核耗时和兜底开销。
 
-**2026-12-20** · [Route 120](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) 用 120 道新题对比单模型和[新旧路由](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams#adaptive-comparison)，[耗时与费用](docs/zh/leaderboard.md)均计入未采纳的初答和大模型兜底。
+**2026-12-20** · [Route 120](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) 用 120 道新题对比单模型和[新旧路由](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams#adaptive-comparison)，[耗时与费用](docs/zh/leaderboard.md)均包含未采纳的首答和兜底调用。
 
 **2026-12-20** · Graded 120 上线，按三档难度对比[单模型](https://spec-agent-lab.vercel.app/leaderboard?run=graded)和[模型组合](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams)，[Frontier 100](https://spec-agent-lab.vercel.app/leaderboard) 保留为头部模型的独立隐藏测试。
 
@@ -85,22 +85,24 @@
 
 一位外派工程师需要轻便、长续航的笔记本。因为能远程连接工作站，他撤销了编程需求。第十轮，他说现场没网，要求恢复之前取消的条件。模型能记起这项要求，同时守住预算吗？再把「编程」换成「通勤」，正确的商品也会随之改变。
 
-SpecAgent Lab 用八项能力标记 **102 道双语任务**。其中 **30 道核心题**来自已公开的购物留出集，每题有十轮金标和一道最小对照。大小模型看到相同的用户历史和商品目录，每个选择都能逐条核验。
+SpecAgent Lab 用八项能力标记 **102 道双语任务**。其中 **30 道核心题**来自已公开的购物留出集，每题有十轮参考答案和一道只改一个条件的对照题。大小模型看到相同的用户历史和商品目录，每个选择都能逐条核验。
 
 [![点击能力覆盖矩阵中的单元格，查看对应题目与验收点](docs/zh-coverage.png)](https://spec-agent-lab.vercel.app/suite)
 
 | 评测中心 | 可以验证什么 |
 | --- | --- |
-| [Graded 120 分级评测](https://spec-agent-lab.vercel.app/leaderboard?run=graded) | 浏览 120 道公开题和 103 道单模型分歧题，查看每个模型答对了几次。组合榜按档比较首答带来的正确率、耗时与用量变化。[实测报告与复算](docs/zh/leaderboard.md) |
+| [Graded 120 分级评测](https://spec-agent-lab.vercel.app/leaderboard?run=graded) | 120 道公开题中，有 103 道题出现单模型分歧，即八款模型中有的通过、有的未通过。可查看各模型每题答对几次，并按难度比较组合与兜底模型单独作答的正确率、耗时和用量。[实测报告与复算](docs/zh/leaderboard.md) |
 | [单模型榜](https://spec-agent-lab.vercel.app/leaderboard) | 比较 GPT、GLM、Qwen 和 DeepSeek 的正确率。按题型或复测轮次查看分差，也可回到 [Frontier 32](https://spec-agent-lab.vercel.app/leaderboard?run=frontier) 核对公开题和答案。 |
 | [模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?board=teams) | 首答通过检查后能省多少次调用？点击组合名与兜底模型单独作答的结果对比，或查看 GLM 和 Qwen 交叉搭配的[实测报告](docs/zh/leaderboard.md)。 |
-| [能力覆盖](https://spec-agent-lab.vercel.app/suite) | 从能力定位题目，核对生效条件、可接受答案和最小对照。搜索 `holdout-01` 即可查看上面的笔记本案例。 |
-| [模型对比](https://spec-agent-lab.vercel.app/suite?view=profiles) | 查看 Qwen3 0.6B 和 4B 的真实回答、逐项验收率、配对统计区间与质量、延迟、成本之间的取舍。 |
+| [能力覆盖](https://spec-agent-lab.vercel.app/suite) | 按能力查找题目，核对当前条件、可接受的答案和对照题。搜索 `holdout-01` 即可查看上面的笔记本案例。 |
+| [模型对比](https://spec-agent-lab.vercel.app/suite?view=profiles) | 查看 Qwen3 0.6B 和 4B 的实际回答和各项要求的通过率，结合配对置信区间比较质量、延迟和成本。 |
 | [错误分析](https://spec-agent-lab.vercel.app/suite?view=failures) | 按错误类型与条件变化聚类，核对前后两轮证据，导出失败编号重跑。 |
 | [人工盲评](https://spec-agent-lab.vercel.app/suite?view=judge) | 独立完成人工盲评，交换标注，查看分歧样本、混淆矩阵和 Cohen’s κ。 |
 | [上线检查](https://spec-agent-lab.vercel.app/suite?view=release) | 对比两个模型或导入其他版本，查看修复、退化和试点条件。 |
 
-能力覆盖矩阵包含规划和工具调用。核心集只给固定用户历史下的选品决策判分。开放式回答、工具、草稿校验与兜底开销由下方的工作流评测记录。复现方法见[数据集说明与评测协议](public/benchmark/README.zh-CN.md)。
+**榜单中的两种输入方式有什么区别？** 在 Graded 120、Route 120 和 Hybrid 120 中，模型每次只需做出最后的选择。「逐轮要求」把商品表和历次要求一起发给模型，保留每次修改。「最终条件」由程序先合并修改、整理商品表，L2 题还会提前算好含运费的总价。混合路由只在 L2 使用最终条件，L1 和 L3 保留逐轮要求。
+
+能力覆盖矩阵还包含规划和工具调用。核心集根据固定的用户历史为选品结果打分。下方的工作流评测另行记录开放式回答、工具调用、草稿校验和兜底开销。复现方法见[数据集说明与评测协议](public/benchmark/README.zh-CN.md)。
 
 ## 🧠 小模型先写，什么时候需要大模型校验？
 

@@ -15,6 +15,7 @@ type Row = {
   cost?: number | null;
   tokens?: number;
   models?: string[];
+  compact?: boolean;
 };
 function series(
   label: string,
@@ -35,6 +36,7 @@ function series(
       id: r.id,
       name: r.name,
       team: r.team,
+      compact: r.compact,
       score: r.score,
       ci: r.ci,
       mean: r.mean,

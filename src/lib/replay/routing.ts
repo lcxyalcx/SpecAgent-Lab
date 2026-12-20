@@ -1,5 +1,6 @@
 import { translate, type Locale } from "@/lib/locale";
 import { prices as openAIPrices, labelFor, type CurrentModel } from "@/lib/suite/current";
+import { inputLabel } from "@/lib/suite/input-mode";
 import { combined as frontierArms } from "../../../scripts/hidden/roster";
 import { rankingHref, sourceNames } from "./links";
 import type { Replay, ReplayQuery, ReplaySide } from "./types";
@@ -136,8 +137,8 @@ async function load(run: Source) {
   }
 }
 
-function armLabel(a: Arm, t: Translate) {
-  const compact = a.compact ? t(" · Compact", " · 精简") : "";
+function armLabel(a: Arm, t: Translate, routing: boolean) {
+  const mode = t(a.compact ? " · Compact" : "", routing ? " · " + inputLabel(!!a.compact) : "");
   // A policy may choose any of these models first. Only fixed pairs use an arrow.
   const members =
     " · " +
@@ -145,23 +146,23 @@ function armLabel(a: Arm, t: Translate) {
       .map((m) => (Object.hasOwn(openAIPrices, m) ? labelFor(m as CurrentModel) : m))
       .join(" / ");
   if (a.id.startsWith("luna+gpt-") && a.kind === "v1")
-    return a.name + t(" · Feasibility", " · 可行性检查");
+    return a.name + t(" · Feasibility", " · 约束检查");
   switch (a.kind) {
     case "hybrid":
-      if (a.id === "luna-hybrid") return a.name.replace(" · Hybrid", t(" · Hybrid", " · 混合输入"));
-      return t("Hybrid · L3 check", "混合输入 · L3 质检") + members;
+      if (a.id === "luna-hybrid") return a.name.replace(" · Hybrid", t(" · Hybrid", " · 混合路由"));
+      return t("Hybrid · L3 check", "混合路由 · L3 复核") + members;
     case "mixed":
-      return t("Mixed · No check", "混合输入 · 无质检") + members;
+      return t("Mixed · No check", "混合路由 · 不复核") + members;
     case "v1":
-      return "V1 · " + a.name;
+      return t("V1 · ", "约束检查 · ") + a.name;
     case "v2":
-      return t("Adaptive", "自适应") + compact + members;
+      return t("Adaptive", "自适应") + mode + members;
     case "direct":
-      return t("Level only", "仅按难度") + compact + members;
+      return t("Level only", "按难度") + mode + members;
     case "single":
       return a.id.startsWith("gpt-")
-        ? labelFor(a.models[0] as CurrentModel) + compact
-        : a.models[0] + compact;
+        ? labelFor(a.models[0] as CurrentModel) + mode
+        : a.models[0] + mode;
     default:
       return a.name;
   }
@@ -192,7 +193,10 @@ function routeFor(task: Task, arm: Arm, d: Decision, t: Translate) {
   const [first, retry] = d.calls;
   const mixed = arm.kind === "mixed" || arm.kind === "hybrid";
   const compact = arm.compact || (mixed && task.level === "L2");
-  const input = compact ? t("Compact input", "精简输入") : t("Full input", "完整输入");
+  const input = t(
+    compact ? "Compact input" : "Full input",
+    "根据" + inputLabel(!!compact) + "作答",
+  );
   if (!team) return { route: t("Direct", "直接回答"), reason: task.messages ? input : undefined };
   const audit = arm.kind === "hybrid" && task.level === "L3";
   const checked =
@@ -200,24 +204,27 @@ function routeFor(task: Task, arm: Arm, d: Decision, t: Translate) {
   if (!checked)
     return {
       route:
-        arm.id === "luna-hybrid" ? t("Luna answers", "Luna 直答") : t("By level", "按难度分配"),
+        arm.id === "luna-hybrid" ? t("Luna answers", "Luna 直接回答") : t("By level", "按难度分配"),
       reason: task.level + " · " + input,
     };
   const route = retry ? t("Fallback", "触发兜底") : t("First answer", "采纳首答");
   if (retry && first.finish !== "stop" && task.messages)
     return { route, reason: input + " · " + t("Incomplete first answer", "首答未正常结束") };
   if (retry && first.answer === "NONE" && task.messages && !audit) {
-    return { route, reason: input + " · " + t("First answer was NONE", "首答为 NONE") };
+    return { route, reason: input + " · " + t("First answer was NONE", "首答判定无解（NONE）") };
   }
   const check = audit
-    ? t("Nine-pair draft check", "首答组合校验")
+    ? t("Nine-pair draft check", "最优组合复核")
     : arm.kind === "v2"
       ? t("Capacity and ranking check", "容量和排序检查")
       : arm.kind === "v1"
-        ? t("Feasibility check", "可行性检查")
+        ? t("Feasibility check", "约束检查")
         : t("Draft check", "首答检查");
   const result = retry ? t(" failed", "未通过") : t(" passed", "通过");
-  return { route, reason: (task.messages ? input + " · " : "") + check + result };
+  return {
+    route,
+    reason: (task.messages ? input + " · " : "") + t(check + result, result + check),
+  };
 }
 
 function side(panel: Panel, task: Task, arm: Arm, d: Decision, t: Translate): ReplaySide {
@@ -322,7 +329,10 @@ export async function routingReplay(query: ReplayQuery, locale: Locale): Promise
   const { task, repeat, left, right } = best;
   const singleSide = side(panel, task, single, left, t);
   const teamSide = side(panel, task, team, right, t);
-  const choice = (a: Arm) => ({ id: a.id, label: armLabel(a, t) });
+  const choice = (a: Arm) => ({
+    id: a.id,
+    label: armLabel(a, t, run === "adaptive" || run === "hybrid"),
+  });
   const messages = task.messages;
   const openAI = run !== "hidden" && [single, team].some((a) => a.models[0].startsWith("gpt-"));
   const mixedProviders = openAI && [single, team].some((a) => !a.models[0].startsWith("gpt-"));
@@ -351,7 +361,7 @@ export async function routingReplay(query: ReplayQuery, locale: Locale): Promise
     note: openAI
       ? t(
           "Final request only. Public tasks, three independent trials. ",
-          "公开题各复测三次，只评末轮。",
+          "每道公开题独立作答三次，只评最后的选择。",
         ) +
         (mixedProviders
           ? t(
@@ -362,11 +372,11 @@ export async function routingReplay(query: ReplayQuery, locale: Locale): Promise
       : messages
         ? t(
             "Only the final request is scored. Repeats are independent.",
-            "只评最后一轮，复测各自独立。",
+            "每题独立作答三次，只评最后的选择。",
           )
         : t(
             "Only turn 10 is scored. Repeats are independent. Prompts and answers are private.",
-            "只评第 10 轮，复测各自独立。题面和回答保密。",
+            "各次作答相互独立，只评第 10 轮。题面和回答不公开。",
           ),
     turns: [
       {

@@ -267,7 +267,7 @@ export function BoardFilters({
           }
         >
           {expanded ? <Minimize2 size={15} /> : <Columns3 size={15} />}
-          {expanded ? t("Summary", "精简指标") : t("All metrics", "全部指标")}
+          {expanded ? t("Summary", "主要指标") : t("All metrics", "全部指标")}
         </button>
       )}
     </div>

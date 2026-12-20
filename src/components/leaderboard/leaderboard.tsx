@@ -121,8 +121,8 @@ export function Leaderboard({
   const coreColumns: Column[] = [
     {
       id: "overall",
-      title: coreOnly ? t("Overall", "主测通过率") : t("Core", "原主测"),
-      note: t("Core 30 · 300 main turns", "Core 30 · 全部 300 个主测回合"),
+      title: coreOnly ? t("Overall", "基础题通过率") : t("Core", "基础题"),
+      note: t("Core 30 · 300 main turns", "Core 30 · 共 300 轮作答"),
     },
     {
       id: "advanced",
@@ -134,10 +134,10 @@ export function Leaderboard({
     },
     {
       id: "paired",
-      title: t("Joint pass", "进阶双过"),
+      title: t("Joint pass", "进阶题配对通过率"),
       note: t(
         "Challenge 30 · Turn ten and edit both pass · 30 pairs",
-        "进阶题第十轮与改题均通过，共 30 对",
+        "进阶题第 10 轮和对照题都答对的比例，共 30 组",
       ),
     },
     {
@@ -147,29 +147,35 @@ export function Leaderboard({
     },
     {
       id: "late",
-      title: coreOnly ? t("T6–10", "后五轮") : t("Core T6–10", "原后五轮"),
+      title: coreOnly ? t("T6–10", "后五轮") : t("Core T6–10", "基础题后五轮"),
       note: t("Final five turns · 150 decisions", "每题第 6–10 轮，共 150 次决策"),
     },
     {
       id: "joint",
-      title: coreOnly ? t("Joint pass", "对照双过") : t("Core joint", "原对照双过"),
-      note: t("Both turn ten and the edit correct · 30 pairs", "第十轮与改题都答对，共 30 对"),
+      title: coreOnly ? t("Joint pass", "两题均对") : t("Core joint", "基础题配对通过率"),
+      note: t(
+        "Both turn ten and the edit correct · 30 pairs",
+        "第 10 轮和对照题都答对的比例，共 30 组",
+      ),
     },
     {
       id: "solvable",
-      title: t("Match", "有解选对"),
+      title: t("Match", "有解题正确率"),
       note: t("Correct product when a match exists · 281 turns", "有解时选对商品，共 281 轮"),
     },
     {
       id: "abstain",
-      title: t("No match", "无解拒荐"),
-      note: t("Correct abstention when no item qualifies · 19 turns", "无解时正确拒荐，共 19 轮"),
+      title: t("No match", "无解题正确率"),
+      note: t(
+        "Correct abstention when no item qualifies · 19 turns",
+        "无解时正确回答 NONE 的比例，共 19 轮",
+      ),
     },
   ];
   const efficiency: Column[] = [
     {
       id: "calls",
-      title: t("Calls / turn", "每轮调用"),
+      title: t("Calls / turn", "每轮调用次数"),
       note: t(`Mean API calls over ${decisions} turns`, `${decisions} 轮平均每轮调用 API 的次数`),
     },
     {
@@ -188,7 +194,7 @@ export function Leaderboard({
     },
     {
       id: "latency",
-      title: frontier ? t("Mean (ms)", "均值 (ms)") : t("Mean time", "平均耗时"),
+      title: frontier ? t("Mean (ms)", "平均耗时 (ms)") : t("Mean time", "平均耗时"),
       note: t(`Mean elapsed time across ${decisions} turns`, `${decisions} 轮平均耗时`),
     },
     {
@@ -210,22 +216,25 @@ export function Leaderboard({
     },
     {
       id: "paired",
-      title: t("Joint pass", "末轮双过"),
-      note: t("Both turn 10 and the single edit pass · 32 pairs", "第十轮与改题都通过，共 32 对"),
+      title: t("Joint pass", "两题均对"),
+      note: t(
+        "Both turn 10 and the single edit pass · 32 pairs",
+        "第 10 轮和对照题都答对的比例，共 32 组",
+      ),
     },
     {
       id: "raw",
-      title: t("Raw pass", "原始通过率"),
+      title: t("Raw pass", "等权通过率"),
       note: t("All 128 decisions, equally weighted", "全部 128 轮等权统计"),
     },
     {
       id: "t10",
       title: t("Turn 10", "第 10 轮"),
-      note: t("Turn 10 before the edit · 32 decisions", "改题前第 10 轮通过率，共 32 题"),
+      note: t("Turn 10 before the edit · 32 decisions", "第 10 轮通过率，共 32 题"),
     },
     {
       id: "contrast",
-      title: t("Edit", "改题"),
+      title: t("Edit", "对照题"),
       note: t("One changed condition · 32 decisions", "只改一个条件后的通过率，共 32 题"),
     },
   ];
@@ -239,7 +248,7 @@ export function Leaderboard({
       : coreOnly
         ? t(
             "Pass rate · " + counts[key] + " main turns",
-            "该品类通过率，共 " + counts[key] + " 轮主测",
+            "该品类通过率，共 " + counts[key] + " 轮基础题",
           )
         : t("Weighted pass rate in this category", "该品类加权通过率"),
   }));
@@ -268,7 +277,7 @@ export function Leaderboard({
     const coreGap = scoreRange(ranked.map((r) => r.overall * 100));
     rankNote = t(
       `First to last · ${gap} pts (Core only ${coreGap})`,
-      `第一名与末名相差 ${gap} 分（仅主测相差 ${coreGap} 分）`,
+      `第一名与末名相差 ${gap} 分（仅比较基础题时相差 ${coreGap} 分）`,
     );
   }
   const lower = lowerIsBetter(metric);
@@ -296,11 +305,11 @@ export function Leaderboard({
             : legacy
               ? t(
                   "30 shopping tasks · 300 main turns · 30 contrast pairs",
-                  "30 道购物题 · 300 轮主测 · 30 组对照",
+                  "30 道购物题 · 300 轮基础题 · 30 组对照",
                 )
               : t(
                   "300 core turns · 90 advanced turns · 30 advanced pairs",
-                  "300 轮主测 · 90 轮进阶题 · 30 组进阶对照",
+                  "300 轮基础题 · 90 轮进阶题 · 30 组进阶对照",
                 )
         }
         rules={<Rules language={language} legacy={legacy} scoring={scoring} />}
@@ -313,7 +322,7 @@ export function Leaderboard({
             {frontier
               ? t(
                   "Luna answers first. At turn 4, the second model takes over for NONE or invalid codes. At turns 7 and 10 and after the edit, it always answers independently.",
-                  "Luna 先答。第 4 轮只有在 Luna 返回 NONE 或组合码无效时才调用第二个模型。第 7 轮、第 10 轮和改题都由第二个模型独立重答。",
+                  "Luna 先答。第 4 轮只有在 Luna 返回 NONE 或组合码无效时才调用第二个模型。第 7 轮、第 10 轮和对照题都由第二个模型独立重答。",
                 )
               : t(
                   "Luna answers first. In the first five turns, the second model takes over if Luna gives no valid product ID. From turn 6 it always answers independently.",

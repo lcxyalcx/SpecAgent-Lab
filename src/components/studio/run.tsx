@@ -229,7 +229,7 @@ function Plan({
     selection;
   const caseIds = selected.map((c) => c.id);
   const [customName, setName] = useState<string>();
-  const name = customName ?? (defaultName || t("Product selection · Tool comparison", "商品推荐 · 工具对比")).slice(0, 100);
+  const name = customName ?? (defaultName || t("Product selection · Tool comparison", "商品推荐 · 检索策略对比")).slice(0, 100);
   const [dual, setDual] = useState(sim);
   const [first, setFirst] = useState<string>(sim ? "specagent/lab-sim-fast" : options[0]);
   const [second, setSecond] = useState<string>(sim ? "specagent/lab-sim-balanced" : options[1]);
@@ -364,10 +364,10 @@ function Plan({
           <b>{getProviderLabel(config.provider)}</b>
           <span className="ev-muted">{t("Tasks in English", "中文任务")}</span>
           <Action aria-pressed={!dual} onClick={() => setDual(false)}>
-            {t("One model", "单模型")}
+            {t("One model", "评测一款模型")}
           </Action>
           <Action aria-pressed={dual} onClick={() => setDual(true)}>
-            {t("Two models", "双模型")}
+            {t("Two models", "对比两款模型")}
           </Action>
         </div>
         <datalist id="ev-models">
@@ -384,7 +384,7 @@ function Plan({
         </div>
         {dual && first.trim() === second.trim() && <Failure>{t("Choose two different models.", "请选择两个不同的模型。")}</Failure>}
         <div className="ev-row ev-wrap">
-          <b>{t("Tools", "工具版本")}</b>
+          <b>{t("Tools", "检索策略")}</b>
           {(["original", "strict"] as const).map((v) => (
             <label key={v} className="ev-row">
               <input
@@ -398,9 +398,9 @@ function Plan({
             </label>
           ))}
         </div>
-        {!versions.length && <Failure>{t("Choose at least one tool version.", "请至少选择一个工具版本。")}</Failure>}
+        {!versions.length && <Failure>{t("Choose at least one tool version.", "请至少选择一种检索策略。")}</Failure>}
         <p className="ev-muted">
-          {t("Both tools filter by category and budget. The original allows partial matches. Strict requires every tag.", "两个版本都按品类和预算筛选。原版允许部分标签匹配，严格版要求匹配所有标签。")}
+          {t("Both tools filter by category and budget. The original allows partial matches. Strict requires every tag.", "两种策略都先按品类和预算筛选。部分匹配只需商品名或标签命中一个关键词，全部匹配要求商品具备所有指定标签。")}
         </p>
         <label className="ev-row">
           <input type="checkbox" checked={judge} onChange={(e) => setJudge(e.target.checked)} />

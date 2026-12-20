@@ -105,10 +105,10 @@ function Browser({
     return (
       <p role="status">
         {data === undefined
-          ? t("Loading tasks…", "正在读取题面…")
+          ? t("Loading tasks…", "正在加载题目…")
           : t(
               "The matching tasks could not be loaded. Reopen to retry.",
-              "未能读取这批题。请重新打开。",
+              "题目加载失败，请重新打开。",
             )}
       </p>
     );
@@ -145,7 +145,7 @@ function Browser({
                 setIndex(0);
               }}
             >
-              <option value="all">{t("Both", "中英合计")}</option>
+              <option value="all">{t("Both", "中英文")}</option>
               <option value="zh">{t("Chinese", "中文")}</option>
               <option value="en">{t("English", "英文")}</option>
             </select>
@@ -160,7 +160,7 @@ function Browser({
               setIndex(0);
             }}
           />
-          {t("Disagreements only", "只看分歧题")}
+          {t("Disagreements only", "只看单模型有分歧的题")}
         </label>
         <div className={css.pager}>
           <button
@@ -188,7 +188,7 @@ function Browser({
         <p role="status">
           {t(
             "No disagreements here. Clear the filter to see all tasks.",
-            "这个范围内没有分歧题。取消勾选即可查看全部题目。",
+            "当前筛选范围内没有分歧题。取消勾选可查看其他题目。",
           )}
         </p>
       )}
@@ -206,7 +206,7 @@ function TaskDetails({ task, teams, source }: { task: Item; teams: boolean; sour
   return (
     <div className={css.example}>
       <h3>
-        {t("Catalog and rules", "目录和规则")} · {task.id}{" "}
+        {t("Catalog and rules", "商品表与选购规则")} · {task.id}{" "}
         <Link
           className={styles.compare}
           prefetch={false}
@@ -238,21 +238,21 @@ function TaskDetails({ task, teams, source }: { task: Item; teams: boolean; sour
           ))}
         </tbody>
       </table>
-      <h3>{t("Requests in order", "逐轮需求")}</h3>
+      <h3>{t("Requests in order", "逐轮要求")}</h3>
       <ol>
         {turns.map(({ content }, i) => (
           <li key={i}>{content}</li>
         ))}
       </ol>
       <details>
-        <summary>{t("Show reference answers and results", "查看参考答案与实测")}</summary>
+        <summary>{t("Show reference answers and results", "查看参考答案和答对次数")}</summary>
         <dl>
           <div>
-            <dt>{t("Before the last change", "最后一次变更前")}</dt>
+            <dt>{t("Before the last change", "最后一次修改前")}</dt>
             <dd>{task.previous}</dd>
           </div>
           <div>
-            <dt>{t("Final answer", "最终答案")}</dt>
+            <dt>{t("Final answer", "修改后的答案")}</dt>
             <dd>{task.answer}</dd>
           </div>
         </dl>
@@ -284,14 +284,14 @@ function TaskDetails({ task, teams, source }: { task: Item; teams: boolean; sour
         </div>
       </details>
       <details>
-        <summary>{t("Original model input", "模型收到的原始输入")}</summary>
+        <summary>{t("Original model input", "模型输入 · 逐轮要求")}</summary>
         {task.input.map(({ role, content }) => (
           <pre key={role}>{role + "\n" + content}</pre>
         ))}
       </details>
       {task.compactInput && (
         <details>
-          <summary>{t("Compact model input", "模型收到的精简输入")}</summary>
+          <summary>{t("Compact model input", "模型输入 · 最终条件")}</summary>
           {task.compactInput.map(({ role, content }) => (
             <pre key={role}>{role + "\n" + content}</pre>
           ))}
@@ -300,7 +300,7 @@ function TaskDetails({ task, teams, source }: { task: Item; teams: boolean; sour
       {task.retryInput && (
         <details>
           <summary>
-            {t("Hybrid fallback input if needed", "混合输入质检未通过时的兜底输入")}
+            {t("Hybrid fallback input if needed", "兜底模型输入 · L3 复核未通过时")}
           </summary>
           {task.retryInput.map(({ role, content }) => (
             <pre key={role}>{role + "\n" + content}</pre>
@@ -332,21 +332,21 @@ export function GradedTasks(props: BrowserProps) {
           {props.source?.run === "hybrid"
             ? t(
                 "These orders are separate from Graded 120 and Route 120. ",
-                "本批题与 Graded 120、Route 120 独立。",
+                "本套题使用与 Graded 120、Route 120 不同的商品表。",
               )
             : props.source?.run === "adaptive"
-              ? t("These orders are separate from Graded 120. ", "本批题与 Graded 120 独立。")
+              ? t("These orders are separate from Graded 120. ", "本套题使用与 Graded 120 不同的商品表。")
               : null}
           {t(
             "A disagreement means some single models passed at least two of three trials with full input and others did not.",
-            "分歧题比较所有使用原文的单模型。三次中答对至少两次算通过，部分模型通过、部分未通过即有分歧。",
+            "只比较使用逐轮要求的单模型。每题答对至少两次（共三次）算通过。部分模型通过、部分未通过的题记为分歧题。",
           )}
         </DialogDescription>
         <Browser {...props} />
         <div className={styles.links}>
           <a href={"/benchmark/" + (props.source ?? gradedSource).run + "-tasks.json"} download>
             <Download size={14} />
-            {t("Download all tasks and answers", "下载全部题面与答案")}
+            {t("Download all tasks and answers", "下载全部题目和参考答案")}
           </a>
         </div>
       </DialogContent>

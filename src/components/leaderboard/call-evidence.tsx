@@ -73,7 +73,7 @@ function TraceViewer({
     t4: t("Turn 4", "第 4 轮"),
     t7: t("Turn 7", "第 7 轮"),
     advanced: t("Advanced · T3/5/8", "进阶 · 3/5/8 轮"),
-    paired: t("T10 + edit", "第十轮与改题"),
+    paired: t("T10 + edit", "第 10 轮与对照题"),
     handoff: t("Escalated", "已接手"),
     kept: t("Luna only", "仅 Luna"),
     contrast: t("Contrast", "最小对照"),
@@ -96,16 +96,16 @@ function TraceViewer({
         {frontier
           ? t(
               "32 tasks with four decisions each. Joint pass requires both turn 10 and the edit to pass.",
-              "每题 4 轮，共 32 题。第 10 轮和改题均答对才算双过。",
+              "共 32 题，每题记录 4 次作答。第 10 轮和修改一个条件后的对照题都答对，该组才算通过。",
             )
           : dataset === "challenge"
             ? t(
                 "90 advanced turns and 30 pairs (60 decisions). Both answers in each pair must pass.",
-                "90 轮进阶和 30 组对照（60 轮）。每组两次回答均正确才算双过。",
+                "进阶题共 90 轮，另有 30 组对照题。每组两题都答对才算通过。",
               )
             : t(
                 "300 Core turns and 30 edits. Core edits are diagnostic only.",
-                "300 轮原主测和 30 道原改题。原改题只用于诊断。",
+                "基础题共 300 轮，另有 30 道对照题。对照题仅用于分析错误。",
               )}
       </small>
       <div className={css.bar}>
@@ -236,7 +236,7 @@ function TraceViewer({
             ))}
             {probe.turn === 10 && (
               <b>
-                {pairPassed ? t("Joint pass", "该组双过") : t("Joint pass failed", "该组未双过")}
+                {pairPassed ? t("Joint pass", "两题均对") : t("Joint pass failed", "至少一题答错")}
               </b>
             )}
           </div>
@@ -299,7 +299,7 @@ function Recording({
           ? t("Inspect Frontier calls", "查看跨店采购逐轮记录")
           : dataset === "challenge"
             ? t("Inspect Challenge calls", "查看进阶逐轮调用记录")
-            : t("Inspect Core calls", "查看原主测逐轮调用记录")}
+            : t("Inspect Core calls", "查看基础题逐轮调用记录")}
       </summary>
       {traces ? (
         <TraceViewer

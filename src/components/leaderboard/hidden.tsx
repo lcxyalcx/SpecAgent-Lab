@@ -154,7 +154,7 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
       title: t("Mixed", "有对有错"),
       note: t(
         "Tasks with both correct and incorrect answers",
-        "同一道题在复测中有时答对、有时答错的比例",
+        "三次作答中至少答对一次、也至少答错一次的题目占比",
       ),
       value: (r) => r.variable,
       lower: true,
@@ -163,7 +163,7 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
   const views: Record<View, string> = {
     overview: t("Overview", "综合表现"),
     tasks: t("By task", "按题型"),
-    runs: t("By run", "按复测轮次"),
+    runs: t("By run", "按作答次序"),
   };
   const overview: Column[] = [
     score,
@@ -214,7 +214,7 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
     ...sample.rounds.map((_, i) => ({
       id: "run_" + (i + 1),
       title: t(`Run ${i + 1}`, `第 ${i + 1} 次`),
-      note: t(`Run ${i + 1} · accuracy on ${n} tasks`, `第 ${i + 1} 次复测 · ${n} 道题的正确率`),
+      note: t(`Run ${i + 1} · accuracy on ${n} tasks`, `第 ${i + 1} 次作答 · ${n} 道题的正确率`),
       value: (r: HiddenRow) => r.rounds[i],
     })),
     ...consistency,
@@ -344,7 +344,7 @@ export function HiddenLeaderboard({ teams, language }: { teams: boolean; languag
             : view === "runs"
               ? t(
                   "Every run uses the same tasks. Mixed means a task had both right and wrong answers.",
-                  "每次复测使用相同的题目。“有对有错”指同一题至少答对一次，也至少答错一次。",
+                  "每道题独立作答三次。“有对有错”指同一题至少答对一次，也至少答错一次。",
                 )
               : t(
                   "The 95% intervals refer to accuracy. Times include API and network delays. A dash means the price is unverified and excluded from cost rankings.",

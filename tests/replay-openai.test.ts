@@ -120,3 +120,30 @@ test("Cross-provider views disclose batch differences, unknown Graded prices sta
   assert.ok(data.turns[0].team!.cost! > 0);
   assert.match(data.note!, /批次/);
 });
+
+test("Chinese replay labels distinguish input preparation from routing and the final verdict", async () => {
+  const team = "luna-hybrid";
+  const l2 = await routingReplay({ run: "hybrid", task: "H002", team, repeat: 1 }, "zh");
+  assert.ok(l2);
+  assert.match(l2.turns[0].single!.reason!, /逐轮要求/);
+  assert.match(l2.turns[0].team!.reason!, /最终条件/);
+  const l3 = await routingReplay({ run: "hybrid", task: "H004", team, repeat: 2 }, "zh");
+  assert.ok(l3);
+  assert.match(l3.turns[0].team!.reason!, /逐轮要求.*未通过.*复核/);
+  assert.equal(l3.turns[0].team!.pass, true);
+
+  const route = await routingReplay(
+    { run: "adaptive", single: "gpt-6.2-sol-compact", team: "gpt-direct" },
+    "zh",
+  );
+  assert.ok(route);
+  assert.match(route.turns[0].single!.reason!, /最终条件/);
+  assert.match(route.turns[0].team!.reason!, /逐轮要求/);
+  for (const options of [route.singles, route.teams]) {
+    for (const option of options.filter((o) => o.id.endsWith("-compact"))) {
+      assert.match(option.label, /最终条件/);
+      const full = options.find((o) => o.id + "-compact" === option.id);
+      assert.match(full!.label, /逐轮要求/);
+    }
+  }
+});

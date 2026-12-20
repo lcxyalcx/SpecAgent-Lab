@@ -49,11 +49,11 @@ function names(locale: Locale, frontier: boolean) {
     standard: t("Standard", "标准"),
     frontier: t("Standard", "标准"),
     challenge: t("Advanced first", "进阶优先"),
-    core: t("Core only", "仅原主测"),
+    core: t("Core only", "仅基础题"),
     custom: t("Custom", "自定义"),
-    overall: frontier ? t("Turn 4", "第 4 轮") : t("Core", "原主测"),
+    overall: frontier ? t("Turn 4", "第 4 轮") : t("Core", "基础题"),
     advanced: frontier ? t("Turn 7", "第 7 轮") : t("Advanced", "进阶"),
-    paired: frontier ? t("Joint pass", "末轮双过") : t("Joint pass", "进阶双过"),
+    paired: frontier ? t("Joint pass", "两题均对") : t("Joint pass", "进阶题配对通过率"),
   };
 }
 

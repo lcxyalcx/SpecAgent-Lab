@@ -250,10 +250,13 @@ export function PairedReplay({
           )}
           {data.repeats && (
             <Select
-              label={t("Trial", "复测")}
+              label={t("Trial", "作答序号")}
               choices={data.repeats.map((i) => ({
                 id: String(i),
-                label: t("Trial ", "复测 ") + i + " / " + data.repeats!.length,
+                label: t(
+                  `Trial ${i} / ${data.repeats!.length}`,
+                  `第 ${i} 次作答，共 ${data.repeats!.length} 次`,
+                ),
               }))}
               value={String(q.repeat)}
               change={(i) => navigate({ ...q, repeat: +i }, true)}
@@ -275,7 +278,7 @@ export function PairedReplay({
           <p role="status">
             {t(
               "Requested turn unavailable. Showing a recorded turn.",
-              "指定轮次没有记录，已定位到可回放的轮次。",
+              "没有找到这一轮的记录，已切换到有记录的轮次。",
             )}
           </p>
         )}
@@ -297,7 +300,7 @@ export function PairedReplay({
           {turn.history?.length ? (
             <details key={n} className={s.history}>
               <summary>
-                {t("Earlier context", "上文")} <ChevronDown size={14} />
+                {t("Earlier context", "前文")} <ChevronDown size={14} />
               </summary>
               <div lang={q.lang}>
                 {turn.history.map((h, i) => (
@@ -311,7 +314,7 @@ export function PairedReplay({
           <div className={s.diff}>
             {delta.length > 0 && (
               <>
-                <span>{t("Team vs. single", "组合对比单模型")}</span>
+                <span>{t("Team vs. single", "组合相对单模型")}</span>
                 {delta.map((d, i) => (
                   <b key={i}>{d}</b>
                 ))}
@@ -350,12 +353,14 @@ export function PairedReplay({
         {retry && side !== "single" && (
           <span>
             <i />
-            {t("Fallback is included in totals.", "橙色部分为兜底，已计入总量。")}
+            {t("Fallback is included in totals.", "橙色表示兜底开销，已计入总数。")}
           </span>
         )}
         <span>{data.note}</span>
         {data.unit === "none" && (
-          <span>{t("No price on record. Token counts only.", "无可核对的单价，仅显示用量。")}</span>
+          <span>
+            {t("No price on record. Token counts only.", "缺少单价记录，仅显示 token 用量。")}
+          </span>
         )}
       </footer>
     </div>
