@@ -1,4 +1,7 @@
 import { translate, type Locale } from "@/lib/locale";
+import { getKnownModelProvider } from "@/lib/ai/catalog";
+import type { ModelCallTrace } from "@/lib/agents/conversation";
+import { z } from "zod";
 import { getBenchmarkTasks } from "@/lib/benchmark/tasks";
 import { finalRoute, readQualityCheck, readRoutingPolicy, readTurnRouting, routeCounts, workflowNames } from "@/lib/dashboard/routing";
 import type { AgentMode, RunStatus, ToolCallStatus } from "@prisma/client";
@@ -70,18 +73,20 @@ export type TurnTraceView = {
   userPrompt: string;
   assistantResponse: string;
   status: "succeeded" | "failed" | "unknown";
-  latencyMs: number;
-  toolCallCount: number;
-  toolErrorCount: number;
-  inputTokens: number;
-  outputTokens: number;
-  totalTokens: number;
+  latencyMs: number | null;
+  toolCallCount: number | null;
+  toolErrorCount: number | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens: number | null;
   estimatedCostUsd: number | null;
+  modelCalls?: ModelCallTrace[];
   draftAccepted: boolean | null;
   verifierDecision: string | null;
   verifierEscalated: boolean | null;
   routing?: ReturnType<typeof readTurnRouting>;
   qualityCheck?: ReturnType<typeof readQualityCheck>;
+  archivedCheck?: { escalated: boolean; reasons: string[]; candidate: string };
   fallbacks: string[];
   confidenceScore: number | null;
   context: RuntimeContextView;
@@ -89,8 +94,9 @@ export type TurnTraceView = {
 
 export function formatTurnRoute(trace: TurnTraceView, locale: Locale) {
   const t = translate(locale);
+  const check = trace.qualityCheck ?? trace.archivedCheck;
   if (trace.status === "failed") {
-    if (trace.qualityCheck?.escalated) return t("Large-model retry failed", "大模型重答失败");
+    if (check?.escalated) return t("Large-model retry failed", "大模型重答失败");
     if (trace.routing?.route === "small") return t("Small model failed", "小模型直答失败");
     if (trace.routing?.route === "large") return t("Large model failed", "大模型直答失败");
     if (trace.routing?.route === "review") return t("Review path failed", "二次校验路径失败");
@@ -99,10 +105,10 @@ export function formatTurnRoute(trace: TurnTraceView, locale: Locale) {
       : t("Turn failed", "本轮失败");
   }
   if (trace.status === "unknown") return t("Status unknown", "状态不明");
-  if (trace.qualityCheck?.escalated && trace.routing?.route === "large") {
+  if (check?.escalated && trace.routing?.route === "large") {
     return t("Large model → check → large model", "大模型 → 质检 → 大模型重答");
   }
-  if (trace.qualityCheck?.escalated) return trace.routing?.route === "review"
+  if (check?.escalated) return trace.routing?.route === "review"
     ? t("Review → check → large model", "二次校验 → 质检 → 大模型重答")
     : t("Small model → check → large model", "小模型 → 质检 → 大模型重答");
   if (trace.routing?.route === "small") return t("Small model directly", "小模型直答");
@@ -150,7 +156,7 @@ export type DraftVerifierView = {
   draftLatencyMs?: number;
   verifierDecision: string;
   verifierReason: string;
-  confidenceScore: number;
+  confidenceScore: number | null;
   verifierLatencyMs?: number;
   draftAccepted: boolean | null;
 };
@@ -253,6 +259,60 @@ function firstNumber(...candidates: unknown[]): number | null {
   return null;
 }
 
+function measurement(value: unknown) {
+  const n = firstNumber(value);
+  return n !== null && n >= 0 ? n : null;
+}
+
+function count(value: unknown) {
+  const n = measurement(value);
+  return n !== null && Number.isSafeInteger(n) ? n : null;
+}
+
+function confidence(value: unknown) {
+  const n = measurement(value);
+  return n !== null && n <= 1 ? n : null;
+}
+
+const tokenCount = z.number().int().safe().nonnegative().nullable().default(null);
+const modelCall = z.object({
+  role: z.enum(["baseline", "small_direct", "large_direct", "large_fallback", "draft", "verifier", "rewrite", "judge"]),
+  requestedModel: z.string().trim().min(1),
+  responseModel: z.string().nullable().default(null),
+  latencyMs: z.number().finite().nonnegative(),
+  inputTokens: tokenCount,
+  outputTokens: tokenCount,
+  cachedInputTokens: tokenCount,
+  stepCount: z.number().int().safe().nonnegative(),
+  success: z.boolean(),
+  truncated: z.boolean().optional(),
+  usageMissing: z.boolean().default(true),
+});
+
+function readModelCalls(value: unknown): ModelCallTrace[] | undefined {
+  if (!Array.isArray(value)) return;
+  return value.flatMap(raw => {
+    const result = modelCall.safeParse(raw);
+    if (!result.success) return [];
+    const call = result.data;
+    // A failed attempt may still have billed steps. Preserve their recorded counts.
+    if (call.inputTokens === null || call.outputTokens === null ||
+      (call.cachedInputTokens !== null && call.cachedInputTokens > call.inputTokens)) {
+      call.usageMissing = true;
+    }
+    return [call];
+  });
+}
+
+// Strip provider settings from legacy records before serializing for the browser.
+function publicInput(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(publicInput);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key]) => !/^(providerConfig|apiKey|baseURL|authorization|accessToken|credentials)$/i.test(key.replaceAll(/[-_]/g, "")))
+    .map(([key, item]) => [key, publicInput(item)]));
+}
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (value && typeof value === "object" && !Array.isArray(value)) {
     return value as Record<string, unknown>;
@@ -320,7 +380,7 @@ function parseTurnTrace(value: unknown, index: number): TurnTraceView | null {
     return null;
   }
 
-  const turnNumber = firstNumber(record.turnNumber, index + 1) ?? index + 1;
+  const turnNumber = count(record.turnNumber) || index + 1;
   const status =
     record.status === "failed" || record.status === "succeeded"
       ? record.status
@@ -332,13 +392,14 @@ function parseTurnTrace(value: unknown, index: number): TurnTraceView | null {
     assistantResponse:
       typeof record.assistantResponse === "string" ? record.assistantResponse : "",
     status,
-    latencyMs: firstNumber(record.latencyMs) ?? 0,
-    toolCallCount: firstNumber(record.toolCallCount) ?? 0,
-    toolErrorCount: firstNumber(record.toolErrorCount) ?? 0,
-    inputTokens: firstNumber(record.inputTokens) ?? 0,
-    outputTokens: firstNumber(record.outputTokens) ?? 0,
-    totalTokens: firstNumber(record.totalTokens) ?? 0,
-    estimatedCostUsd: firstNumber(record.estimatedCostUsd),
+    latencyMs: measurement(record.latencyMs),
+    toolCallCount: count(record.toolCallCount),
+    toolErrorCount: count(record.toolErrorCount),
+    inputTokens: count(record.inputTokens),
+    outputTokens: count(record.outputTokens),
+    totalTokens: count(record.totalTokens),
+    estimatedCostUsd: measurement(record.estimatedCostUsd),
+    modelCalls: readModelCalls(record.modelCalls),
     draftAccepted:
       typeof record.draftAccepted === "boolean" ? record.draftAccepted : null,
     verifierDecision:
@@ -348,7 +409,7 @@ function parseTurnTrace(value: unknown, index: number): TurnTraceView | null {
     routing: readTurnRouting(record.routing),
     qualityCheck: readQualityCheck(record.qualityCheck),
     fallbacks: asStringArray(record.fallbacks),
-    confidenceScore: firstNumber(record.confidenceScore),
+    confidenceScore: confidence(record.confidenceScore),
     context: parseContext(record.context, turnNumber),
   };
 }
@@ -389,6 +450,7 @@ export function buildRunDetailViewModel(row: {
 }, locale: Locale = "en"): RunDetailViewModel {
   const t = translate(locale);
   const inputRec = asRecord(row.input);
+  const rawInput = publicInput(row.input);
   const outputRec = asRecord(row.output);
   const summaryRec = asRecord(row.summary);
   const metricsRec = asRecord(row.metrics);
@@ -402,9 +464,11 @@ export function buildRunDetailViewModel(row: {
   const models = asRecord(inputRec?.modelProfile);
   const benchmarkId = firstString(summaryRec?.benchmarkId, inputRec?.benchmarkId);
   const taskId = firstString(summaryRec?.taskId, inputRec?.taskId);
+  // The playground does not store a provider config when using server defaults.
+  const modelsUsed = row.agentConfig.model.split(" -> ");
   const provider = firstString(
     summaryRec?.provider, inputRec?.provider, asRecord(inputRec?.providerConfig)?.provider,
-  );
+  ) ?? (modelsUsed.every(model => getKnownModelProvider(model) === "lab_sim") ? "lab_sim" : undefined);
   const savedLocale = firstString(inputRec?.locale, summaryRec?.locale);
   const rerunHref = taskId && getBenchmarkTasks(locale).some(task => task.id === taskId)
     ? `/benchmark?task=${encodeURIComponent(taskId)}`
@@ -432,22 +496,44 @@ export function buildRunDetailViewModel(row: {
       ? outputRec.error
       : null;
 
+  const storedTraces = Array.isArray(outputRec?.turnTraces) && outputRec.turnTraces.length
+    ? outputRec.turnTraces : outputRec?.turnTrace ? [outputRec.turnTrace] : [];
+  const turnTraces = parseTurnTraces(storedTraces);
+  const turnCount = Math.max(1, storedTraces.length,
+    count(summaryRec?.turnCount) ?? 0, count(metricsRec?.turnCount) ?? 0,
+    turnTraces.reduce((n, trace) => Math.max(n, trace.turnNumber), 0));
+  const complete = turnTraces.length === turnCount &&
+    new Set(turnTraces.map(trace => trace.turnNumber)).size === turnCount;
+
+  // Trace totals already include all attempts, tool steps and rescue calls.
+  // Missing turns or measurements must not be treated as zeroes.
+  function total(field: "latencyMs" | "estimatedCostUsd" | "totalTokens" | "toolCallCount" | "toolErrorCount") {
+    if (!complete) return null;
+    let sum = 0;
+    for (const trace of turnTraces) {
+      const value = trace[field];
+      if (value === null) return null;
+      sum += value;
+    }
+    return measurement(sum);
+  }
+  const traceLatencyMs = total("latencyMs");
+  const traceTokens = total("totalTokens");
   const latencyWindow =
     row.startedAt && row.finishedAt
-      ? Math.max(0, row.finishedAt.getTime() - row.startedAt.getTime())
+      ? measurement(row.finishedAt.getTime() - row.startedAt.getTime())
       : null;
 
-  const latencyMs = firstNumber(
-    metricsRec?.latencyMs,
-    metricsRec?.averageLatencyMs,
-    latencyWindow,
-  );
+  const latencyMs = measurement(metricsRec?.latencyMs) ?? measurement(metricsRec?.totalLatencyMs)
+    ?? measurement(summaryRec?.latencyMs) ?? traceLatencyMs
+    ?? measurement(metricsRec?.averageLatencyMs) ?? latencyWindow;
 
-  const costUsd = firstNumber(
-    metricsRec?.estimatedCostUsd,
-    metricsRec?.estimatedCostPerTaskUsd,
-    metricsRec?.averageCostUsd,
-  );
+  // An explicit null means the run could not be priced. Do not substitute
+  // another estimate or a subset of the calls from the same turn.
+  const costUsd = metricsRec?.estimatedCostUsd === null ? null :
+    measurement(metricsRec?.estimatedCostUsd) ?? measurement(summaryRec?.estimatedCostUsd)
+      ?? total("estimatedCostUsd") ?? measurement(metricsRec?.estimatedCostPerTaskUsd)
+      ?? measurement(metricsRec?.averageCostUsd);
 
   const judgeControlsFailed = metricsRec?.judgeControlsPassed === false;
   const taskSuccessScore = judgeControlsFailed ? null : firstNumber(
@@ -461,9 +547,9 @@ export function buildRunDetailViewModel(row: {
       ? `/dashboard?${new URLSearchParams({ run: row.id })}`
       : "/dashboard";
 
-  const toolCallCount = firstNumber(metricsRec?.toolCallCount) ?? row.toolCalls.length;
+  const toolCallCount = count(metricsRec?.toolCallCount) ?? total("toolCallCount") ?? row.toolCalls.length;
   const toolErrorCount =
-    firstNumber(metricsRec?.toolErrorCount) ??
+    count(metricsRec?.toolErrorCount) ?? total("toolErrorCount") ??
     row.toolCalls.filter((toolCall) => toolCall.status !== "SUCCEEDED").length;
   const toolErrorRate = firstNumber(metricsRec?.toolErrorRate)
     ?? (toolCallCount ? toolErrorCount / toolCallCount : null);
@@ -492,8 +578,10 @@ export function buildRunDetailViewModel(row: {
         ? String(summaryRec.verifierDecision)
         : null;
   const metricsDraftAcceptance = firstNumber(metricsRec?.draftAcceptanceRate);
-  const averageTurnLatencyMs = firstNumber(metricsRec?.averageTurnLatencyMs);
-  const averageTurnTokens = firstNumber(metricsRec?.averageTurnTokens);
+  const averageTurnLatencyMs = measurement(metricsRec?.averageTurnLatencyMs)
+    ?? (traceLatencyMs === null ? null : Math.round(traceLatencyMs / turnCount));
+  const averageTurnTokens = measurement(metricsRec?.averageTurnTokens)
+    ?? (traceTokens === null ? null : Math.round(traceTokens / turnCount));
   const averageCompressionRatio = firstNumber(metricsRec?.averageCompressionRatio);
   const verifierEscalationRate = firstNumber(metricsRec?.verifierEscalationRate);
 
@@ -505,8 +593,6 @@ export function buildRunDetailViewModel(row: {
 
   const draftRec = outputRec?.draft ? asRecord(outputRec.draft) : null;
   const verifierRec = outputRec?.verifier ? asRecord(outputRec.verifier) : null;
-  const turnTraces = parseTurnTraces(outputRec?.turnTraces);
-  const turnCount = firstNumber(summaryRec?.turnCount, metricsRec?.turnCount) ?? turnTraces.length;
   const finalTrace = turnTraces.find(trace => trace.turnNumber === turnCount);
   const routingSummary = routed ? routeCounts([{
     mode: workflowMode, turnCount,
@@ -530,9 +616,9 @@ export function buildRunDetailViewModel(row: {
       typeof verifierRec.decision === "string" ? verifierRec.decision : "-";
     const verifierReason =
       typeof verifierRec.reason === "string" ? verifierRec.reason : "-";
-    const confidenceScore = firstNumber(verifierRec.confidenceScore) ?? 0;
-    const draftLatencyMs = firstNumber(draftRec.latencyMs) ?? undefined;
-    const verifierLatencyMs = firstNumber(verifierRec.latencyMs) ?? undefined;
+    const confidenceScore = confidence(verifierRec.confidenceScore) ?? finalTrace?.confidenceScore ?? null;
+    const draftLatencyMs = measurement(draftRec.latencyMs) ?? undefined;
+    const verifierLatencyMs = measurement(verifierRec.latencyMs) ?? undefined;
 
     // The saved draft is from the final turn. The run summary uses every(turn => accepted).
     const draftAccepted = finalTrace?.draftAccepted ??
@@ -561,21 +647,23 @@ export function buildRunDetailViewModel(row: {
       expectedToolCalls: [],
       verifierDecision: summaryVerifierDecision ?? "-",
       verifierReason: summaryVerifierReason ?? t("No verifier notes saved.", "未保存审核说明。"),
-      confidenceScore:
-        firstNumber(summaryRec?.confidenceScore, metricsRec?.averageConfidenceScore) ?? 0,
+      confidenceScore: finalTrace?.confidenceScore ?? confidence(summaryRec?.confidenceScore) ??
+        (turnCount === 1 ? confidence(metricsRec?.averageConfidenceScore) : null),
       draftAccepted: finalTrace?.draftAccepted ?? (turnCount <= 1 ? summaryDraftAccepted : null),
     };
   }
 
   const toolCallTurns = Array.isArray(outputRec?.toolCallTurns) ? outputRec.toolCallTurns : [];
   const toolCallRejected = Array.isArray(outputRec?.toolCallRejected) ? outputRec.toolCallRejected : [];
+  // Playground persists exactly one trace but no tool mapping array.
+  const singleTurn = complete && turnCount === 1 && !toolCallTurns.length ? 1 : null;
   const toolCalls: ToolCallView[] = row.toolCalls.map((toolCall) => ({
     id: toolCall.id,
     sequence: toolCall.sequence,
     ...(toolCallRejected[toolCall.sequence - 1] === true && { rejectedCandidate: true }),
     // The mapping is indexed by the persisted sequence, not by fetch order.
     turnNumber: turnTraces.find(trace =>
-      trace.turnNumber === toolCallTurns[toolCall.sequence - 1])?.turnNumber ?? null,
+      trace.turnNumber === toolCallTurns[toolCall.sequence - 1])?.turnNumber ?? singleTurn,
     toolName: toolCall.toolName,
     status: toolCall.status,
     latencyMs: toolCall.latencyMs,
@@ -630,8 +718,8 @@ export function buildRunDetailViewModel(row: {
     rerunHref,
     userPrompt,
     systemPrompt,
-    enabledTools: inputRec?.enabledTools ?? null,
-    rawInput: row.input,
+    enabledTools: asRecord(rawInput)?.enabledTools ?? null,
+    rawInput,
     finalAnswer,
     rawOutput: row.output,
     errorMessage,
@@ -658,7 +746,7 @@ export function buildRunDetailViewModel(row: {
     turnTraces,
     workingMemory,
     productInterpretation: [],
-    turnCount: Math.max(1, Math.round(turnCount)),
+    turnCount,
     averageTurnLatencyMs,
     averageTurnTokens,
     averageCompressionRatio,
@@ -700,8 +788,8 @@ export function buildTimelineSteps(vm: RunDetailViewModel, locale: Locale = "en"
         t(`Turn ${trace.turnNumber}`, `第 ${trace.turnNumber} 轮`),
         trace.status === "succeeded" ? t("Succeeded", "成功") :
           trace.status === "failed" ? t("Failed", "失败") : t("Status unknown", "状态不明"),
-        `${trace.latencyMs} ms`,
-      ].join(" · ");
+        trace.latencyMs !== null ? `${trace.latencyMs} ms` : null,
+      ].filter(Boolean).join(" · ");
 
       steps.push({
         kind: "user",
@@ -715,8 +803,8 @@ export function buildTimelineSteps(vm: RunDetailViewModel, locale: Locale = "en"
         title: t(`Assistant · Turn ${trace.turnNumber}`, `助手 · 第 ${trace.turnNumber} 轮`),
         body: trace.assistantResponse || t("(no response recorded)", "（未记录回答）"),
         meta: [
-          `${trace.totalTokens} tokens`,
-          t(`${trace.toolCallCount} tools`, `调用工具 ${trace.toolCallCount} 次`),
+          trace.totalTokens !== null ? `${trace.totalTokens} tokens` : null,
+          trace.toolCallCount !== null ? t(`${trace.toolCallCount} tools`, `调用工具 ${trace.toolCallCount} 次`) : null,
           vm.workflowMode === "draft_verifier" ? formatTurnRoute(trace, locale) : null,
           ...trace.fallbacks.map(code => formatFallback(code, locale)),
         ]
@@ -779,7 +867,9 @@ export function buildTimelineSteps(vm: RunDetailViewModel, locale: Locale = "en"
         body: reason || `${t("No review notes. Decision", "未记录审核说明，结论")} · ${formatDecision(vm.draftVerifier.verifierDecision, locale)}`,
         meta: [
           `${t("Decision", "审核结论")} · ${formatDecision(vm.draftVerifier.verifierDecision, locale)}`,
-          t(`Confidence ${Math.round(vm.draftVerifier.confidenceScore * 100)}%`, `置信度 ${Math.round(vm.draftVerifier.confidenceScore * 100)}%`),
+          vm.draftVerifier.confidenceScore !== null
+            ? t(`Confidence ${Math.round(vm.draftVerifier.confidenceScore * 100)}%`, `置信度 ${Math.round(vm.draftVerifier.confidenceScore * 100)}%`)
+            : null,
           vm.draftVerifier.verifierLatencyMs != null
             ? `${vm.draftVerifier.verifierLatencyMs} ms`
             : null,

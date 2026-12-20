@@ -80,7 +80,8 @@ function Masthead({ path }: { path: string }) {
   const evaluation = legacyLinks.filter(({ href }) =>
     ["/suite", "/playground", "/benchmark", "/dashboard"].includes(href),
   );
-  const inEvaluation = evaluation.some((link) => link.href === path);
+  const section = path.startsWith("/runs/") ? "/dashboard" : path;
+  const inEvaluation = evaluation.some((link) => link.href === section);
   const [open, setOpen] = useState(false),
     [expanded, setExpanded] = useState(false);
   const wrapper = useRef<HTMLElement>(null),
@@ -159,7 +160,7 @@ function Masthead({ path }: { path: string }) {
                 key={href}
                 prefetch={false}
                 onClick={close}
-                aria-current={path === href ? "page" : undefined}
+                aria-current={path === href ? "page" : section === href ? "location" : undefined}
               >
                 {t(label, zhLabel)}
               </Link>

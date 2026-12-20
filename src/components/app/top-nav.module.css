@@ -133,12 +133,12 @@
 .toggle {
   display: none;
 }
-.nav [aria-current="page"] {
+.nav [aria-current] {
   color: #a54323;
   position: relative;
   font-weight: 560;
 }
-.nav [aria-current="page"]::after {
+.nav [aria-current]::after {
   content: "";
   position: absolute;
   width: 100%;
@@ -183,7 +183,7 @@
   }
 }
 @media (max-width: 900px) {
-  .nav [aria-current="page"]::after {
+  .nav [aria-current]::after {
     left: auto;
     right: 2px;
     bottom: calc(50% - 3px);

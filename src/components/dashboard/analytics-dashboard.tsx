@@ -498,6 +498,9 @@ export function AnalyticsDashboard({ payload: data }: { payload: DashboardPayloa
               </div>
             </details>
           )}
+          <Link className="ev-link" href="/runs/routing-example" prefetch={false}>
+            {t("Qwen routing replay", "Qwen 路由实录")} <ArrowRight size={14} />
+          </Link>
         </div>
         {data.databaseMessage && (
           <p role="alert">
