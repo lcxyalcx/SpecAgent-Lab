@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import { TopNav } from "@/components/app/top-nav";
 import { getPublicAppUrl } from "@/lib/env";
 import { LocaleProvider } from "@/components/locale";
@@ -6,6 +7,24 @@ import { getLocale } from "@/lib/locale-server";
 
 import "./globals.css";
 import "@/components/studio/studio.css";
+import "./paper.css";
+
+const display = localFont({
+  src: [
+    { path: "./fonts/source-serif-4.woff2", weight: "200 900", style: "normal" },
+    { path: "./fonts/source-serif-4-italic.woff2", weight: "200 900", style: "italic" },
+  ],
+  variable: "--face-display",
+  adjustFontFallback: false,
+});
+const song = localFont({
+  src: "./fonts/noto-serif-sc.woff2",
+  weight: "500 600",
+  variable: "--face-song",
+  preload: false,
+  adjustFontFallback: false,
+});
+const ui = localFont({ src: "./fonts/inter.woff2", weight: "100 900", variable: "--face-ui" });
 
 export async function generateMetadata(): Promise<Metadata> {
   const zh = (await getLocale()) === "zh";
@@ -21,7 +40,10 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const locale = await getLocale();
   return (
-    <html lang={locale === "zh" ? "zh-CN" : "en"} className="h-full">
+    <html
+      lang={locale === "zh" ? "zh-CN" : "en"}
+      className={`h-full ${display.variable} ${song.variable} ${ui.variable}`}
+    >
       <body className="min-h-full bg-background text-foreground antialiased">
         <LocaleProvider locale={locale}>
           <TopNav />

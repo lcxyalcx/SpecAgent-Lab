@@ -1,37 +1,28 @@
 import type { LucideIcon } from "lucide-react";
 
-import { Card, CardContent } from "@/components/ui/card";
-
 type StatGridProps = {
   items: Array<{
     label: string;
     value: string;
-    hint: string;
-    icon: LucideIcon;
+    hint?: string;
+    icon?: LucideIcon;
   }>;
 };
 
 export function StatGrid({ items }: StatGridProps) {
+  const visible = items.filter(({ value }) => value && value !== "—");
+  if (!visible.length) return null;
   return (
-    <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {items.map((item) => (
-        <Card key={item.label} size="sm" className="bg-card/85 shadow-sm">
-          <CardContent className="grid gap-4">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                {item.label}
-              </span>
-              <span className="flex size-9 items-center justify-center rounded-lg border border-primary/15 bg-primary/8 text-primary">
-                <item.icon className="size-4" aria-hidden="true" />
-              </span>
-            </div>
-            <div>
-              <div className="text-3xl font-semibold tracking-normal">{item.value}</div>
-              <p className="mt-1 text-sm text-muted-foreground">{item.hint}</p>
-            </div>
-          </CardContent>
-        </Card>
+    <dl className="grid grid-cols-2 gap-5 border-y border-border py-5 sm:flex sm:flex-wrap">
+      {visible.map(({ label, value, hint }) => (
+        <div key={label} className="min-w-0 flex-1">
+          <dt className="text-sm text-muted-foreground">{label}</dt>
+          <dd className="mt-1 text-xl font-medium tabular-nums wrap-anywhere sm:text-2xl">
+            {value}
+            {hint && <p className="mt-1 text-xs font-normal text-muted-foreground">{hint}</p>}
+          </dd>
+        </div>
       ))}
-    </section>
+    </dl>
   );
 }

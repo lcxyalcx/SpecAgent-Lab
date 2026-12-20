@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
-import { ArrowRight, Box, Download, Layers, Trophy } from "lucide-react";
+import { ArrowRight, Download } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import styles from "./leaderboard.module.css";
 
@@ -30,6 +30,8 @@ export function useBoardLinks(run: Run) {
 export function BoardHeader({
   run,
   summary,
+  recorded,
+  browse,
   rules,
   singles,
   combinations,
@@ -37,6 +39,8 @@ export function BoardHeader({
 }: {
   run: Run;
   summary: string;
+  recorded?: string;
+  browse?: ReactNode;
   rules: ReactNode;
   singles: number;
   combinations: number;
@@ -58,22 +62,20 @@ export function BoardHeader({
     <>
       <header className={styles.hero}>
         <div>
-          <div className={styles.kicker}>
-            <Trophy size={15} /> {names[run]} <span>/</span>
-            {run === "hybrid"
-              ? t("Routing and verification", "混合输入与质量检查")
-              : run === "adaptive"
-                ? t("Routing comparison", "路由对照")
-                : run === "hidden"
-                  ? t("Hidden test", "隐藏测试集")
-                  : run === "graded"
-                    ? t("Three difficulty levels", "分级测试集")
-                    : "SpecAgent Lab"}
-          </div>
-          <h1>{t("Model leaderboard", "模型榜单")}</h1>
-          <p>{summary}</p>
+          <h1>
+            {t("Leaderboard", "模型榜单")} <em>{names[run]}</em>
+          </h1>
+          <p>
+            {summary}
+            {recorded && (
+              <time dateTime={recorded} title={t("Recorded in UTC", "采集日期（UTC）")}>
+                {recorded.slice(0, 10)}
+              </time>
+            )}
+          </p>
         </div>
         <div className={styles.actions}>
+          {browse}
           {rules}
           <button className={styles.action} disabled={!download} onClick={download}>
             <Download size={16} />
@@ -83,7 +85,6 @@ export function BoardHeader({
       </header>
       <nav className={styles.boards} aria-label={t("Leaderboards", "榜单类型")}>
         <Link href={href("board", "")} scroll={false} aria-current={!teams ? "page" : undefined}>
-          <Box size={18} aria-hidden />
           {t("Single models", "单模型榜")}
           <span aria-hidden>{singles}</span>
         </Link>
@@ -92,7 +93,6 @@ export function BoardHeader({
           scroll={false}
           aria-current={teams ? "page" : undefined}
         >
-          <Layers size={18} aria-hidden />
           {t("Model teams", "模型组合榜")}
           <span aria-hidden>{combinations}</span>
         </Link>
@@ -102,10 +102,6 @@ export function BoardHeader({
             href={href("run", run === "graded" ? "" : "graded")}
             scroll={false}
           >
-            <small>
-              {run === "graded" ? t("Top models", "头部模型") : t("By difficulty", "分级评测")}
-              {" · "}
-            </small>
             {run === "graded" ? "Frontier 100" : "Graded 120"}
             <ArrowRight size={15} aria-hidden />
           </Link>
@@ -132,7 +128,7 @@ export function BoardFilters({
   return (
     <div className={styles.filters}>
       <label>
-        {t("Tasks", "题目语言")}
+        {t("Language", "语言")}
         <select
           value={language}
           onChange={(e) => {
@@ -148,7 +144,7 @@ export function BoardFilters({
         </select>
       </label>
       <label>
-        {t("Runs", "评测批次")}
+        {t("Test set", "题集")}
         <select
           value={run}
           onChange={(e) => {

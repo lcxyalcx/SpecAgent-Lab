@@ -17,9 +17,9 @@
 }
 .compare button {
   color: var(--rust);
-  background: var(--pale);
-  border-radius: 8px;
-  padding: 8px 12px;
+  background: transparent;
+  border-radius: 6px;
+  padding: 7px 10px;
   font-size: 13px;
   font-weight: 600;
 }
@@ -33,12 +33,12 @@
   gap: 6px;
 }
 .shortcuts button[aria-pressed="true"] {
-  color: var(--paper);
-  background: var(--rust);
+  color: var(--rust);
+  background: var(--pale);
 }
 .breakdown {
   margin-top: 12px;
-  background: #f8f4ed;
+  background: #f7f5ee;
   padding: 14px;
   border-radius: 10px;
 }

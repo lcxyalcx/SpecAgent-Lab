@@ -1,72 +1,44 @@
 .levels {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-radius: 16px 16px 0 0;
-  background: #fbfaf6;
-  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 8px;
+  background: #eeece4;
 }
 .levels a {
-  display: grid;
+  display: flex;
   gap: 4px;
-  padding: 16px 22px;
-  border-radius: inherit;
-}
-.levels a:first-child {
-  border-radius: 16px 0 0;
-}
-.levels a:last-child {
-  border-radius: 0 16px 0 0;
-}
-.levels a + a {
-  border-left: 1px solid var(--line);
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  color: #635f57;
+  font-weight: 500;
+  text-align: center;
+  border-radius: 6px;
+  font-size: 13px;
 }
 .levels a:hover {
-  background: #f7f3ec;
+  color: var(--rust);
 }
 .levels a[aria-current] {
-  color: var(--rust);
-  background: var(--pale);
-  box-shadow: inset 0 -2px var(--rust);
+  color: #342f26;
+  background: var(--paper);
+  box-shadow: 0 1px 3px #37280614;
 }
 .levels b {
-  font-size: 15px;
-  font-weight: 600;
+  font-weight: inherit;
 }
 .levels b span {
-  margin-right: 8px;
-  color: var(--rust);
-  font: 600 13px var(--font-mono);
-}
-.levels small {
-  color: var(--muted);
+  margin-right: 5px;
   font-size: 12px;
+  color: var(--rust);
 }
-.context,
-.read,
 .pager,
 .navigator,
 .pager button {
   display: flex;
   align-items: center;
-}
-.context {
-  gap: 8px;
-  font-size: 13px;
-  flex-wrap: wrap;
-}
-.context span {
-  color: var(--muted);
-}
-.context strong {
-  font-weight: 600;
-}
-.read {
-  color: var(--rust);
-  border-left: 1px solid var(--line);
-  padding-left: 13px;
-  margin-left: 6px;
-  gap: 6px;
-  font-weight: 600;
 }
 .readMixed {
   display: flex;
@@ -77,7 +49,6 @@
   font-weight: 600;
   font-size: 13px;
 }
-.read:hover,
 .readMixed:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -284,10 +255,7 @@
 }
 @media (max-width: 880px) {
   .levels a {
-    padding: 12px;
-  }
-  .levels b {
-    font-size: 14px;
+    padding: 6px 8px;
   }
   .delta thead {
     display: none;
@@ -320,19 +288,19 @@
 }
 @media (max-width: 670px) {
   .levels {
-    grid-template-columns: 1fr 1fr;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    align-items: stretch;
   }
-  .levels a:nth-child(3) {
-    border-left: none;
+  .levels a {
+    font-size: 12px;
+    line-height: 1.25;
+    padding: 6px 2px;
   }
-  .levels a:nth-child(2) {
-    border-radius: 0 16px 0 0;
-  }
-  .levels a:last-child {
-    border-radius: 0;
-  }
-  .levels a:nth-child(-n + 2) {
-    border-bottom: 1px solid var(--line);
+  .levels b span {
+    display: block;
+    margin: 0 0 2px;
   }
   .distribution > div {
     gap: 8px;
@@ -361,28 +329,8 @@
     font-size: 12px;
     gap: 5px;
   }
-  .levels a {
-    padding: 9px 11px;
-  }
-  .levels b {
-    font-size: 13px;
-  }
-  .levels b span {
-    font-size: 12px;
-    margin-right: 5px;
-  }
-  .levels small {
-    font-size: 11px;
-  }
   .example pre,
   .example table {
     font-size: 12px;
-  }
-  .context {
-    font-size: 12px;
-  }
-  .read {
-    margin-left: 1px;
-    padding-left: 8px;
   }
 }

@@ -2,28 +2,15 @@ import { useLocale } from "@/components/locale";
 import { studioLabels } from "./labels";
 import { useState } from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  ArrowRight,
-  ArrowUpRight,
-  CirclePlus,
-  CircleMinus,
-  ArrowLeftRight,
-  SearchX,
-  ListChecks,
-  Map,
-  Headset,
-  ClipboardList,
-  ChartNoAxesCombined,
-  ShoppingBag,
-  Search,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Search, X } from "lucide-react";
 
 import type { Change, EvalCase } from "@/lib/assessment/types";
 import { getBenchmarkTasks, type BenchmarkTaskDefinition } from "@/lib/benchmark/tasks";
-import { getBenchmarkCategories, formatCategory, MAX_BENCHMARK_TASKS } from "@/lib/benchmark/task-categories";
+import {
+  getBenchmarkCategories,
+  formatCategory,
+  MAX_BENCHMARK_TASKS,
+} from "@/lib/benchmark/task-categories";
 
 import { Action, Panel, Popup } from "./ui";
 import type { RunScope } from "./run";
@@ -31,60 +18,38 @@ import "./library.css";
 
 import type { Locale, translate } from "@/lib/locale";
 type Task = EvalCase | BenchmarkTaskDefinition;
-type Card = { icon: LucideIcon; note: string };
-function getCards(tr: ReturnType<typeof translate>) {
-  const abilities: Record<Change, Card> = {
-    add: {
-      icon: CirclePlus,
-      note: tr(
-        "I need a light laptop that lasts the whole train ride.",
-        "笔记本要轻。火车上没插座，续航也得长。",
-      ),
-    },
-    replace: {
-      icon: ArrowLeftRight,
-      note: tr(
-        "I’ll use the headphones for meetings. Any style is fine.",
-        "耳机要能开会用，不一定得是头戴式。",
-      ),
-    },
-    remove: {
-      icon: CircleMinus,
-      note: tr("I have an adapter now. Drop the HDMI requirement.", "有转接头了，投影仪不用带 HDMI 接口。"),
-    },
-    no_match: {
-      icon: SearchX,
-      note: tr("Can I still get a projector for ¥370?", "买完幕布只剩 370 元，还能买到投影仪吗？"),
-    },
-    partial: {
-      icon: ListChecks,
-      note: tr(
-        "That monitor has two inputs. Does it also support 4K?",
-        "这台显示器有两个输入口，也支持 4K 吗？",
-      ),
-    },
+function getExamples(tr: ReturnType<typeof translate>) {
+  const abilities: Record<Change, string> = {
+    add: tr("The laptop also needs all-day battery life.", "笔记本要轻，电池还得撑一整天。"),
+    replace: tr(
+      "Any headphones will do if the mic is clear.",
+      "耳机不一定要头戴式，开会收音清楚就行。",
+    ),
+    remove: tr("I bought an adapter. We can skip HDMI.", "买了转接头，投影仪不用带 HDMI 了。"),
+    no_match: tr("Can I get a projector for ¥370?", "只剩 370 元，买得到投影仪吗？"),
+    partial: tr("It has two inputs. Does it support 4K?", "有两个输入口，也支持 4K 吗？"),
   };
-  const scenarios: Record<string, Card> = {
-    "travel-planning": {
-      icon: Map,
-      note: tr("Can we take the train during our child’s nap?", "想让孩子在新干线上午睡，该买几点的票？"),
-    },
-    "customer-support": {
-      icon: Headset,
-      note: tr("Where does the refund go if the gift card expired?", "礼品卡过期了，退货时钱退到哪儿？"),
-    },
-    "product-requirement-clarification": {
-      icon: ClipboardList,
-      note: tr("Which returns need a human review?", "哪些退货申请需要人工审核？"),
-    },
-    "data-analysis": {
-      icon: ChartNoAxesCombined,
-      note: tr("Conversion fell 18%. Is the new channel to blame?", "转化率降了 18%，是新渠道的原因吗？"),
-    },
-    "product-recommendation": {
-      icon: ShoppingBag,
-      note: tr("We have a baby and two cats. Which air purifier should we buy?", "家里有宝宝和两只猫，怎么选空气净化器？"),
-    },
+  const scenarios: Record<string, string> = {
+    "travel-planning": tr(
+      "Can we take the train during our child’s nap?",
+      "想让孩子在车上午睡，该买几点的票？",
+    ),
+    "customer-support": tr(
+      "My gift card expired. How do I get a refund?",
+      "礼品卡过期了，退货时钱退到哪儿？",
+    ),
+    "product-requirement-clarification": tr(
+      "Which returns need a human review?",
+      "哪些退货申请需要人工审核？",
+    ),
+    "data-analysis": tr(
+      "Did the new channel hurt conversion?",
+      "转化率降了 18%，是新渠道的原因吗？",
+    ),
+    "product-recommendation": tr(
+      "Which air purifier works best with two cats?",
+      "家里有宝宝和两只猫，怎么选空气净化器？",
+    ),
   };
   const changes = Object.keys(abilities) as Change[];
   return { abilities, scenarios, changes };
@@ -137,29 +102,26 @@ export function LibrarySearch({
   );
 }
 
-function TaskCard({
+function CategoryLink({
   href,
   title,
   count,
-  card,
+  example,
 }: {
   href: string;
   title: string;
   count: number;
-  card: Card;
+  example: string;
 }) {
   const { locale } = useLocale();
   const { countLabel } = studioLabels(locale);
 
-  const Icon = card.icon;
   return (
     <a href={href} className="ev-category">
-      <span>
-        <Icon size={23} strokeWidth={1.65} aria-hidden />
-        <span>{countLabel(count, "task")}</span>
-      </span>
       <strong>{title}</strong>
-      <span className="ev-description">{card.note}</span>
+      <span className="ev-category-count">{countLabel(count, "task")}</span>
+      <ArrowRight size={15} aria-hidden />
+      <span className="ev-description">{example}</span>
     </a>
   );
 }
@@ -323,7 +285,7 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
   const { locale } = useLocale();
   const { changeLabels, splits, countLabel, tr } = studioLabels(locale);
 
-  const { abilities, scenarios, changes } = getCards(tr);
+  const { abilities, scenarios, changes } = getExamples(tr);
   const benchmarkTaskLibrary = getBenchmarkTasks(locale);
   const benchmarkCategories = getBenchmarkCategories(locale);
   const [task, preview] = useState<Task>();
@@ -341,9 +303,9 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
   const others = shop
     ? []
     : (group?.tasks ?? benchmarkTaskLibrary).filter((t) => matches(t, query, locale));
-  const title = shop
-    ? tr("Shopping assistant", "购物助手")
-    : tr("Real-world scenarios", "应用场景");
+  const scenarioTitle = tr("Workflow evaluation", "工作流评测");
+  const shopTitle = tr("Shopping assistant", "购物助手");
+  const title = shop ? shopTitle : scenarioTitle;
   const range = change ? changeLabels[change] : tr("All types", "全部类型");
   const listProps = { choose: preview, create };
   const minTurns = Math.min(
@@ -355,18 +317,15 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
       <div className="ev-library">
         <section className="ev-intro">
           <div className="ev-intro-copy">
-            <h1>{tr("Choose a task", "选择任务")}</h1>
+            <h1>{tr("Task library", "任务库")}</h1>
             <p>
               {countLabel(cases.length + benchmarkTaskLibrary.length, "task")}
-              {tr(
-                ` with at least ${minTurns} turns each. Preview the conversation, then choose a model to test.`,
-                `，每题至少 ${minTurns} 轮。可以先预览对话，再选模型测试。`,
-              )}
+              {tr(`, each with at least ${minTurns} turns.`, `，每题至少 ${minTurns} 轮。`)}
             </p>
-              <Link className="ev-link mt-3 inline-flex items-center gap-1" href="/suite" prefetch={false}>
-                {tr("Skills covered by each task", "查看各题考查的能力")}
-                <ArrowUpRight size={15} aria-hidden />
-              </Link>
+            <Link className="ev-link" href="/suite" prefetch={false}>
+              {tr("Skills by task", "每道题测什么")}
+              <ArrowUpRight size={15} aria-hidden />
+            </Link>
           </div>
           <button
             className="ev-scout"
@@ -380,50 +339,40 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
             <i aria-hidden="true" />
           </button>
         </section>
-        <section className="ev-news" aria-labelledby="news-heading">
-          <h2 id="news-heading">News</h2>
-          <time dateTime="2026-12-20">2026.12.20</time>
-          <span>
-            <Link href="/leaderboard?run=hybrid" prefetch={false}>Hybrid 120</Link>
-            {tr(" compares single models with ", " 用 120 道新题对比单模型与")}
-            <Link href="/leaderboard?run=hybrid&board=teams#hybrid-comparison" prefetch={false}>
-              {tr("hybrid routing", "混合路由")}
-            </Link>
-            {tr(" on 120 new orders and tracks the cost of checks and retries.", "，单列质检用时和大模型兜底开销。")}
-          </span>
-        </section>
-        <section className="ev-scenarios" aria-label={tr("Workflow evaluation", "工作流评测")}>
+        <section aria-label={scenarioTitle}>
           <div className="ev-shelf">
-            <h2>{tr("Workflow evaluation", "工作流评测")}</h2>
-            <span>{tr("Direct answers vs. reviewed drafts", "比较直接回答和草稿校验两种流程")}</span>
+            <h2>{scenarioTitle}</h2>
             <a href={scenarioUrl("all")}>
-              {tr("View all", "查看全部")} {countLabel(benchmarkTaskLibrary.length, "task")}{" "}
-              <ArrowRight size={15} />
+              {tr("All", "全部")} {countLabel(benchmarkTaskLibrary.length, "task")}
+              <ArrowRight size={15} aria-hidden />
             </a>
           </div>
-          <div className="ev-category-grid">
+          <div className="ev-directory">
             {benchmarkCategories.map(({ id, label, tasks }) => (
-              <TaskCard key={id} title={label}
-                card={scenarios[id] ?? { icon: ClipboardList, note: tasks[0].title }}
-                count={tasks.length} href={scenarioUrl(id)} />
+              <CategoryLink
+                key={id}
+                title={label}
+                example={scenarios[id] ?? tasks[0].title}
+                count={tasks.length}
+                href={scenarioUrl(id)}
+              />
             ))}
           </div>
         </section>
-        <section aria-label={tr("Shopping assistant", "购物助手")}>
+        <section aria-label={shopTitle}>
           <div className="ev-shelf">
-            <h2>{tr("Shopping assistant", "购物助手")}</h2>
-            <span>{tr("Changing requirements", "看模型能否跟上需求变化")}</span>
+            <h2>{shopTitle}</h2>
             <a href={shopUrl("all")}>
-              {tr("View all", "查看全部")} {countLabel(cases.length, "task")}{" "}
-              <ArrowRight size={15} />
+              {tr("All", "全部")} {countLabel(cases.length, "task")}
+              <ArrowRight size={15} aria-hidden />
             </a>
           </div>
-          <div className="ev-category-grid">
+          <div className="ev-directory">
             {changes.map((key) => (
-              <TaskCard
+              <CategoryLink
                 key={key}
                 title={changeLabels[key]}
-                card={abilities[key]}
+                example={abilities[key]}
                 count={cases.filter((t) => t.change === key).length}
                 href={shopUrl(key)}
               />
@@ -490,12 +439,12 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
             <p className="ev-muted">
               {split === "dev"
                 ? tr(
-                    "Use these tasks to tune your setup. A pass requires all turns to be correct.",
-                    "用开发集调试方案。每轮都正确才算通过。",
+                    "Use these tasks for tuning. Every turn must pass.",
+                    "开发集用于调试，每轮都答对才算通过。",
                   )
                 : tr(
-                    "Save these public tasks for a final check. If you used them for tuning, test on new tasks.",
-                    "这组题公开可见，建议留到最后验证。若已用来调试，请换新题复测。",
+                    "Reserve these public tasks for a final check. If used for tuning, test on fresh tasks.",
+                    "留出集用于复测。若已用这批题调试，请另选新题。",
                   )}
             </p>
           </div>
@@ -509,7 +458,7 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
                     ? range + tr(" · Search results", " · 搜索结果")
                     : change
                       ? range
-                      : tr("Shopping assistant", "购物助手"),
+                      : shopTitle,
                   caseIds: selected.map((t) => t.id),
                 },
               })
@@ -526,13 +475,17 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
         <div className="ev-library-range">
           <p className="ev-muted">
             {tr(
-              "Test both workflows on the same tasks. Saved batches appear in Results.",
-              "用同一批题比较两种回答方式。保存后可在「评测结果」查看。",
+              "Compare direct answers with reviewed drafts. Saved runs appear in Results.",
+              "比较直接回答和复核后的回答。保存后可在「评测结果」查看。",
             )}
           </p>
           {others.length > 0 && others.length <= MAX_BENCHMARK_TASKS && (
             <Link
-              href={group && !query ? "/benchmark?category=" + group.id : "/benchmark?tasks=" + others.map(t => t.id).join(",")}
+              href={
+                group && !query
+                  ? "/benchmark?category=" + group.id
+                  : "/benchmark?tasks=" + others.map((t) => t.id).join(",")
+              }
               prefetch={false}
               className="ev-btn ev-primary"
             >
@@ -553,18 +506,10 @@ export function TaskLibrary({ cases, create, path, query, reset, demo }: Library
           )}
         </div>
       )}
-      <Tasks
-        items={selected}
-        title={home ? tr("Shopping assistant", "购物助手") : range}
-        {...listProps}
-      />
+      <Tasks items={selected} title={home ? shopTitle : range} {...listProps} />
       <Tasks
         items={others}
-        title={
-          home
-            ? tr("Real-world scenarios", "应用场景")
-            : (group?.label ?? tr("All domains", "全部领域"))
-        }
+        title={home ? scenarioTitle : (group?.label ?? tr("All domains", "全部领域"))}
         {...listProps}
       />
       {task && <Preview task={task} create={create} close={() => preview(undefined)} />}

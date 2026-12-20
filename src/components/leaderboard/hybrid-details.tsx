@@ -99,7 +99,7 @@ export function HybridRoutes({
   ] as const;
   return (
     <section id="hybrid-routes" className={styles.trends}>
-      <h2>{t("How much do checks and fallback add?", "质检与兜底花了多少？")}</h2>
+      <h2>{t("Checks and fallback", "质检与兜底开销")}</h2>
       <p>
         Hybrid · {title} · {t(`${count} decisions`, `${count} 次决策`)}
       </p>
@@ -121,7 +121,7 @@ export function HybridRoutes({
       <HybridBreakdown row={row} fallback={escalated} />
       <div className={css.notes}>
         <div>
-          <h3>{t("Which input each model sees", "各档模型与输入")}</h3>
+          <h3>{t("Input by level", "各档模型与输入")}</h3>
           <p>
             {t(
               "Max answers L1 with the full history and L2 with compact input. GLM-5.2 gets the full L3 order. Choose Mixed input above to compare this same routing without verification or fallback.",
@@ -130,11 +130,11 @@ export function HybridRoutes({
           </p>
         </div>
         <div>
-          <h3>{t("When Max retries an L3 order", "L3 何时由 Max 重答")}</h3>
+          <h3>{t("L3 retry rules", "L3 重答条件")}</h3>
           <p>
             {t(
               "The checker tests combinations against capacity, budget, delivery limits and excluded stores, charging shipping once per store. It checks priorities and tie breaks. NONE passes only if no pair qualifies. If the draft fails, Max answers independently once. We record the final check without changing the answer.",
-              "逐对核对容量、预算、时限和禁店，同店运费只计一次。再按指定优先级和并列规则检查，所有组合均不符合条件才接受 NONE。首答未通过时由 Max 独立重答一次，终答检查只记录结果。",
+              "逐一检查容量、预算、时限、排除的店铺和排序，同店只算一次运费。所有组合都不合格时才接受 NONE。若首答未通过，由 Max 独立重答一次，终答原样计分。",
             )}
           </p>
         </div>

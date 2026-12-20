@@ -1,5 +1,5 @@
 .panel {
-  scroll-margin-top: 84px;
+  scroll-margin-top: calc(var(--site-nav-height, 0px) + 16px);
 }
 .heading {
   display: flex;
@@ -32,13 +32,10 @@
 }
 .gap strong {
   color: var(--rust);
-  font:
-    500 32px/1.15 Georgia,
-    "Times New Roman",
-    serif;
+  font: 500 32px/1.15 var(--font-editorial, Georgia, serif);
 }
 .gap small {
-  font: 500 13px/1.5 var(--font-sans);
+  font: 500 13px/1.5 var(--font-ui, sans-serif);
 }
 .gap p {
   margin-top: 4px;

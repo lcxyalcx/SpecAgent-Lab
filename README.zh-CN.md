@@ -3,7 +3,33 @@
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong>
   &nbsp; / &nbsp;
-  <a href="#quick-start">快速上手</a> ·
+  <a href="https://spec-agent-lab.vercel.app/#index">模型表现</a> ·
+  <a href="https://spec-agent-lab.vercel.app/#dataset">任务库</a> ·
+  <a href="https://spec-agent-lab.vercel.app/#method">评测方法</a> ·
+  <a href="#quick-start">快速上手</a>
+</p>
+
+[![SpecAgent Lab 首页，比较模型的正确率、响应时间和费用](docs/zh-home.png)](https://spec-agent-lab.vercel.app/#index)
+
+## News
+
+**2026-12-20** · [Hybrid 120](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid) 用 120 道新题对比单模型和[分档、混合、自适应路由](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-comparison)，[报告](docs/zh/leaderboard.md)单列 L3 质检耗时和兜底开销。
+
+<details>
+<summary>往期更新</summary>
+
+**2026-12-20** · [Route 120](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) 用 120 道新题对比单模型和[新旧路由](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams#adaptive-comparison)，[耗时与费用](docs/zh/leaderboard.md)均计入未采纳的初答和大模型兜底。
+
+**2026-12-20** · Graded 120 上线，按三档难度对比[单模型](https://spec-agent-lab.vercel.app/leaderboard?run=graded)和[模型组合](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams)，[Frontier 100](https://spec-agent-lab.vercel.app/leaderboard) 保留为头部模型的独立隐藏测试。
+
+**2026-12-20** · Frontier 100 已复测 [12 个单模型](https://spec-agent-lab.vercel.app/leaderboard)和 [9 个模型组合](https://spec-agent-lab.vercel.app/leaderboard?board=teams)，新增[同厂商与跨厂商对照](https://spec-agent-lab.vercel.app/leaderboard?board=teams#vendor-comparison)。
+
+</details>
+
+<details>
+<summary>数据、报告与复现</summary>
+
+<p>
   <a href="public/benchmark/README.zh-CN.md">核心集与评测协议</a> ·
   <a href="docs/zh/core-30.md">真实模型对照报告</a> ·
   <a href="docs/zh/product-requirement.md">评测与决策</a> ·
@@ -15,15 +41,7 @@
   <a href="src/lib/agents/draft-verifier-agent.ts">模型调用逻辑</a>
 </p>
 
-## News
-
-**2026-12-20** · [Hybrid 120](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid) 用 120 道新题对比单模型和[分档、混合、自适应路由](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-comparison)，[报告](docs/zh/leaderboard.md)单列 L3 质检耗时和兜底开销。
-
-**2026-12-20** · [Route 120](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) 用 120 道新题对比单模型和[新旧路由](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams#adaptive-comparison)，[耗时与费用](docs/zh/leaderboard.md)均计入未采纳的初答和大模型兜底。
-
-**2026-12-20** · Graded 120 上线，按三档难度对比[单模型](https://spec-agent-lab.vercel.app/leaderboard?run=graded)和[模型组合](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams)，[Frontier 100](https://spec-agent-lab.vercel.app/leaderboard) 保留为头部模型的独立隐藏测试。
-
-**2026-12-20** · Frontier 100 已复测 [12 个单模型](https://spec-agent-lab.vercel.app/leaderboard)和 [9 个模型组合](https://spec-agent-lab.vercel.app/leaderboard?board=teams)，新增[同厂商与跨厂商对照](https://spec-agent-lab.vercel.app/leaderboard?board=teams#vendor-comparison)。
+</details>
 
 ## 用户只改了一个条件，模型能选对另一款商品吗？
 

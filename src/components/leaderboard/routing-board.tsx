@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ArrowDown, ArrowRight, Info } from "lucide-react";
 import Link from "next/link";
 import { useLocale } from "@/components/locale";
@@ -142,7 +143,10 @@ export function RoutingBoard({
   const { t } = useLocale();
   const href = useBoardLinks(run);
   const { titles, subtitles } = useDifficulty();
-  const [sortBy, sort] = useState<Metric>("score");
+  const initial = useSearchParams().get("metric");
+  const [sortBy, sort] = useState<Metric>(
+    initial === "mean" || initial === "cost" ? initial : "score",
+  );
   const report = release.reports[language][level];
   const { rows, n } = report;
   const count = n * release.repeats;
@@ -239,9 +243,11 @@ export function RoutingBoard({
         singles={singles}
         combinations={rows.length - singles}
         summary={t(
-          `Fresh orders · ${scope} · ${n} tasks × ${release.repeats} runs`,
-          `全新采购题 · ${scope} · ${n} 题，每题独立作答 ${release.repeats} 次。`,
+          `${scope} · ${n} orders × ${release.repeats} runs · ${count} answers per entry`,
+          `${scope} · ${n} 道采购题 × ${release.repeats} 轮 · 每组 ${count} 次作答`,
         )}
+        recorded={release.createdAt}
+        browse={<GradedTasks source={source} level={level} teams={teams} language={language} />}
         rules={<RouteRules run={run} release={release} />}
         download={() => exportRanking(run, release, ranked, language, level, metric)}
       />
@@ -249,45 +255,20 @@ export function RoutingBoard({
         className={styles.panel}
         aria-label={teams ? t("Model teams", "模型组合榜") : t("Single models", "单模型榜")}
       >
-        <Difficulty run={run} level={level} />
         <div className={styles.controls}>
-          <div className={css.context}>
-            <strong>{t(`${count} decisions per entry`, `每个配置 ${count} 次决策`)}</strong>
-            <GradedTasks source={source} level={level} teams={teams} language={language} />
-          </div>
-          <BoardFilters run={run} language={language} />
-        </div>
-        <div className={styles.caption}>
-          <label>
-            {t("Rank by", "排名依据")}
-            <select value={metric} onChange={(e) => sort(e.target.value as Metric)}>
-              {columns.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <a className={styles.compare} href={"#" + run + "-comparison"}>
-            {t("Compare routes", "路由效果对比")}
-            <ArrowDown size={14} />
-          </a>
-          <a className={styles.compare} href={"#" + run + "-routes"}>
-            {run === "hybrid"
-              ? t("Checks and fallback", "质检与兜底开销")
-              : t("Who answered?", "路由分布与能力边界")}
-            <ArrowDown size={14} />
-          </a>
-          <Link
-            className={styles.compare}
-            href={href("run", run === "hybrid" ? "adaptive" : "hybrid")}
-            scroll={false}
-          >
-            {run === "hybrid" ? "Route 120" : "Hybrid 120"} <ArrowRight size={14} />
-          </Link>
-          <span>
-            {t("Recorded", "采集于")} {release.createdAt.slice(0, 10)} UTC
-          </span>
+          <Difficulty run={run} level={level} />
+          <BoardFilters run={run} language={language}>
+            <label>
+              {t("Sort by", "排序")}
+              <select value={metric} onChange={(e) => sort(e.target.value as Metric)}>
+                {columns.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </BoardFilters>
         </div>
         <RankingTable
           teams={teams}
@@ -304,7 +285,7 @@ export function RoutingBoard({
             key !== metric && (key === "L1" || key === "L2" || key === "L3") ? (
               <span
                 className={css.heat}
-                style={{ backgroundColor: "rgba(74,135,108," + v * 0.0024 + ")" }}
+                style={{ backgroundColor: "rgba(74,135,108," + v * 0.0013 + ")" }}
               >
                 {format(v, key)}
               </span>
@@ -314,12 +295,31 @@ export function RoutingBoard({
           }
           model={(row) => <RouteDetails run={run} row={row} count={count} title={title} />}
         />
+        <div className={styles.caption}>
+          <a className={styles.compare} href={"#" + run + "-comparison"}>
+            {t("Compare routes", "路由对比")}
+            <ArrowDown size={14} />
+          </a>
+          <a className={styles.compare} href={"#" + run + "-routes"}>
+            {run === "hybrid"
+              ? t("Checks and fallback", "质检与兜底开销")
+              : t("Who answered?", "模型分工")}
+            <ArrowDown size={14} />
+          </a>
+          <Link
+            className={styles.compare}
+            href={href("run", run === "hybrid" ? "adaptive" : "hybrid")}
+            scroll={false}
+          >
+            {run === "hybrid" ? "Route 120" : "Hybrid 120"} <ArrowRight size={14} />
+          </Link>
+        </div>
         <div className={styles.foot}>
           <Info size={15} />
           <span>
             {t(
-              "Select a name for call counts. Time includes fallback and retry waits. Estimates use uncached list prices for all reported tokens, including fallback.",
-              "点击名称查看调用明细。耗时含首答、兜底和重试等待。费用按原厂未缓存单价估算，计入首答和兜底返回的全部用量。",
+              "Times include retries. Estimates use uncached prices for all calls, including fallback. Select a name for details.",
+              "耗时含重试等待，费用按首答和兜底的未缓存单价估算。点击名称查看调用明细。",
             )}
           </span>
         </div>

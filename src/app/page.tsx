@@ -1,6 +1,7 @@
-import { Studio } from "@/components/studio/studio";
+import { HomePage } from "@/components/home/home-page";
+import { releases } from "@/components/home/index-data";
 import { getConfiguredAiProvider } from "@/lib/env";
 
 export default function Home() {
-  return <Studio defaultProvider={getConfiguredAiProvider()} />;
+  return <HomePage defaultProvider={getConfiguredAiProvider()} releases={releases} />;
 }

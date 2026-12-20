@@ -7,6 +7,7 @@ import {
   type SelectHTMLAttributes,
 } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   ChartNoAxesCombined,
   MessagesSquare,
@@ -175,6 +176,7 @@ export function Failure({ children }: { children: ReactNode }) {
 function Sidebar({ section, close }: { section: Section; close?: () => void }) {
   const { locale } = useLocale();
   const { tr } = studioLabels(locale);
+  const home = usePathname() + "#top";
 
   const sections = makeSections(tr);
   const icons = { "/playground": MessagesSquare, "/benchmark": Play, "/dashboard": ChartNoAxesCombined, "/runs/demo-run": BookOpen };
@@ -194,7 +196,7 @@ function Sidebar({ section, close }: { section: Section; close?: () => void }) {
   };
   return (
     <>
-      <a className="ev-brand" href="#dataset" onClick={close}>
+      <a className="ev-brand" href={home} onClick={close}>
         <span>
           SpecAgent <em>Lab</em>
         </span>

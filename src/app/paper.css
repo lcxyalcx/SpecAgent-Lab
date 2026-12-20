@@ -1,0 +1,71 @@
+:root {
+  --font-ui:
+    var(--face-ui), "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-editorial:
+    var(--face-display), Georgia, var(--face-song), "Songti SC", "Noto Serif CJK SC", SimSun, serif;
+  --site-nav-height: 76px;
+  --background: #faf9f5;
+  --foreground: #292722;
+  --primary: #ae4b2c;
+  --primary-foreground: #fffdf8;
+  --border: #e5e1d9;
+  --input: #dedad1;
+  --card: #fffefa;
+  --card-foreground: #282620;
+  --muted: #f3f0e9;
+  --muted-foreground: #6b675f;
+  --accent: #f5eae0;
+  --accent-foreground: #823c24;
+  --secondary: #f2efe8;
+  --secondary-foreground: #403d36;
+  --ring: #be684c;
+  --content: min(1280px, 89.5vw);
+}
+html,
+body,
+body .ev,
+body .language-switch,
+body .font-sans {
+  font-family: var(--font-ui);
+}
+body .ev,
+body .ev-wordmark,
+body :lang(zh).ev {
+  --serif: var(--font-editorial);
+}
+body .ev-layout {
+  background: var(--background);
+}
+.site-main:not(:has(.ev-layout, [data-index])) {
+  max-width: 1344px;
+}
+.site-main:not(:has(.ev-layout, [data-index])) h1,
+.site-main .font-heading {
+  font-family: var(--font-editorial);
+  font-weight: 500;
+}
+body .language-switch:hover {
+  background: #efede6;
+}
+.site-main [id] {
+  scroll-margin-top: calc(var(--site-nav-height) + 16px);
+}
+@media (max-width: 900px) {
+  :root {
+    --site-nav-height: 64px;
+    --content: min(91vw, 1280px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:has([data-index]) {
+    scroll-behavior: smooth;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is([data-index], [data-mast]) *,
+  :is([data-index], [data-mast]) *::after,
+  :is([data-index], [data-mast]) *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
