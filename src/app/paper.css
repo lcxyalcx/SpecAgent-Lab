@@ -39,7 +39,7 @@ body .ev-layout {
 .site-main:not(:has(.ev-layout, [data-index])) {
   max-width: 1344px;
 }
-.site-main:not(:has(.ev-layout, [data-index])):has([data-ranking]) {
+.site-main:not(:has(.ev-layout, [data-index])):has([data-ranking], [data-evaluation]) {
   width: var(--content);
   padding-inline: 0;
 }
@@ -66,6 +66,9 @@ body .language-switch:hover {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .site-main:has([data-evaluation]) *,
+  .site-main:has([data-evaluation]) *::before,
+  .site-main:has([data-evaluation]) *::after,
   :is([data-index], [data-mast]) *,
   :is([data-index], [data-mast]) *::after,
   :is([data-index], [data-mast]) *::before {

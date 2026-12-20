@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowRight, Check, Search, X } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, Search, X } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { tagLabels, zhTagLabels } from "@/lib/assessment/catalog";
 import {
@@ -25,10 +25,16 @@ export function Coverage() {
   const [compactDomain, setCompactDomain] = useState<Domain>("core");
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState("");
+  const [proportion, setProportion] = useState(false);
+  const [hover, setHover] = useState<Selection>({});
   const skills = getSkills(locale);
   const domains = getDomains(locale);
   const keys = Object.keys(domains) as Domain[];
   const { domain, skill } = filter;
+  const focus = hover.skill && hover.domain ? hover : filter;
+  const total = focus.domain ? getCoverage(tasks, focus.domain).length : tasks.length;
+  const matched =
+    focus.domain && focus.skill ? getCoverage(tasks, focus.domain, focus.skill).length : null;
   const query = search.trim().toLowerCase();
   const visible = tasks.filter(
     (item) =>
@@ -60,22 +66,19 @@ export function Coverage() {
     <div className={css.root}>
       <section className={css.sheet}>
         <div className={css.heading}>
-          <h2>{t("Skill coverage by collection", "各题集考查的能力")}</h2>
-          <span className={css.legend}>
-            <span>
-              <i /> {t("Core 30 · Answer keys", "核心集 · 每轮附参考答案")}
-            </span>
-            <span>
-              <i /> {t("Other tasks · Skill tags", "其他题集 · 能力标签")}
-            </span>
-          </span>
+          <h2>{t("Skill coverage", "能力覆盖矩阵")}</h2>
+          <div className={css.mode} role="group" aria-label={t("Display", "显示方式")}>
+            {[false, true].map((percent) => (
+              <button
+                key={String(percent)}
+                aria-pressed={proportion === percent}
+                onClick={() => setProportion(percent)}
+              >
+                {percent ? t("Share", "占比") : t("Task count", "题数")}
+              </button>
+            ))}
+          </div>
         </div>
-        <p className={css.note}>
-          {t(
-            "Select a skill, collection or number to see the tasks. A task and its follow-up count once for each skill they test.",
-            "点击能力名称、题集或数字查看题目。原题和对照题合并统计，每项能力只计一次。",
-          )}
-        </p>
         <label className={css.compact}>
           {t("Show collection", "查看题集")}
           <select
@@ -90,7 +93,12 @@ export function Coverage() {
           </select>
         </label>
         <div className={css.scroll}>
-          <table className={css.matrix}>
+          <table
+            className={css.matrix}
+            data-share={proportion}
+            onPointerLeave={() => setHover({})}
+            onBlur={() => setHover({})}
+          >
             <thead>
               <tr>
                 <th colSpan={2}>
@@ -113,7 +121,7 @@ export function Coverage() {
             {getSkillTree(locale).map((branch) => (
               <tbody key={branch.label}>
                 {branch.skills.map((key, i) => (
-                  <tr key={key}>
+                  <tr key={key} data-target={focus.skill === key}>
                     {i === 0 && (
                       <th scope="rowgroup" rowSpan={branch.skills.length}>
                         {branch.label}
@@ -130,23 +138,41 @@ export function Coverage() {
                     </th>
                     {keys.map((d) => {
                       const count = getCoverage(tasks, d, key).length;
-                      const density = count / getCoverage(tasks, d).length;
-                      const name = [skills[key].name, domains[d], count].join(" · ");
+                      const n = getCoverage(tasks, d).length;
+                      const density = count / n;
+                      const name = [
+                        skills[key].name,
+                        domains[d],
+                        count + " / " + n,
+                        Math.round(density * 100) + "%",
+                      ].join(" · ");
                       return (
-                        <td key={d} data-compact={compactDomain === d}>
+                        <td
+                          key={d}
+                          data-compact={compactDomain === d}
+                          data-target={d === focus.domain}
+                          onPointerEnter={(e) => {
+                            if (e.pointerType !== "touch") setHover({ domain: d, skill: key });
+                          }}
+                        >
                           <button
-                            title={name}
+                            onFocus={(e) => {
+                              if (e.currentTarget.matches(":focus-visible"))
+                                setHover({ domain: d, skill: key });
+                            }}
                             aria-label={name}
                             disabled={!count}
                             aria-pressed={domain === d && skill === key}
-                            onClick={() => select({ domain: d, skill: key })}
+                            onClick={() =>
+                              select(domain === d && skill === key ? {} : { domain: d, skill: key })
+                            }
                             style={{
                               backgroundColor: count
-                                ? `rgba(${d === "core" ? "201,98,57" : "114,139,117"},${0.055 + 0.23 * density})`
+                                ? `rgba(${d === "core" ? "213,112,73" : "78,143,121"},${0.05 + 0.34 * density})`
                                 : undefined,
                             }}
                           >
-                            {count || "—"}
+                            {count ? (proportion ? Math.round(100 * density) + "%" : count) : "—"}
                           </button>
                         </td>
                       );
@@ -157,21 +183,46 @@ export function Coverage() {
             ))}
           </table>
         </div>
-        <p className={css.foot} aria-live="polite">
-          {skill ? (
-            <>
-              <b>{skills[skill].name}</b> · {skills[skill].description}
-            </>
-          ) : (
-            t(
-              "Darker shading means a larger share of that collection tests the skill. Core 30 checks product choices and excludes planning and tool use.",
-              "颜色越深，考查这项能力的题目在该题集中占比越高。核心集只看选品结果，不评估规划和工具调用。",
-            )
-          )}
-        </p>
-      </section>
 
-      <section className={css.sheet}>
+        <div className={css.legend}>
+          <span>
+            <i />
+            {t("Answer keys", "逐轮答案")}
+          </span>
+          <span>
+            <i />
+            {t("Skill tags", "能力标签")}
+          </span>
+          <span className={css.readout}>
+            {matched !== null && focus.domain && focus.skill ? (
+              <>
+                {domains[focus.domain]} · {skills[focus.skill].name}{" "}
+                <strong>
+                  {matched} / {total} · {Math.round((matched / total) * 100)}%
+                </strong>
+              </>
+            ) : skill ? (
+              skills[skill].description
+            ) : (
+              t("Darker cells mean greater coverage.", "颜色越深，覆盖占比越高。")
+            )}
+          </span>
+          <a href="#suite-tasks">
+            {t("Browse", "看题目")} · {visible.length}
+            <ArrowDown size={14} />
+          </a>
+        </div>
+        <details className={css.help}>
+          <summary>{t("How we count", "计数方式")}</summary>
+          <p>
+            {t(
+              "Each task and its contrast count once per skill. A cell shows the number or share of tasks in a collection that test the skill. Core 30 scores product choices only.",
+              "一题可对应多项能力。原题和对照题在每项能力下合计一次，占比以所在题集为分母。核心集只给选品结果打分。",
+            )}
+          </p>
+        </details>
+      </section>
+      <section className={css.sheet} id="suite-tasks" tabIndex={-1}>
         <div className={css.heading}>
           <h2>
             {t("Task explorer", "题目浏览")}{" "}
@@ -280,7 +331,7 @@ function TaskDetail({ task, skill }: { task: IndexedTask; skill?: Skill }) {
           <span>{gold.validSkus.join(" / ") || "NONE"}</span>
         </div>
       )}
-      <blockquote>{prompts[index]}</blockquote>
+      <blockquote key={`question-${index}`}>{prompts[index]}</blockquote>
       {index > 0 && (
         <details key={index} className={css.prior}>
           <summary>
@@ -326,18 +377,25 @@ function GoldDetail({ gold, previous }: { gold: Probe; previous?: Probe }) {
     : [];
   return (
     <div className={css.gold}>
-      <h4>{t("Answer key & checks", "本轮参考答案与评分标准")}</h4>
+      <h4>
+        {t("Answer key", "参考答案")} <code>{gold.validSkus.join(" / ") || "NONE"}</code>
+      </h4>
       <p className={css.meta}>{gold.skills.map((key) => skills[key].name).join(" · ")}</p>
       {!!delta.length && (
         <p className={css.delta}>
           {t("Change", "本轮变动")} · {delta.join(" / ")}
         </p>
       )}
-      <ul>
-        {gold.checks.map((check) => (
-          <li key={check}>{check}</li>
-        ))}
-      </ul>
+      <details className={css.prior}>
+        <summary>
+          {t("Scoring checks", "验收点")} · {gold.checks.length}
+        </summary>
+        <ul>
+          {gold.checks.map((check) => (
+            <li key={check}>{check}</li>
+          ))}
+        </ul>
+      </details>
       <details className={css.prior}>
         <summary>
           {t("Check against the catalog", "核对商品目录")} · {gold.catalog.length}

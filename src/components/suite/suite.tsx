@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -14,21 +14,21 @@ import {
   ScanSearch,
   UsersRound,
 } from "lucide-react";
+import { EvaluationHeader } from "@/components/app/evaluation-header";
 import { useLocale } from "@/components/locale";
 import { readRun } from "@/lib/suite/record";
 import type { SuiteRun } from "@/lib/suite/types";
-import { datasetVersion } from "@/lib/suite/protocol";
 import { Analysis } from "./analysis";
 import { Coverage } from "./coverage";
 import { JudgeLab } from "./judge-lab";
 import css from "./suite.module.css";
 
 const views = [
-  ["coverage", "Tasks & answers", "题目与答案", Library],
-  ["profiles", "Model comparison", "模型对比", ChartNoAxesCombined],
-  ["failures", "Error analysis", "错误分析", ScanSearch],
-  ["judge", "Judge Lab", "Judge Lab 盲评", UsersRound],
-  ["release", "Release check", "上线检查", GitCompareArrows],
+  ["coverage", "Coverage", "能力覆盖", Library],
+  ["profiles", "Models", "模型对比", ChartNoAxesCombined],
+  ["failures", "Errors", "错误分析", ScanSearch],
+  ["judge", "Judge Lab", "人工盲评", UsersRound],
+  ["release", "Release", "上线检查", GitCompareArrows],
 ] as const;
 
 type Source = { run: SuiteRun; name: string };
@@ -98,6 +98,27 @@ function ImportRun({
 
 function Resources() {
   const { locale, t } = useLocale();
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const el = menu.current;
+    function close(e: Event) {
+      if (el?.open && !el.contains(e.target as Node)) el.open = false;
+    }
+    function dismiss(e: KeyboardEvent) {
+      if (el?.open && e.key === "Escape") {
+        el.open = false;
+        el.querySelector("summary")?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("focusin", close);
+    document.addEventListener("keydown", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("focusin", close);
+      document.removeEventListener("keydown", dismiss);
+    };
+  }, []);
   const links = [
     ["tasks", t("Task index", "题目标签")],
     ["inputs", t("Model inputs", "模型输入")],
@@ -105,10 +126,10 @@ function Resources() {
     ["manifest", t("Manifest", "版本清单")],
   ];
   return (
-    <details className={css.resources}>
+    <details className={css.resources} ref={menu}>
       <summary>
         <ArrowDownToLine size={16} />
-        {t("Data & scoring", "下载数据与复算")}
+        {t("Data & scoring", "数据与复算")}
         <ChevronDown size={13} />
       </summary>
       <div>
@@ -125,7 +146,12 @@ function Resources() {
             </a>
           </section>
         ))}
-        <p>{t("After installing dependencies, run this command to check the scores", "安装依赖后，运行以下命令即可离线复算得分")}</p>
+        <p>
+          {t(
+            "After installing dependencies, run this command to check the scores",
+            "安装依赖后，运行以下命令即可离线复算得分",
+          )}
+        </p>
         <code>corepack pnpm suite --score public/benchmark/qwen-{locale}.json</code>
         <a download href={`/benchmark/README${locale === "zh" ? ".zh-CN" : ""}.md`}>
           {t("Dataset card & protocol · Markdown", "数据集说明与评测协议 · Markdown")}
@@ -165,72 +191,79 @@ export function Suite() {
 
   return (
     <div className={css.shell}>
-      <header className={css.hero}>
-        <div>
-          <div className={css.eyebrow}>
-            SPECAGENT LAB <span>/</span> {datasetVersion}
-          </div>
-          <h1>{t("Multi-turn benchmark", "多轮对话评测")}</h1>
-          <p>
-            {t(
-              "Each of the 30 core shopping tasks spans ten turns. Check both models’ choices against the answer key at each step.",
-              "核心集有 30 道购物题，每题 10 轮。逐轮对照参考答案，检查两个模型的推荐是否符合用户要求。",
-            )}
-          </p>
-        </div>
+      <EvaluationHeader
+        kind="suite"
+        title={t("Benchmark", "评测中心")}
+        description={t(
+          "102 tasks · 8 skills · 30 tasks with turn-by-turn answer keys",
+          "102 道题 · 8 项能力 · 30 道核心题附逐轮答案",
+        )}
+      />
+      <div className={css.tools}>
+        <nav className={css.tabs} aria-label={t("Benchmark sections", "评测中心分区")}>
+          {views.map(([key, en, zh, Icon]) => (
+            <Link
+              key={key}
+              aria-current={view === key ? "page" : undefined}
+              prefetch={false}
+              onNavigate={(e) => {
+                e.preventDefault();
+                if (key !== view) window.history.pushState(null, "", "/suite?view=" + key);
+              }}
+              href={`/suite?view=${key}`}
+            >
+              <Icon size={16} />
+              {t(en, zh)}
+            </Link>
+          ))}
+        </nav>
         <Resources />
-      </header>
-      <nav className={css.tabs} aria-label={t("Benchmark sections", "评测中心分区")}>
-        {views.map(([key, en, zh, Icon]) => (
-          <Link
-            key={key}
-            aria-current={view === key ? "page" : undefined}
-            scroll={false}
-            href={`/suite?view=${key}`}
-          >
-            <Icon size={16} />
-            {t(en, zh)}
-          </Link>
-        ))}
-      </nav>
+      </div>
       {view === "coverage" ? (
         <Coverage />
       ) : (
         <>
           <section className={css.toolbar} aria-label={t("Run selection", "选择评测记录")}>
             <div className={css.info}>
-              <strong>
-                {candidate ? t("Imported", "已导入") : t("Sample run", "实测示例")}
-                {run && (
-                  <>
-                    {" "}
-                    · {run.locale === "zh" ? "中文" : "English"} · {run.pairs.length}{" "}
-                    {t("pairs", "对")} · {run.id.slice(0, 8)}
-                  </>
-                )}
-              </strong>
+              <strong>{candidate ? t("Imported", "已导入") : t("Sample", "实测示例")}</strong>
+              {run && (
+                <span>
+                  {run.locale === "zh" ? "中文" : "English"} · {run.pairs.length} {t("pairs", "对")}
+                </span>
+              )}
               {!blind && source && (
                 <span>
-                  {source.name} · {source.run.models.small} / {source.run.models.large}
+                  {source.run.models.small} / {source.run.models.large}
                 </span>
               )}
-              {view === "release" && base && (
-                <span>
-                  {t("Baseline", "基线")} · {base.name} · {base.run.locale} ·{" "}
-                  {base.run.id.slice(0, 8)}
-                </span>
-              )}
-              <small>
-                {blind
-                  ? t(
-                      "Start here for a blind review. Wait until you’ve submitted your grades to check the results.",
-                      "盲评请从本页开始，提交评分后再查看模型结果。",
-                    )
-                  : t(
-                      "Imported files stay in this tab. The sample follows the language you select.",
-                      "导入的记录只在当前标签页可用。切换界面语言时，示例也会切换。",
-                    )}
-              </small>
+              <details>
+                <summary>{t("Run details", "记录详情")}</summary>
+                <div>
+                  {source && (
+                    <p>
+                      {!blind && source.name + " · "}
+                      {source.run.id.slice(0, 8)}
+                    </p>
+                  )}
+                  {view === "release" && base && (
+                    <p>
+                      {t("Baseline", "基线")} · {base.name} · {base.run.locale} ·{" "}
+                      {base.run.id.slice(0, 8)}
+                    </p>
+                  )}
+                  <p>
+                    {blind
+                      ? t(
+                          "Grade each pair before checking model names and results.",
+                          "提交评分后再查看模型名称与结果。",
+                        )
+                      : t(
+                          "Imports stay in this tab. Samples follow the interface language.",
+                          "导入记录仅本标签页可见。示例随界面语言切换。",
+                        )}
+                  </p>
+                </div>
+              </details>
             </div>
             <div className={css.actions}>
               <ImportRun value={candidate} change={setCandidate} />

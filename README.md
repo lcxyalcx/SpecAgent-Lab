@@ -13,6 +13,17 @@
 
 ## News
 
+**2026-12-20** · Explore [skill coverage](https://spec-agent-lab.vercel.app/suite), try a question in the [Playground](https://spec-agent-lab.vercel.app/playground), then [run a batch](https://spec-agent-lab.vercel.app/benchmark) and [compare scores, latency and cost by task](https://spec-agent-lab.vercel.app/dashboard).
+
+<details>
+<summary>Preview the playground and results</summary>
+
+[![Playground with a sample laptop question](docs/playground.png)](https://spec-agent-lab.vercel.app/playground)
+
+[![Lab Sim sample showing paired scores and draft decisions](docs/results.png)](https://spec-agent-lab.vercel.app/dashboard)
+
+</details>
+
 **2026-12-20** · [Single models](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid) and [model teams](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams) now show accuracy, time and cost together. [All metrics](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams&columns=all) adds difficulty splits and 95% intervals.
 
 <details>
@@ -62,18 +73,18 @@ An engineer needs a lightweight laptop with long battery life. They drop the cod
 
 SpecAgent Lab maps **102 bilingual tasks** to eight skills. **Core 30** turns the public shopping holdout into a regression suite with ten annotated turns and one minimal contrast per task. The same user history and catalog go to both models. Every decision can be checked against the eligible products.
 
-![Browse the skill tree and click a coverage cell to inspect individual tasks.](docs/coverage.png)
+[![Browse the skill tree and click a coverage cell to inspect individual tasks.](docs/coverage.png)](https://spec-agent-lab.vercel.app/suite)
 
 | Workspace | What to inspect |
 | --- | --- |
 | [Graded 120](https://spec-agent-lab.vercel.app/leaderboard?run=graded) | Browse 120 public orders and inspect all 66 where the four models split. Compare teams with the second model alone on accuracy, elapsed time and token use. [Results and reproduction](docs/leaderboard.md) |
 | [Single models](https://spec-agent-lab.vercel.app/leaderboard) | Compare GPT, GLM, Qwen and DeepSeek by task type and run. Check how often each model answers consistently. [Frontier 32](https://spec-agent-lab.vercel.app/leaderboard?run=frontier) retains the public questions and answers. |
 | [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) | How often does a draft need a second opinion? Select a team to compare it with the second model answering alone. See [results for GLM and Qwen pairings](docs/leaderboard.md). |
-| [Coverage & gold](http://localhost:3000/suite) | Trace a skill to the original task, active conditions, acceptance checks and contrast. Search for `holdout-01` to try the laptop example. |
-| [Model profiles](http://localhost:3000/suite?view=profiles) | Compare recorded Qwen3 0.6B and 4B responses, direct checks, paired intervals and quality, latency and cost trade-offs. |
-| [Failure review](http://localhost:3000/suite?view=failures) | Inspect clusters, previous requirements and per-turn evidence. Export failed IDs for replay. |
-| [Judge Lab](http://localhost:3000/suite?view=judge) | Collect independent blind labels, exchange ballots and inspect disagreements and Cohen’s κ. |
-| [Release check](http://localhost:3000/suite?view=release) | Compare two models or import another run. Review fixes, regressions and the criteria for a pilot. |
+| [Coverage](https://spec-agent-lab.vercel.app/suite) | Trace a skill to the original task, active conditions, acceptance checks and contrast. Search for `holdout-01` to try the laptop example. |
+| [Models](https://spec-agent-lab.vercel.app/suite?view=profiles) | Compare recorded Qwen3 0.6B and 4B responses, direct checks, paired intervals and quality, latency and cost trade-offs. |
+| [Errors](https://spec-agent-lab.vercel.app/suite?view=failures) | Inspect clusters, previous requirements and per-turn evidence. Export failed IDs for replay. |
+| [Judge Lab](https://spec-agent-lab.vercel.app/suite?view=judge) | Collect independent blind labels, exchange ballots and inspect disagreements and Cohen’s κ. |
+| [Release](https://spec-agent-lab.vercel.app/suite?view=release) | Compare two models or import another run. Review fixes, regressions and the criteria for a pilot. |
 
 **Scope.** The coverage map includes planning and tool use. Core 30 measures catalog decisions with a fixed user history. Use the workflow runner below to study tools, open answers, draft review and fallback overhead. The [dataset card](public/benchmark/README.md) explains how to reproduce both language editions.
 
@@ -122,9 +133,9 @@ corepack pnpm suite --locale en --export .specagent-lab/core
 
 Open the [Japan trip](http://localhost:3000/benchmark?task=travel-japan-family-rail), select both **Single agent** and **Draft and verify**, then choose **Run batch**.
 
-![Batch testing setup with the Japan rail trip and both workflows selected.](docs/batch-setup.png)
+[![Task difficulty and planned turns for the default batch](docs/batch-setup.png)](https://spec-agent-lab.vercel.app/benchmark)
 
-Leave **Save run history** on and choose **View batch report** when the run finishes. In [Results](http://localhost:3000/dashboard), filter for lower scores or slower replies. Open a turn to check the verifier’s decision and tool evidence. Choose **Retest** to bring those tasks back to the setup page and review the settings before running again.
+Keep **Save history** on and choose **View batch report** when the run finishes. In [Results](http://localhost:3000/dashboard), click a bar to pin a task and switch between score, latency, estimated cost and tokens. Select a ring segment to highlight the matching turns. Filter for lower scores or slower replies and choose **Retest**.
 
 <details>
 <summary>Run one task or the full workflow set from the command line</summary>

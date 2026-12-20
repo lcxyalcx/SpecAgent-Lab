@@ -1,31 +1,27 @@
 "use client";
 
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import {
+  ArrowDown,
+  ArrowUpRight,
+  Calculator,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  Database,
+  Globe2,
+  LoaderCircle,
+  Play,
+  Settings2,
+} from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { translate, type Locale } from "@/lib/locale";
-import { useMemo, useState } from "react";
-import { Activity, CheckCircle2, TriangleAlert, Zap } from "lucide-react";
-
-import { StatGrid } from "@/components/app/stat-grid";
-import { PageHeader } from "@/components/app/page-header";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
+import { EvaluationHeader } from "@/components/app/evaluation-header";
+import type { RunResult, RunToolCallRecord } from "@/lib/agents/baseline-agent";
+import type { DraftVerifierRunResult } from "@/lib/agents/draft-verifier-agent";
+import { RunReview } from "./run-review";
+import s from "./playground.module.css";
 import { useLocalApiConfig } from "@/hooks/use-local-api-config";
 import {
   getDefaultModelsForProvider,
@@ -64,18 +60,10 @@ function getPlaygroundOptions(locale: Locale) {
     {
       value: "baseline",
       label: t("Direct answer", "直接回答"),
-      description: t(
-        "One agent answers and calls tools as needed.",
-        "一个智能体负责回答，并按需调用工具。",
-      ),
     },
     {
       value: "draft_verifier",
       label: t("Draft and verify", "起草与复核"),
-      description: t(
-        "A second model reviews the draft before responding.",
-        "一个模型生成草稿，另一个模型审核后再回复。",
-      ),
     },
   ] as const;
 
@@ -88,8 +76,8 @@ function getPlaygroundOptions(locale: Locale) {
         "你是一名产品顾问。请按需调用工具，分析不同选择的利弊，并给出可靠、实用的建议。",
       ),
       userPrompt: t(
-        "I travel often for work and do some light coding. My budget is $1,400 and battery life matters most. Which laptop would you choose, and what would I give up?",
-        "我经常出差，偶尔写点代码。预算 1,400 美元，最在意续航。你会推荐哪款笔记本电脑？我需要做哪些取舍？",
+        "I carry my laptop to work every day and do some light programming. Battery life matters most. Which laptop would you pick for $1,400 or less, and what would I give up?",
+        "我每天都带电脑通勤，偶尔写点程序，最看重续航。预算 1,400 美元，你会推荐哪款笔记本？选它要牺牲什么？",
       ),
       enabledTools: ["productDb", "mockSearch", "calculator"] as EnabledTool[],
     },
@@ -140,7 +128,7 @@ function getPlaygroundOptions(locale: Locale) {
 type Mode = "baseline" | "draft_verifier";
 type EnabledTool = "calculator" | "mockSearch" | "productDb" | "calendar";
 
-type PlaygroundRunResponse = {
+export type PlaygroundRunResponse = {
   runId: string;
   persisted: boolean;
   persistence: {
@@ -155,64 +143,10 @@ type PlaygroundRunResponse = {
   output: string;
   latency: number;
   cost: number;
-  toolCalls: ToolCallRecord[];
+  toolCalls: RunToolCallRecord[];
   draftAccepted: boolean | null;
-  result: BaselineRunResult | DraftVerifierRunResult;
+  result: RunResult | DraftVerifierRunResult;
   error?: string;
-};
-
-type ToolCallRecord = {
-  toolCallId: string;
-  toolName: string;
-  stepNumber: number | null;
-  input: unknown;
-  output: unknown | null;
-  success: boolean;
-  latencyMs: number;
-  error: string | null;
-};
-
-type BaselineRunResult = {
-  status: "succeeded" | "failed";
-  model: string;
-  outputText: string;
-  error: string | null;
-  latencyMs: number;
-  toolCalls: ToolCallRecord[];
-  metrics: {
-    toolCallCount: number;
-    toolErrorCount: number;
-    inputTokens: number;
-    outputTokens: number;
-    totalTokens: number;
-    estimatedCostUsd: number;
-  };
-};
-
-type DraftVerifierRunResult = BaselineRunResult & {
-  workflow: "speculative-style draft-verifier";
-  draftModel: string;
-  verifierModel: string;
-  draft: {
-    draftAnswer: string;
-    draftPlan: string[];
-    expectedToolCalls: string[];
-    latencyMs: number;
-  };
-  verifier: {
-    decision: "accept" | "revise" | "reject";
-    reason: string;
-    confidenceScore: number;
-    latencyMs: number;
-  };
-  metrics: BaselineRunResult["metrics"] & {
-    draftLatencyMs: number;
-    verifierLatencyMs: number;
-    totalLatencyMs: number;
-    draftAccepted: boolean;
-    draftAcceptanceRate: number;
-    confidenceScore: number;
-  };
 };
 
 type FormState = {
@@ -259,13 +193,6 @@ function normalizeFormState(formState: FormState, provider: AiProvider): FormSta
   };
 }
 
-const compactCurrency = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 3,
-  maximumFractionDigits: 3,
-});
-
 type AgentPlaygroundProps = {
   defaultProvider: AiProvider;
 };
@@ -309,21 +236,26 @@ export function AgentPlayground({ defaultProvider }: AgentPlaygroundProps) {
   const userPrompt = formState.userPrompt ?? preset.userPrompt;
   const selectedToolCount = formState.enabledTools.length;
 
-  const toolHealth = useMemo(() => {
-    if (!runResult) {
-      return null;
-    }
-
-    if (runResult.toolCalls.length === 0) {
-      return null;
-    }
-
-    const successfulCalls = runResult.toolCalls.filter((toolCall) => toolCall.success).length;
-    return Math.round((successfulCalls / runResult.toolCalls.length) * 100);
-  }, [runResult]);
-
+  const results = useRef<HTMLElement>(null);
+  const [ranWith, setRanWith] = useState(defaultProvider);
+  const simulated = activeProvider === "lab_sim" || isLocalSimulation;
+  const ready = Boolean(formState.agentName.trim() && systemPrompt.trim() && userPrompt.trim());
+  useEffect(() => {
+    if (isSubmitting || (!runResult && !errorMessage) || !results.current) return;
+    const section = results.current;
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({
+      block: "start",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
+  }, [isSubmitting, runResult, errorMessage]);
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!isReady || !ready || isSubmitting) return;
+    setRanWith(activeProvider);
+    setRunResult(null);
     setIsSubmitting(true);
     setErrorMessage(null);
 
@@ -377,147 +309,119 @@ export function AgentPlayground({ defaultProvider }: AgentPlaygroundProps) {
     }
   }
 
+  const toolIcons = {
+    mockSearch: Globe2,
+    calendar: CalendarDays,
+    calculator: Calculator,
+    productDb: Database,
+  };
+  const modelField = (key: "model" | "draftModel" | "verifierModel", label: string, id: string) => (
+    <label className={s.field}>
+      {label}
+      <span className={s.select}>
+        <select
+          id={id}
+          value={formState[key]}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            setFormState((current) => ({ ...current, [key]: value }));
+          }}
+        >
+          {availableModels.map((name) => (
+            <option value={name} key={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <ChevronDown size={15} />
+      </span>
+    </label>
+  );
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
+    <div className={s.page}>
+      <EvaluationHeader
+        kind="playground"
         title={t("Playground", "试用台")}
-        description={t(
-          "Try a question and inspect the answer and tool calls.",
-          "试一道题，查看模型的回答和工具调用。",
-        )}
+        description={
+          isReady ? (
+            <span className={s.provider} data-sim={simulated}>
+              {getProviderLabel(activeProvider)} ·{" "}
+              {simulated
+                ? t("Local simulation", "本地模拟")
+                : isConfigured
+                  ? t("Personal key", "个人密钥")
+                  : t("Server settings", "服务器配置")}
+            </span>
+          ) : (
+            t("Loading settings…", "正在读取设置…")
+          )
+        }
+        actions={
+          <Link className={s.settings} href="/#settings" prefetch={false}>
+            <Settings2 size={15} />
+            {t("API settings", "API 设置")}
+            <ArrowUpRight size={14} />
+          </Link>
+        }
       />
-      <form
-        className="grid items-start gap-7 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12"
-        onSubmit={handleSubmit}
-      >
-        <div className="grid min-w-0 gap-5">
-          <div className="grid gap-2">
-            <Label htmlFor="agent-name">{t("Agent name", "智能体名称")}</Label>
-            <Input
-              id="agent-name"
-              value={formState.agentName}
-              onChange={(event) =>
-                setFormState((current) => ({
-                  ...current,
-                  agentName: event.target.value,
-                }))
-              }
-              placeholder={t("Travel assistant", "旅行助手")}
-            />
+      <form className={s.form} onSubmit={handleSubmit}>
+        <section className={s.setup} aria-labelledby="agent-mode">
+          <h2 id="agent-mode">{t("Workflow", "运行方式")}</h2>
+          <div
+            className={s.modes}
+            data-dual={formState.mode === "draft_verifier"}
+            role="group"
+            aria-labelledby="agent-mode"
+          >
+            {modeOptions.map((mode) => (
+              <button
+                key={mode.value}
+                type="button"
+                aria-pressed={formState.mode === mode.value}
+                onClick={() =>
+                  setFormState((current) => ({
+                    ...current,
+                    mode: mode.value,
+                    agentName:
+                      current.agentName === getAutoAgentName(current.mode)
+                        ? getAutoAgentName(mode.value)
+                        : current.agentName,
+                  }))
+                }
+              >
+                {mode.label}
+              </button>
+            ))}
           </div>
-
-          <div className="grid gap-2">
-            <Label htmlFor="agent-mode">{t("Mode", "运行模式")}</Label>
-            <Select
-              key={locale}
-              value={formState.mode}
-              onValueChange={(value: Mode) =>
-                setFormState((current) => ({
-                  ...current,
-                  mode: value,
-                  agentName: getAutoAgentName(value),
-                }))
-              }
-            >
-              <SelectTrigger id="agent-mode" className="w-full">
-                <SelectValue placeholder={t("Select a mode", "选择模式")} />
-              </SelectTrigger>
-              <SelectContent>
-                {modeOptions.map((mode) => (
-                  <SelectItem key={mode.value} value={mode.value}>
-                    {mode.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-sm text-muted-foreground">
-              {modeOptions.find((mode) => mode.value === formState.mode)?.description}
-            </p>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className={s.models} key={formState.mode}>
             {formState.mode === "baseline" ? (
-              <div className="grid gap-2 md:col-span-2">
-                <Label htmlFor="primary-model">{t("Model", "模型")}</Label>
-                <Select
-                  value={formState.model}
-                  onValueChange={(value) =>
-                    setFormState((current) => ({ ...current, model: value }))
-                  }
-                >
-                  <SelectTrigger id="primary-model" className="w-full">
-                    <SelectValue placeholder={t("Choose a model", "选择模型")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {availableModels.map((model) => (
-                      <SelectItem key={model} value={model}>
-                        {model}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              modelField("model", t("Model", "回答模型"), "primary-model")
             ) : (
               <>
-                <div className="grid gap-2 md:col-span-2">
-                  <Label htmlFor="draft-model">{t("Draft model", "草稿模型")}</Label>
-                  <Select
-                    value={formState.draftModel}
-                    onValueChange={(value) =>
-                      setFormState((current) => ({ ...current, draftModel: value }))
-                    }
-                  >
-                    <SelectTrigger id="draft-model" className="w-full">
-                      <SelectValue placeholder={t("Choose a draft model", "选择草稿模型")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {availableModels.map((model) => (
-                        <SelectItem key={model} value={model}>
-                          {model}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="grid gap-2 md:col-span-2">
-                  <Label htmlFor="verifier-model">{t("Verifier", "审核模型")}</Label>
-                  <Select
-                    value={formState.verifierModel}
-                    onValueChange={(value) =>
-                      setFormState((current) => ({
-                        ...current,
-                        verifierModel: value,
-                      }))
-                    }
-                  >
-                    <SelectTrigger id="verifier-model" className="w-full">
-                      <SelectValue placeholder={t("Choose a verifier", "选择审核模型")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {availableModels.map((model) => (
-                        <SelectItem key={model} value={model}>
-                          {model}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                {modelField("draftModel", t("Draft model", "草稿模型"), "draft-model")}
+                <ArrowDown aria-hidden size={15} />
+                {modelField("verifierModel", t("Verifier", "复核模型"), "verifier-model")}
               </>
             )}
           </div>
-
-          <details className="border-y border-border py-3 text-sm">
-            <summary className="cursor-pointer font-medium">
-              {t(`Tools · ${selectedToolCount} selected`, `工具 · 已选 ${selectedToolCount} 个`)}
-            </summary>
-            <div className="mt-4 grid gap-3">
-              {toolOptions.map((tool) => (
-                <label className="flex cursor-pointer items-start gap-3" key={tool.id}>
-                  <input
-                    type="checkbox"
-                    className="mt-1 accent-primary"
-                    checked={formState.enabledTools.includes(tool.id)}
-                    onChange={() =>
+          <fieldset>
+            <legend>
+              {t("Tools", "可用工具")}{" "}
+              <span>
+                {selectedToolCount} / {toolOptions.length}
+              </span>
+            </legend>
+            <div className={s.tools}>
+              {toolOptions.map((tool) => {
+                const Icon = toolIcons[tool.id],
+                  enabled = formState.enabledTools.includes(tool.id);
+                return (
+                  <button
+                    type="button"
+                    title={tool.description}
+                    key={tool.id}
+                    aria-pressed={enabled}
+                    onClick={() =>
                       setFormState((current) => ({
                         ...current,
                         enabledTools: current.enabledTools.includes(tool.id)
@@ -525,461 +429,161 @@ export function AgentPlayground({ defaultProvider }: AgentPlaygroundProps) {
                           : [...current.enabledTools, tool.id],
                       }))
                     }
-                  />
-                  <span>
+                  >
+                    <Icon size={16} />
                     {tool.label}
-                    <span className="block text-muted-foreground">{tool.description}</span>
-                  </span>
-                </label>
-              ))}
+                    <span>{enabled && <Check size={12} strokeWidth={2.6} />}</span>
+                  </button>
+                );
+              })}
             </div>
+          </fieldset>
+          <details className={s.advanced}>
+            <summary>
+              {t("Agent name", "智能体名称")} <ChevronDown size={15} />
+            </summary>
+            <input
+              aria-label={t("Agent name", "智能体名称")}
+              id="agent-name"
+              maxLength={120}
+              value={formState.agentName}
+              onChange={(e) => {
+                const agentName = e.target.value;
+                setFormState((current) => ({ ...current, agentName }));
+              }}
+            />
           </details>
-        </div>
-        <div className="grid min-w-0 gap-5">
-          <div className="grid gap-2">
-            <Label htmlFor="system-prompt">{t("System prompt", "系统提示词")}</Label>
-            <div className="flex flex-wrap gap-2">
-              {promptPresets.map((preset) => (
-                <Button
-                  key={preset.id}
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  aria-pressed={
-                    preset.id === formState.presetId &&
-                    formState.systemPrompt === undefined &&
-                    formState.userPrompt === undefined
-                  }
-                  className="aria-pressed:bg-accent"
-                  onClick={() =>
-                    setFormState((current) => ({
-                      ...current,
-                      presetId: preset.id,
-                      systemPrompt: undefined,
-                      userPrompt: undefined,
-                      enabledTools: [...preset.enabledTools],
-                    }))
-                  }
-                >
-                  {preset.label}
-                </Button>
-              ))}
-            </div>
-            <Textarea
-              id="system-prompt"
-              className="min-h-24 bg-card"
-              value={systemPrompt}
-              onChange={(event) =>
-                setFormState((current) => ({
-                  ...current,
-                  systemPrompt: event.target.value,
-                }))
-              }
-            />
+        </section>
+        <section className={s.compose}>
+          <h2>{t("Question", "提问")}</h2>
+          <div className={s.presets} role="group" aria-label={t("Examples", "示例")}>
+            {promptPresets.map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                aria-pressed={
+                  formState.presetId === item.id &&
+                  formState.systemPrompt === undefined &&
+                  formState.userPrompt === undefined
+                }
+                onClick={() =>
+                  setFormState((current) => ({
+                    ...current,
+                    presetId: item.id,
+                    systemPrompt: undefined,
+                    userPrompt: undefined,
+                    enabledTools: [...item.enabledTools],
+                  }))
+                }
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
-
-          <div className="grid gap-2">
-            <Label htmlFor="user-prompt">{t("User prompt", "用户提示词")}</Label>
-            <Textarea
+          <div className={s.editor} key={formState.presetId}>
+            <label htmlFor="user-prompt" className="sr-only">
+              {t("User prompt", "用户问题")}
+            </label>
+            <textarea
               id="user-prompt"
-              className="min-h-28 bg-card"
               value={userPrompt}
-              onChange={(event) =>
-                setFormState((current) => ({
-                  ...current,
-                  userPrompt: event.target.value,
-                }))
-              }
+              placeholder={t("Write a question…", "输入问题…")}
+              maxLength={12000}
+              onChange={(e) => {
+                const userPrompt = e.target.value;
+                setFormState((current) => ({ ...current, userPrompt }));
+              }}
             />
+            <div className={s.counter}>
+              <button
+                type="button"
+                disabled={!userPrompt}
+                onClick={() => {
+                  setFormState((current) => ({ ...current, userPrompt: "" }));
+                  document.getElementById("user-prompt")?.focus();
+                }}
+              >
+                {t("Clear", "清空")}
+              </button>
+              <span>{userPrompt.length.toLocaleString("en-US")} / 12,000</span>
+            </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-4">
-            {isReady && (
-              <div className="min-w-0 flex-[1_1_16rem] text-sm leading-6 text-muted-foreground">
-                {activeProvider === "lab_sim" || isLocalSimulation
+          <details className={s.system}>
+            <summary>
+              {t("System prompt", "系统提示词")}
+              <ChevronDown size={15} />
+            </summary>
+            <textarea
+              aria-label={t("System prompt", "系统提示词")}
+              maxLength={12000}
+              id="system-prompt"
+              value={systemPrompt}
+              onChange={(e) => {
+                const systemPrompt = e.target.value;
+                setFormState((current) => ({ ...current, systemPrompt }));
+              }}
+            />
+          </details>
+          <div className={s.submit}>
+            <div>
+              {isReady &&
+                (simulated
                   ? t(
-                      "Lab Sim uses fixed rules. No API key or charges. Times and usage are simulated.",
-                      "Lab Sim 按固定规则模拟回答、耗时和用量，无需密钥，不产生费用。",
+                      "Simulated answer, timing and usage. No charge.",
+                      "回答、耗时和用量均为模拟值，不计费。",
                     )
-                  : isConfigured
-                    ? t(
-                        `Using your saved ${getProviderLabel(activeProvider)} key. Usage charges may apply.`,
-                        `使用已保存的 ${getProviderLabel(activeProvider)} 密钥，可能产生费用。`,
-                      )
-                    : t(
-                        `Using the server’s ${getProviderLabel(activeProvider)} key. Usage charges may apply.`,
-                        `使用服务器的 ${getProviderLabel(activeProvider)} 密钥，可能产生费用。`,
-                      )}{" "}
-                <Link
-                  href="/#settings"
-                  className="inline-block text-primary underline-offset-4 hover:underline"
-                >
-                  {t("API settings", "API 设置")}
-                </Link>
-              </div>
-            )}
-            <Button type="submit" size="lg" disabled={isSubmitting || !isReady}>
-              {isSubmitting ? (
-                <>
-                  <Activity className="size-4 animate-spin" aria-hidden="true" />
-                  {t("Running…", "运行中…")}
-                </>
-              ) : !isReady ? (
-                <>
-                  <Activity className="size-4 animate-spin" aria-hidden="true" />
-                  {t("Loading…", "加载中…")}
-                </>
-              ) : (
-                <>
-                  <Zap className="size-4" aria-hidden="true" />
-                  {t("Run", "运行")}
-                </>
+                  : t(
+                      "This run uses the selected models and may incur charges.",
+                      "本次会调用所选模型，可能产生费用。",
+                    ))}
+              {!ready && (
+                <p role="alert">
+                  {!formState.agentName.trim()
+                    ? t("Enter the agent name.", "请填写智能体名称。")
+                    : !userPrompt.trim()
+                      ? t("Enter a question.", "请输入问题。")
+                      : t("Enter a system prompt.", "请填写系统提示词。")}
+                </p>
               )}
-            </Button>
+            </div>
+            <button type="submit" disabled={!ready || isSubmitting || !isReady}>
+              {isSubmitting || !isReady ? (
+                <LoaderCircle size={16} className="animate-spin" />
+              ) : (
+                <Play size={14} fill="currentColor" />
+              )}
+              {isSubmitting
+                ? t("Running…", "运行中…")
+                : !isReady
+                  ? t("Loading…", "加载中…")
+                  : t("Run", "运行")}
+            </button>
           </div>
-        </div>
+        </section>
       </form>
-      <div className="grid min-w-0 gap-5" aria-live="polite">
-        {errorMessage ? (
-          <Alert variant="destructive">
-            <TriangleAlert className="size-4" aria-hidden="true" />
-            <AlertTitle>{t("Run failed", "运行失败")}</AlertTitle>
-            <AlertDescription>{errorMessage}</AlertDescription>
-          </Alert>
-        ) : null}
-
-        {runResult && runResult.persisted ? (
-          <Alert>
-            <CheckCircle2 className="size-4" aria-hidden="true" />
-            <AlertTitle>
-              {runResult.storage.target === "file"
-                ? t(`Saved to ${runResult.storage.label}`, `已保存至${runResult.storage.label}`)
-                : t("Run saved", "运行记录已保存")}
-            </AlertTitle>
-            <AlertDescription className="flex flex-wrap items-center gap-3">
-              <span>{runResult.storage.message}</span>
-              <Button asChild size="sm" variant="outline">
-                <Link href={`/runs/${encodeURIComponent(runResult.runId)}`}>
-                  {t("Run details", "运行详情")}
-                </Link>
-              </Button>
-            </AlertDescription>
-          </Alert>
-        ) : null}
-
-        {runResult && !runResult.persisted ? (
-          <Alert>
-            <TriangleAlert className="size-4" aria-hidden="true" />
-            <AlertTitle>{t("Run not saved", "运行记录未保存")}</AlertTitle>
-            <AlertDescription>
-              {runResult.storage.message ??
-                (runResult.persistence.status === "not_configured"
-                  ? t(
-                      "DATABASE_URL is missing. Copy any results you need before refreshing.",
-                      "尚未配置 DATABASE_URL，请在刷新前复制所需结果。",
-                    )
-                  : (runResult.persistence.message ??
-                    t(
-                      "Database unavailable. Copy any results you need before refreshing.",
-                      "数据库不可用，请在刷新前复制所需结果。",
-                    )))}
-            </AlertDescription>
-          </Alert>
-        ) : null}
-
-        {runResult && (
-          <StatGrid
-            items={[
-              { label: t("Total time", "总耗时"), value: formatMs(runResult.latency) },
-              {
-                label: t("Estimated cost", "预估费用"),
-                value: compactCurrency.format(runResult.cost),
-              },
-              {
-                label: t("Tool calls", "工具调用"),
-                value: String(runResult.toolCalls.length),
-                hint:
-                  toolHealth === null
-                    ? undefined
-                    : t(`${toolHealth}% successful`, `成功率 ${toolHealth}%`),
-              },
-              {
-                label: t("Draft status", "草稿状态"),
-                value:
-                  runResult.draftAccepted === null
-                    ? "—"
-                    : runResult.draftAccepted
-                      ? t("Accepted", "通过")
-                      : t("Rejected", "未通过"),
-              },
-            ]}
-          />
-        )}
-        {isSubmitting && !runResult ? <ResultLoading /> : null}
-        {runResult ? (
-          <Tabs defaultValue="answer" className="gap-4">
-            <TabsList variant="line">
-              <TabsTrigger value="answer">{t("Answer", "回答")}</TabsTrigger>
-              <TabsTrigger value="timeline">{t("Timeline", "时间线")}</TabsTrigger>
-              <TabsTrigger value="tools">{t("Tools", "工具")}</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="answer" className="grid gap-5">
-              <Card size="sm" className="bg-muted/20">
-                <CardHeader>
-                  <CardTitle className="text-sm">{t("Final answer", "最终回答")}</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="rounded-lg border border-border bg-background p-4 text-sm leading-7 text-foreground whitespace-pre-wrap">
-                    {runResult.output || t("The model returned no answer.", "模型返回了空白内容。")}
-                  </div>
-
-                  {"workflow" in runResult.result ? (
-                    <div className="grid gap-4 md:grid-cols-2">
-                      <div className="rounded-lg border border-border bg-background p-4">
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="text-sm font-medium">
-                            {t("Draft review", "草稿审核")}
-                          </span>
-                          <Badge
-                            variant={
-                              runResult.result.metrics.draftAccepted ? "default" : "secondary"
-                            }
-                            className="rounded-md px-2 py-0.5"
-                          >
-                            {runResult.result.metrics.draftAccepted
-                              ? t("Accepted", "通过")
-                              : formatVerifierDecision(runResult.result.verifier.decision, locale)}
-                          </Badge>
-                        </div>
-                        <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                          {runResult.result.verifier.reason}
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-border bg-background p-4">
-                        <div className="text-sm font-medium">
-                          {t("Verifier confidence", "审核置信度")}
-                        </div>
-                        <div className="mt-3 space-y-2">
-                          <Progress value={runResult.result.verifier.confidenceScore * 100} />
-                          <div className="text-sm text-muted-foreground">
-                            {Math.round(runResult.result.verifier.confidenceScore * 100)}%
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ) : null}
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            <TabsContent value="timeline">
-              <RunTimeline runResult={runResult} />
-            </TabsContent>
-
-            <TabsContent value="tools">
-              <ToolCallPanel toolCalls={runResult.toolCalls} />
-            </TabsContent>
-          </Tabs>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-function ResultLoading() {
-  return (
-    <div className="grid gap-4">
-      <Skeleton className="h-28 w-full rounded-lg" />
-      <div className="grid gap-4 md:grid-cols-2">
-        <Skeleton className="h-24 w-full rounded-lg" />
-        <Skeleton className="h-24 w-full rounded-lg" />
-      </div>
-    </div>
-  );
-}
-
-function ToolCallPanel({ toolCalls }: { toolCalls: ToolCallRecord[] }) {
-  const { t } = useLocale();
-  if (toolCalls.length === 0) {
-    return (
-      <div className="rounded-lg border border-dashed border-border bg-muted/20 p-6 text-sm text-muted-foreground">
-        {t("No tools were called.", "本次没有调用工具。")}
-      </div>
-    );
-  }
-
-  return (
-    <div className="grid gap-3">
-      {toolCalls.map((toolCall, index) => (
-        <Card key={toolCall.toolCallId} size="sm" className="bg-muted/20">
-          <CardContent className="grid gap-3 py-1">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Badge variant="outline" className="rounded-md px-2 py-0.5 font-mono">
-                  {toolCall.toolName}
-                </Badge>
-                <span className="text-sm text-muted-foreground">
-                  {t(`Call ${index + 1}`, `第 ${index + 1} 次调用`)}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Badge
-                  variant={toolCall.success ? "secondary" : "destructive"}
-                  className="rounded-md px-2 py-0.5"
-                >
-                  {toolCall.success ? t("Success", "成功") : t("Failed", "失败")}
-                </Badge>
-                <span className="text-sm text-muted-foreground">
-                  {formatMs(toolCall.latencyMs)}
-                </span>
-              </div>
-            </div>
-            <div className="grid gap-3 md:grid-cols-2">
-              <JsonPanel label={t("Input", "输入")} value={toolCall.input} />
-              <JsonPanel
-                label={toolCall.success ? t("Output", "输出") : t("Error", "错误")}
-                value={toolCall.success ? toolCall.output : toolCall.error}
-              />
-            </div>
-          </CardContent>
-        </Card>
-      ))}
-    </div>
-  );
-}
-
-function RunTimeline({ runResult }: { runResult: PlaygroundRunResponse }) {
-  const { locale, t } = useLocale();
-  const items =
-    "workflow" in runResult.result
-      ? [
-          {
-            title: t("Draft", "草稿"),
-            badge: runResult.result.draftModel,
-            tone: "default" as const,
-            body: runResult.result.draft.draftAnswer,
-            meta: t(
-              `${formatMs(runResult.result.draft.latencyMs)} · Planned calls · ${runResult.result.draft.expectedToolCalls.length}`,
-              `${formatMs(runResult.result.draft.latencyMs)} · 计划调用 ${runResult.result.draft.expectedToolCalls.length} 次`,
-            ),
-          },
-          ...runResult.toolCalls.map((toolCall) => ({
-            title: t(`Tool · ${toolCall.toolName}`, `工具 · ${toolCall.toolName}`),
-            badge: toolCall.success ? t("Success", "成功") : t("Failed", "失败"),
-            tone: toolCall.success ? ("default" as const) : ("destructive" as const),
-            body: JSON.stringify(toolCall.input, null, 2),
-            meta: t(
-              `${formatMs(toolCall.latencyMs)} · Step ${toolCall.stepNumber ?? "unknown"}`,
-              `${formatMs(toolCall.latencyMs)} · 步骤 ${toolCall.stepNumber ?? "未知"}`,
-            ),
-          })),
-          {
-            title: t("Verification", "审核"),
-            badge: formatVerifierDecision(runResult.result.verifier.decision, locale),
-            tone:
-              runResult.result.verifier.decision === "accept"
-                ? ("secondary" as const)
-                : runResult.result.verifier.decision === "reject"
-                  ? ("destructive" as const)
-                  : ("outline" as const),
-            body: runResult.result.verifier.reason,
-            meta: `${formatMs(runResult.result.verifier.latencyMs)} · ${Math.round(
-              runResult.result.verifier.confidenceScore * 100,
-            )}% ${t("confidence", "置信度")}`,
-          },
-          {
-            title: t("Final answer", "最终回答"),
-            badge: t("Returned", "已返回"),
-            tone: "secondary" as const,
-            body: runResult.output,
-            meta: t(
-              `Total time ${formatMs(runResult.latency)}`,
-              `总耗时 ${formatMs(runResult.latency)}`,
-            ),
-          },
-        ]
-      : [
-          {
-            title: t("Single agent", "单代理"),
-            badge: runResult.result.model,
-            tone: "default" as const,
-            body: runResult.output,
-            meta: t(
-              `Total time ${formatMs(runResult.latency)}`,
-              `总耗时 ${formatMs(runResult.latency)}`,
-            ),
-          },
-          ...runResult.toolCalls.map((toolCall) => ({
-            title: t(`Tool · ${toolCall.toolName}`, `工具 · ${toolCall.toolName}`),
-            badge: toolCall.success ? t("Success", "成功") : t("Failed", "失败"),
-            tone: toolCall.success ? ("default" as const) : ("destructive" as const),
-            body: JSON.stringify(toolCall.input, null, 2),
-            meta: t(
-              `${formatMs(toolCall.latencyMs)} · Step ${toolCall.stepNumber ?? "unknown"}`,
-              `${formatMs(toolCall.latencyMs)} · 步骤 ${toolCall.stepNumber ?? "未知"}`,
-            ),
-          })),
-        ];
-
-  return (
-    <div className="grid gap-3">
-      {items.map((item, index) => (
-        <div
-          key={`${item.title}-${index}`}
-          className="grid gap-3 rounded-lg border border-border bg-muted/20 p-4"
+      {(isSubmitting || errorMessage || runResult) && (
+        <section
+          id="latest-result"
+          className={s.results}
+          ref={results}
+          tabIndex={-1}
+          aria-busy={isSubmitting}
+          aria-label={t("Latest run", "最近一次运行")}
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex size-8 items-center justify-center rounded-full border border-primary/20 bg-primary/8 text-primary">
-                {index + 1}
-              </div>
-              <div>
-                <div className="font-medium">{item.title}</div>
-                <div className="text-sm text-muted-foreground">{item.meta}</div>
-              </div>
+          {isSubmitting && (
+            <div className={s.loading} role="status">
+              <LoaderCircle className="animate-spin" size={16} />
+              {t("Waiting for the response…", "正在等待模型返回…")}
             </div>
-            <Badge variant={item.tone} className="rounded-md px-2 py-0.5">
-              {item.badge}
-            </Badge>
-          </div>
-          <Separator />
-          <div className="text-sm leading-6 text-foreground whitespace-pre-wrap">{item.body}</div>
-        </div>
-      ))}
+          )}
+          {errorMessage && (
+            <p role="alert" className={s.error}>
+              {errorMessage}
+            </p>
+          )}
+          {runResult && <RunReview key={runResult.runId} run={runResult} provider={ranWith} />}
+        </section>
+      )}
     </div>
   );
-}
-
-function JsonPanel({ label, value }: { label: string; value: unknown }) {
-  return (
-    <div className="rounded-lg border border-border bg-background p-3">
-      <div className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-        {label}
-      </div>
-      <pre className="mt-3 overflow-x-auto text-xs leading-6 text-foreground">
-        {JSON.stringify(value, null, 2)}
-      </pre>
-    </div>
-  );
-}
-
-function formatMs(value: number) {
-  return `${value.toLocaleString("en-US")} ms`;
-}
-
-function formatVerifierDecision(
-  decision: DraftVerifierRunResult["verifier"]["decision"],
-  locale: Locale,
-) {
-  const t = translate(locale);
-  if (decision === "accept") {
-    return t("Accept", "通过");
-  }
-
-  if (decision === "revise") {
-    return t("Rewrite", "改写");
-  }
-
-  return t("Reject", "拒绝");
 }

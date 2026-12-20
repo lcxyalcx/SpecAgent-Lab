@@ -60,9 +60,8 @@
   gap: 7px;
 }
 .lab h2 {
-  font:
-    600 21px/1.35 Georgia,
-    serif;
+  font: 500 clamp(21px, 2vw, 28px)/1.3 var(--font-editorial);
+  letter-spacing: -0.035em;
 }
 .lab h3 {
   font-size: 16px;
@@ -247,5 +246,51 @@
   }
   .response {
     padding-inline: 9px;
+  }
+}
+
+.rubric {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+.rubric dt {
+  font-weight: 600;
+  color: var(--ink);
+}
+.rubric dt:first-child {
+  color: #25634a;
+}
+.rubric dt:last-of-type {
+  color: var(--rust);
+}
+.option:hover {
+  background: #f6f2eb;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lab button,
+  .lab td,
+  .option {
+    transition:
+      background-color 0.18s,
+      border-color 0.18s,
+      transform 0.18s;
+  }
+  .lab button:enabled:active {
+    transform: translateY(1px);
+  }
+  .lab progress::-webkit-progress-value {
+    transition: width 0.35s;
+  }
+  .response pre {
+    animation: reveal 0.28s ease-out both;
+  }
+  @keyframes reveal {
+    from {
+      transform: translateY(3px);
+      opacity: 0;
+    }
   }
 }
