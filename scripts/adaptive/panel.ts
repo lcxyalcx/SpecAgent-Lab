@@ -14,11 +14,14 @@ export const directory = join(".specagent-lab", version);
 export const log = join(directory, "responses.jsonl");
 export const timings = join(directory, "timings.jsonl");
 const file = "public/benchmark/adaptive-tasks.json";
-export function manifest() {
-  const tasks = generate(seed).map((t, i) => ({ ...t, id: "R" + String(i + 1).padStart(3, "0") }));
+export function freshOrders(sampleSeed: number, prefix: string, excluded: number[]) {
+  const tasks = generate(sampleSeed).map((t, i) => ({
+    ...t,
+    id: prefix + String(i + 1).padStart(3, "0"),
+  }));
   verify(tasks);
   const prior = new Set(
-    [1201220, 719, 810, 901].flatMap((s) => generate(s).map((t) => hash(t.items))),
+    [1201220, 719, 810, 901, ...excluded].flatMap((s) => generate(s).map((t) => hash(t.items))),
   );
   const requests = tasks.map((t) => {
     assert(!prior.has(hash(t.items)), "Catalog overlaps calibration data");
@@ -27,6 +30,10 @@ export function manifest() {
     return { ...t, messages: messages(t), input, compactInput: compact };
   });
   verifyCompact(requests);
+  return requests;
+}
+export function manifest() {
+  const requests = freshOrders(seed, "R", []);
   const settings = {
     ...batch,
     arms,

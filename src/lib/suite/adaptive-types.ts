@@ -3,7 +3,7 @@ export type RouteArm = {
   id: string;
   name: string;
   models: string[];
-  kind: "single" | "v1" | "direct" | "v2";
+  kind: "single" | "v1" | "direct" | "v2" | "mixed" | "hybrid";
   compact: boolean;
 };
 export type RouteRecord = {
@@ -15,6 +15,11 @@ export type RouteRecord = {
   pass: boolean;
   ms: number;
   localMs: number;
+  // Components of the measured totals on Hybrid 120. Never charge them twice.
+  checkMs?: number;
+  fallbackMs?: number;
+  fallbackCost?: number;
+  fallbackPass?: boolean;
   tokens: number;
   cost: number;
   escalated: boolean;
@@ -33,6 +38,11 @@ export type RouteRow = RouteArm & {
   cost: number;
   escalation: number;
   localMs: number;
+  // Time and cost are per-decision means. fallbackPass counts correct recoveries.
+  checkMs?: number;
+  fallbackMs?: number;
+  fallbackCost?: number;
+  fallbackPass?: number;
   truncated: number;
   first: Record<string, number>;
   levels: Record<Grade, number>;
@@ -45,6 +55,8 @@ export type RouteContrast = {
   mean: Contrast;
   cost: Contrast;
   tokens: Contrast;
+  // Hybrid 120 compares the unrounded paired interval endpoints with zero.
+  joint?: boolean;
 };
 export type RouteReport = { n: number; rows: RouteRow[]; pairs: RouteContrast[] };
 export type RouteReports = Record<Language | "all", Record<Grade | "all", RouteReport>>;
