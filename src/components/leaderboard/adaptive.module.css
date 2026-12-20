@@ -10,8 +10,8 @@
   gap: 12px;
   flex-wrap: wrap;
 }
-.compare label,
-.compare select {
+.compare.compare label,
+.compare.compare select {
   max-width: 100%;
   min-width: 0;
 }

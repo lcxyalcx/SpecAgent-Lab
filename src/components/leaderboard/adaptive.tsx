@@ -1,5 +1,5 @@
 import type { RouteRelease } from "@/lib/suite/adaptive-types";
-import raw from "../../../public/benchmark/adaptive.json";
+import raw from "../../../public/benchmark/adaptive-expanded.json";
 import { RoutingBoard, type RoutingFilters } from "./routing-board";
 
 const release: RouteRelease = {

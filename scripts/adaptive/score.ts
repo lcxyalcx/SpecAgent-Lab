@@ -51,12 +51,13 @@ const recording = z
   })
   .strict();
 const checkedTrial = trial.extend({ checkMs: z.number().finite().nonnegative() });
-const checkedRecording = recording.extend({
+export const checkedRecording = recording.extend({
   version: z.literal(hybridVersion),
   decisions: z.array(checkedTrial),
 });
 type Panel = ReturnType<typeof panel> | ReturnType<typeof hybridPanel>;
 type Trial = z.infer<typeof trial> | z.infer<typeof checkedTrial>;
+type Recording = Omit<z.infer<typeof recording>, "version"> & { version: string };
 
 function schemaFor(p: Panel) {
   if (p.version === hybridVersion) return checkedRecording;
@@ -102,8 +103,11 @@ export function fromJournal(p: Panel) {
   });
 }
 // USD per thousand decisions. Charge each stage at its own input and output rates.
-export function price(c: Pick<Trial["calls"][number], "model" | "input" | "output">) {
-  const rate = prices[c.model];
+export function price(
+  c: Pick<Trial["calls"][number], "model" | "input" | "output">,
+  rates = prices,
+) {
+  const rate = rates[c.model];
   if (!rate) throw Error("Missing price for " + c.model);
   return (c.input * rate.input + c.output * rate.output) / 1000;
 }
@@ -126,47 +130,49 @@ export function rescore(
     d.arm !== a.id
   )
     throw Error("Inconsistent live path for " + d.task + " " + d.arm);
-  const final = next ?? first;
-  const pass = final.finish === "stop" && final.answer === t.answer;
-  const finalReview = bundle ? hybrid.audit(step.t, final) : undefined;
+  const record = measure(t, d);
+  const finalReview = bundle ? hybrid.audit(step.t, next ?? first) : undefined;
   if (
     bundle &&
-    ((finalReview === "pass") !== pass ||
+    ((finalReview === "pass") !== record.pass ||
       (result.reason === "pass") !== (first.finish === "stop" && first.answer === t.answer))
   )
     throw Error("Independent answer key and live check disagree");
+  return { ...record, reason: result.reason, ...(measured ? { finalReview } : {}) };
+}
+
+export function measure(t: Panel["tasks"][number], d: Trial, rates = prices): RouteRecord {
+  const [first, next] = d.calls;
+  const final = next ?? first;
+  const pass = final.finish === "stop" && final.answer === t.answer;
   return {
     task: t.id,
-    arm: a.id,
+    arm: d.arm,
     level: t.level,
     lang: t.lang,
     repeat: d.repeat,
     first: first.model,
     pass,
-    ...(measured
+    ...("checkMs" in d
       ? {
           checkMs: d.checkMs,
           fallbackMs: next?.ms ?? 0,
-          fallbackCost: next ? price(next) : 0,
+          fallbackCost: next ? price(next, rates) : 0,
           fallbackPass: !!next && pass,
           fallbackFalseNone:
             next?.finish === "stop" && next.answer === "NONE" && t.answer !== "NONE",
-          finalReview,
         }
       : {}),
     noSolution: t.answer === "NONE",
     truncated: final.finish === "length",
     escalated: !!next,
-    reason: result.reason,
     localMs: d.localMs,
     ms: d.calls.reduce((s, c) => s + c.ms, d.localMs),
-    cost: d.calls.reduce((s, c) => s + price(c), 0),
+    cost: d.calls.reduce((s, c) => s + price(c, rates), 0),
     tokens: d.calls.reduce((s, c) => s + c.input + c.output, 0),
   };
 }
-export function replay(p: Panel, raw: unknown) {
-  const data = schemaFor(p).parse(raw);
-  if (data.datasetHash !== p.datasetHash) throw Error("Release mismatch");
+export function validateAttempts(data: Recording) {
   const stages = new Set(
     data.decisions.flatMap((d) => d.calls.map((_, i) => [d.repeat, d.task, d.arm, i].join("/"))),
   );
@@ -175,6 +181,11 @@ export function replay(p: Panel, raw: unknown) {
     data.attempts.some(({ key }) => !stages.has(key))
   )
     throw Error("Unmatched interrupted attempt");
+}
+export function scoreRecording(p: Panel, raw: unknown) {
+  const data = schemaFor(p).parse(raw);
+  if (data.datasetHash !== p.datasetHash) throw Error("Release mismatch");
+  validateAttempts(data);
   const tasks = new Map(p.tasks.map((t) => [t.id, t]));
   const arms = p.settings.arms;
   const records = data.decisions.map((d) => {
@@ -183,19 +194,35 @@ export function replay(p: Panel, raw: unknown) {
     if (!t || !a) throw Error("Unrecognized task or arm");
     return rescore(t, a, d);
   });
+  return { data, records };
+}
+
+export function totals(data: Recording, records: RouteRecord[]) {
+  return {
+    decisions: records.length,
+    interruptions: data.interruptions,
+    calls: data.decisions.reduce((n, d) => n + d.calls.length, 0),
+    tokens: records.reduce((n, d) => n + d.tokens, 0),
+    totalUsd: Number((records.reduce((n, d) => n + d.cost, 0) / 1000).toFixed(9)),
+  };
+}
+
+export function reportRoutes<T extends RouteRecord>(
+  p: Panel,
+  data: Recording,
+  records: T[],
+  arms = p.settings.arms,
+  rates = prices,
+) {
   const reports = analyzeRoutes(records, arms);
   const result: RouteRelease = {
     version: data.version,
     createdAt: data.createdAt,
     datasetHash: p.datasetHash,
     recordHash: hash(data),
-    decisions: records.length,
-    interruptions: data.interruptions,
-    calls: data.decisions.reduce((n, d) => n + d.calls.length, 0),
-    tokens: records.reduce((n, d) => n + d.tokens, 0),
-    totalUsd: Number((records.reduce((n, d) => n + d.cost, 0) / 1000).toFixed(9)),
+    ...totals(data, records),
     repeats: p.settings.repeats,
-    prices,
+    prices: rates,
     reports,
   };
   const items = Object.fromEntries(
@@ -215,4 +242,9 @@ export function replay(p: Panel, raw: unknown) {
     records,
     detail: { datasetHash: result.datasetHash, recordHash: result.recordHash, items },
   };
+}
+
+export function replay(p: Panel, raw: unknown) {
+  const { data, records } = scoreRecording(p, raw);
+  return reportRoutes(p, data, records);
 }

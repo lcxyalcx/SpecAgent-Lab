@@ -2,6 +2,36 @@
 
 [简体中文](zh/leaderboard.md) · [Single models](https://spec-agent-lab.vercel.app/leaderboard) · [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) · [Dataset card](../public/benchmark/README.md)
 
+## OpenAI API retest · December 20, 2026
+
+[Graded 120](https://spec-agent-lab.vercel.app/leaderboard?run=graded) · [Route 120](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams) · [Hybrid 120](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams) · [All configurations](../public/benchmark/openai-120.csv) · [Data and verification](../public/benchmark/README.md)
+
+**On Hybrid 120, Luna Hybrid answered 20 more requests correctly than Sol alone at 74.9% lower estimated cost. It took 641 ms longer on average.** We resampled whole tasks 20,000 times within language and difficulty, keeping the trials paired. The accuracy gain was 5.56 percentage points with a 95% interval of [+1.39, +10.28]. The latency interval was [+585, +699] ms. The cost interval was [−$0.487, −$0.415] per 1,000 decisions.
+
+| Suite | Model and policy | Hits / 360 | Accuracy | Mean (ms) | USD / 1k | Retries |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Graded | Sol | 332 | 92.22% | 1,181 | 0.6123 | 0 |
+| Graded | Luna → Sol · V1 | 319 | 88.61% | 2,004 | 0.1743 | 45 |
+| Route | Terra | 321 | 89.17% | 1,951 | 0.4727 | 0 |
+| Route | Adaptive | 327 | 90.83% | 1,475 | 0.4459 | 0 |
+| Route | Sol | 328 | 91.11% | 1,191 | 0.6109 | 0 |
+| Route | Sol · Compact | 354 | 98.33% | 1,078 | 0.3346 | 0 |
+| Route | Terra · Compact | 356 | 98.89% | 1,907 | 0.3466 | 0 |
+| Route | Level only · Compact | 354 | 98.33% | 1,549 | 0.3118 | 0 |
+| Route | Adaptive · Compact | 353 | 98.06% | 1,713 | 0.3044 | 12 |
+| Hybrid | Luna | 317 | 88.06% | 1,799 | 0.0967 | 0 |
+| Hybrid | Terra | 325 | 90.28% | 1,923 | 0.4778 | 0 |
+| Hybrid | Sol | 328 | 91.11% | 1,156 | 0.6064 | 0 |
+| Hybrid | Astra | 326 | 90.56% | 1,489 | 2.5687 | 0 |
+| Hybrid | Luna → Sol · V1 | 316 | 87.78% | 1,940 | 0.1768 | 50 |
+| Hybrid | Luna → Sol · Hybrid | 348 | 96.67% | 1,797 | 0.1522 | 24 |
+
+- **Hybrid 120** sends the full L1 conversation to Luna. At L2, Luna receives the latest constraints and prices with shipping. At L3, Luna sees all eight turns and a local check tests the answer against all nine pairs. The check accepted 96 of 120 L3 answers. Sol got a fresh request with a fixed reminder for the remaining 24, correcting 15 and missing nine. [Replay trial 2 of H004](https://spec-agent-lab.vercel.app/compare?run=hybrid&lang=zh&task=H004&repeat=2&team=luna-hybrid) to see the discarded draft. Averaged across all 360 decisions, retries account for 101.56 ms and $0.0648 per 1,000 decisions, already in the totals. Compared with V1 on the same pair, Hybrid got 32 more decisions right and saved 143 ms on average. The estimated saving of $0.025 per 1,000 decisions remains uncertain, with a 95% cost difference interval of [−$0.067, +$0.017]. Both L2 input and L3 checking differ from the feasibility policy.
+- **Graded 120** accepts a feasible first answer from Luna, even when a better choice exists. An abstention, invalid output or failed constraint triggers a second model. Luna → Sol retried 45 times and finished 13 hits behind Sol alone. The accuracy gap was −3.61 percentage points with a 95% interval of [−6.11, −1.39]. The vendor crossover retains only the original four GLM and Qwen pairings.
+- **Route 120** sends L1 and L2 to Terra and L3 to Sol under level-only routing. Adaptive routing also sends L1 capacity revisions to Luna first. With the original conversations, adaptive routing got six more decisions right than Terra alone (95% interval for the difference of [0, +3.89] percentage points). It averaged 476 ms less and cost 5.7% less than Terra, but took 283 ms longer than Sol. With compact prompts, all 12 retries fixed mistakes. Adaptive still finished one hit behind level-only and took 165 ms longer on average. Changing the input had a larger effect. Sol alone got 26 more decisions right, averaged 113 ms less and cost 45.2% less when given the latest constraints and an item table in place of the conversation.
+
+The 28 new configurations produced 10,080 decisions and 10,572 calls, including 492 retries. They used 3,435,521 tokens at an estimated $5.7756. Each suite has 120 distinct orders with three trials per configuration. GPT-6 Luna, GPT-6.1 Terra, GPT-6.2 Sol and GPT-6.3 Astra ran on the official OpenAI endpoint with low reasoning effort. Every team made its own first request. Latency includes local work, checks and all sequential calls. Costs apply [standard uncached rates](https://developers.openai.com/api/docs/pricing) to each call. The tasks and references were public before the retest. Only order prompts went to the API. These comparisons are exploratory and intervals have no multiplicity adjustment. Provider comparisons also reflect timing, network and reasoning settings. The original three releases follow.
+
 ## Hybrid 120 · Mixed inputs and L3 checks
 
 2026-12-20 · [Single models](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid) · [Teams](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams) · [Paired comparison](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-comparison) · [Protocol frozen before collection](https://github.com/lcxyalcx/SpecAgent-Lab/blob/2de997891fbdf12d265ba444094a8ac2f838be39/docs/hybrid-120-protocol.md)

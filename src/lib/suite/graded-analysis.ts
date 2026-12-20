@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { percentile } from "../paired-stats";
+import { arms as openaiArms } from "./current";
 import type {
   Arm,
   GradeRecord,
@@ -55,7 +56,6 @@ function validateArms(arms: Arm[]) {
 }
 
 function panel(observations: GradeRecord[], arms: Arm[]) {
-  validateArms(arms);
   if (observations.length !== 120 * arms.length * repeats)
     throw new Error("Incomplete Graded 120 panel");
   const indices = new Map(arms.map(({ id }, a) => [id, a]));
@@ -186,6 +186,37 @@ function report(cells: Cells, arms: Arm[], scores: GradeRow["levels"][]): GradeR
 }
 
 export function analyzeGraded(observations: GradeRecord[], arms: Arm[]): GradeReports {
+  validateArms(arms);
+  return summarize(observations, arms);
+}
+
+export function analyzeExpandedGraded(
+  observations: GradeRecord[],
+  original: Arm[],
+  supplement: Arm[],
+): GradeReports {
+  // The balanced vendor comparison still requires the entire original crossover.
+  validateArms(original);
+  const arms = [...original, ...supplement];
+  if (
+    supplement.length !== openaiArms.length ||
+    new Set(arms.map((a) => a.id)).size !== arms.length ||
+    new Set(arms.map((a) => JSON.stringify(a.models))).size !== arms.length ||
+    supplement.some((a) => {
+      const registered = openaiArms.find((r) => r.id === a.id);
+      return (
+        !a.name.trim() ||
+        !registered ||
+        registered.models.length !== a.models.length ||
+        registered.models.some((m, i) => m !== a.models[i])
+      );
+    })
+  )
+    throw new Error("Expected the complete Graded OpenAI roster");
+  return summarize(observations, arms);
+}
+
+function summarize(observations: GradeRecord[], arms: Arm[]): GradeReports {
   const cells = panel(observations, arms);
   function byLanguage(lang: Language | "all") {
     const selected = cells.filter((c) => lang === "all" || c.lang === lang);

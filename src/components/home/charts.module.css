@@ -196,6 +196,9 @@
 .logo i + i {
   margin-left: -2px;
 }
+.logo:has(i:nth-child(3)) i + i {
+  margin-left: -5px;
+}
 .logo img {
   height: 16px;
   width: 16px;

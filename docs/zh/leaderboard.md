@@ -2,6 +2,36 @@
 
 [English](../leaderboard.md) · [单模型榜](https://spec-agent-lab.vercel.app/leaderboard?tasks=zh) · [模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?board=teams&tasks=zh) · [数据集与协议](../../public/benchmark/README.zh-CN.md)
 
+## OpenAI 官方接口补测 · 2026-12-20
+
+[Graded 120](https://spec-agent-lab.vercel.app/leaderboard?run=graded) · [Route 120](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams) · [Hybrid 120](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams) · [完整 CSV](../../public/benchmark/openai-120.csv) · [数据与复算](../../public/benchmark/README.zh-CN.md)
+
+**Hybrid 120 上，Luna 混合路由比 Sol 单模型多答对 20 次，估算费用低 74.9%，平均慢 641 毫秒。** 以同一道题为单位，按语言与难度分层做 20,000 次配对重采样。正确率差为 +5.56 个百分点，95% 区间为 [+1.39, +10.28]。平均耗时差区间为 [+585, +699] 毫秒，每千次费用差区间为 [−0.487, −0.415] 美元。这组结果支持保质降费，同时也显示了延迟代价。
+
+| 题集 | 模型与策略 | 答对 / 360 | 正确率 | 平均耗时 (ms) | 美元 / 千次 | 兜底 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Graded | Sol | 332 | 92.22% | 1,181 | 0.6123 | 0 |
+| Graded | Luna → Sol · V1 | 319 | 88.61% | 2,004 | 0.1743 | 45 |
+| Route | Terra | 321 | 89.17% | 1,951 | 0.4727 | 0 |
+| Route | 自适应 | 327 | 90.83% | 1,475 | 0.4459 | 0 |
+| Route | Sol | 328 | 91.11% | 1,191 | 0.6109 | 0 |
+| Route | Sol · 精简 | 354 | 98.33% | 1,078 | 0.3346 | 0 |
+| Route | Terra · 精简 | 356 | 98.89% | 1,907 | 0.3466 | 0 |
+| Route | 按难度 · 精简 | 354 | 98.33% | 1,549 | 0.3118 | 0 |
+| Route | 自适应 · 精简 | 353 | 98.06% | 1,713 | 0.3044 | 12 |
+| Hybrid | Luna | 317 | 88.06% | 1,799 | 0.0967 | 0 |
+| Hybrid | Terra | 325 | 90.28% | 1,923 | 0.4778 | 0 |
+| Hybrid | Sol | 328 | 91.11% | 1,156 | 0.6064 | 0 |
+| Hybrid | Astra | 326 | 90.56% | 1,489 | 2.5687 | 0 |
+| Hybrid | Luna → Sol · V1 | 316 | 87.78% | 1,940 | 0.1768 | 50 |
+| Hybrid | Luna → Sol · Hybrid | 348 | 96.67% | 1,797 | 0.1522 | 24 |
+
+- **Hybrid 120** 由 Luna 首答。L1 保留对话，L2 把最新约束与含运费的商品表交给 Luna，L3 保留八轮要求并校验所有九种组合。120 次 L3 决策中，检查器接受 96 次，另外 24 次由 Sol 带固定提示重答，纠正 15 次，仍有 9 次错误。[回放 H004 第二次复测](https://spec-agent-lab.vercel.app/compare?run=hybrid&lang=zh&task=H004&repeat=2&team=luna-hybrid) 可查看被替换的首答。摊到全组 360 次决策，兜底平均占 101.56 毫秒，每千次占 0.0648 美元，均已计入总量。相较同一组合的 V1，混合路由多答对 32 次，平均快 143 毫秒。每千次少花约 0.025 美元，费用差的 95% 区间为 [−0.067, +0.017] 美元，尚不能确认节省。两种策略的 L2 输入和 L3 检查都不同。
+- **Graded 120** 中，Luna 首答满足硬约束即采纳，无解、格式错误或不满足要求时才交给第二个模型。可行但并非最优的选项也会通过这道检查。Luna → Sol 触发 45 次重答，最终比单用 Sol 少答对 13 次，正确率差 −3.61 个百分点，95% 区间为 [−6.11, −1.39]。同厂与跨厂对照仍限于原始 GLM 和 Qwen 的四种交叉组合。
+- **Route 120** 中，按难度分配时由 Terra 处理 L1、L2，Sol 处理 L3。自适应策略再把 L1 中修改容量的订单交给 Luna 首答。使用原始对话时，自适应路由比单用 Terra 多答对 6 次，正确率差的 95% 区间为 [0, +3.89] 个百分点，平均快 476 毫秒，估算费用低 5.7%。与单用 Sol 相比，平均慢 283 毫秒。精简输入后，自适应路由的 12 次兜底全部改对，最终仍比仅按难度分配少答对 1 次，平均慢 165 毫秒。更明显的收益来自输入本身。单用 Sol，把原始对话整理成当前约束和商品表后，多答对 26 次，平均快 113 毫秒，估算费用低 45.2%。
+
+本轮新增 28 组配置，共 10,080 次决策、10,572 次调用，含 492 次兜底，使用 3,435,521 个 token，估算费用为 5.7756 美元。三套题各有独立的 120 张商品表，每种配置每题复测三次。四款模型为 GPT-6 Luna、GPT-6.1 Terra、GPT-6.2 Sol 和 GPT-6.3 Astra，使用 OpenAI 官方接口，低推理强度。组合首答与单模型分开请求。耗时包括本地处理、质检和实际串行调用，费用按各阶段用量和[官方未缓存单价](https://developers.openai.com/api/docs/pricing)估算。题目与金标在补测前已公开，模型只收到订单输入。补测属于探索性比较，区间未经多重比较校正。跨平台时间还受批次、网络与推理设置影响。下方保留三套题原始批次的结果。
+
 ## Hybrid 120 · 混合路由与 L3 质检
 
 2026-12-20 · [单模型榜](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid) · [组合榜](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams) · [配对对照](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-comparison) · [采集前冻结的协议](https://github.com/lcxyalcx/SpecAgent-Lab/blob/2de997891fbdf12d265ba444094a8ac2f838be39/docs/hybrid-120-protocol.md)

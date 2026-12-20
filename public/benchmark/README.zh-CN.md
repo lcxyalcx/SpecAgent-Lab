@@ -2,6 +2,33 @@
 
 [English](README.md) · [项目首页](../../README.zh-CN.md) · [实验报告](../../docs/zh/core-30.md)
 
+## OpenAI 官方接口补测
+
+[分配置 CSV](openai-120.csv) · [对照结果](../../docs/zh/leaderboard.md) · [路由与计价代码](../../scripts/hybrid/openai-plan.ts)
+
+三套题均已公开。每套 120 题，L1、L2、L3 各 40 题，中英文各半。每种配置每题独立作答三次，按末轮答案精确匹配评分。GPT-6 Luna、GPT-6.1 Terra、GPT-6.2 Sol 和 GPT-6.3 Astra 使用官方 Chat Completions 接口，低推理强度，输出上限 1,536 token，最多并发 24 个任务。各配置独立请求首答，模型只收到由订单生成的输入。
+
+| 题集 | OpenAI 逐次调用 | 合并榜单 | 逐题命中 |
+| --- | --- | --- | --- |
+| Graded 120 | [实录](graded-openai-observations.json) | [汇总](graded-expanded.json) | [次数](graded-expanded-items.json) |
+| Route 120 | [实录](adaptive-openai-observations.json) | [汇总](adaptive-expanded.json) | [次数](adaptive-expanded-items.json) |
+| Hybrid 120 | [实录](hybrid-openai-observations.json) | [汇总](hybrid-expanded.json) | [次数](hybrid-expanded-items.json) |
+
+原始文件保留。每个 `*-expanded-observations.json` 包含首轮与补测记录。题集沿用首轮哈希，补测另用 `protocolHash` 核对模型名单、参数和单价。合并后的 `recordHash` 覆盖全部记录。无效选项清洗为 null，原始接口响应和请求 ID 不公开。
+
+CSV 按全部调用计算耗时与[官方未缓存标准价](https://developers.openai.com/api/docs/pricing)。质检、兜底均已计入总量，平均开销以每组 360 次决策为分母。首答错误且重答正确计入 corrected，首答正确但重答错误计入 overturned。两家接口分批采集，延迟优先做同批次对照。
+
+使用 Node 24 和锁定的依赖，在仓库根目录离线核验。
+
+```sh
+corepack pnpm suite:graded-expand
+corepack pnpm suite:route-expand
+corepack pnpm suite:hybrid-expand
+corepack pnpm suite:openai-120-report
+```
+
+**重新请求会产生费用。** 在独立工作副本运行 `corepack pnpm suite:openai-120`，按隐藏提示输入密钥或设置进程级 `OPENAI_API_KEY`。采集器从本机 `.specagent-lab` 中的日志续跑，按最大输出和保守输入量逐次预留费用。Hybrid、Graded、Route 的本地上限分别为 4.50、6、9 美元。费用未知的中断请求保留预留额。Hybrid 先完成六组基础配置，再按预算加入两组 Astra 配置。完成后运行 `corepack pnpm suite:openai-120-export`，给上面四条校验命令分别追加 `--write`，即可更新副本中的结果。
+
 ## Hybrid 120 · 混合路由与 L3 质检
 
 [评测协议](../../docs/hybrid-120-protocol.md) · [实测报告](../../docs/zh/leaderboard.md) · [质检与兜底明细](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-routes)

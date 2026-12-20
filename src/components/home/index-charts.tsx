@@ -20,13 +20,23 @@ function caption(row: Entry, t: Tr) {
       .replace(/^Qwen3\.8-/, "")
       .replace(/^DeepSeek-V4.1-Flash-1017$/, "DS Flash");
   if (row.team) {
+    if (id === "luna-hybrid") return ["Luna", t("Hybrid", "混合质检")];
     if (id === "hybrid") return [t("Hybrid", "混合"), t("Checked", "质检")];
     if (id === "mixed") return [t("Mixed", "混合"), t("Input", "无质检")];
+    if (id === "gpt-adaptive" || id === "gpt-direct") {
+      return [
+        id === "gpt-adaptive" ? t("Adaptive", "自适应") : t("By level", "按难度"),
+        compact ? t("GPT short", "GPT 精简") : t("GPT full", "GPT 原文"),
+      ];
+    }
     if (id === "adaptive") return [t("Adaptive", "自适应"), mode];
     if (id === "direct") return [t("By level", "按难度"), mode];
     return row.name.split(" → ").map(short);
   }
-  if (row.name.startsWith("GPT-")) return row.name.split(" ");
+  if (row.name.startsWith("GPT-")) {
+    const [family, model] = row.name.split(" ");
+    return compact ? [model, mode] : [family, model];
+  }
   if (row.name.startsWith("DeepSeek")) return ["DS V4.1", "Flash"];
   if (row.name.includes("AirX")) return ["GLM AirX", mode];
   if (row.name.includes("Flash")) return ["Qwen3.8", "Flash"];
@@ -52,6 +62,12 @@ function show(v: number, k: Metric, precise = false) {
   }
 }
 function fullLabel(r: Entry, t: Tr) {
+  if (r.team && r.id.startsWith("gpt-")) {
+    return r.name
+      .replace("Adaptive", t("Adaptive", "自适应路由"))
+      .replace("Level only", t("Level only", "仅按难度分配"))
+      .replace("Compact", t("Compact", "精简"));
+  }
   if (r.team && !r.name.includes("→")) return caption(r, t).join(" · ");
   return r.name.replace("Compact", t("Compact", "精简"));
 }
@@ -180,7 +196,12 @@ export function IndexCharts({ releases }: { releases: Series[] }) {
   const url = "/leaderboard?run=" + key + (teams ? "&board=teams" : "");
   const charts: Record<Metric, [string, string]> = {
     score: [t("Accuracy", "正确率"), t("Share of correct final answers", "最终答案完全正确的比例")],
-    mean: [t("Response time", "响应时间"), t("Average seconds per answer", "每次作答的平均耗时")],
+    mean: [
+      t("Response time", "响应时间"),
+      release.openaiDate
+        ? t("Mean seconds · API endpoints vary", "平均耗时（秒）· API 入口不同")
+        : t("Average seconds per answer", "每次作答的平均耗时"),
+    ],
     cost: [t("Cost", "费用"), t("Estimated USD per 1,000 answers", "每千次作答的估算费用（美元）")],
     stable: [
       t("Consistency", "稳定正确率"),

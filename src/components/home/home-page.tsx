@@ -22,8 +22,8 @@ function Updates({ releases }: { releases: Series[] }) {
     [
       "hybrid",
       t(
-        "On Hybrid 120, the fallback model got 9 of 77 retries right.",
-        "Hybrid 120 中，兜底模型重答 77 次，答对了 9 次。",
+        "On Hybrid 120, Qwen3.8-Max got 9 of 77 retries right after GLM-5.2.",
+        "Hybrid 120 中，GLM-5.2 首答未通过质检后，Qwen3.8-Max 重答 77 次，答对 9 次。",
       ),
       "&board=teams#hybrid-routes",
     ],
@@ -52,15 +52,27 @@ function Updates({ releases }: { releases: Series[] }) {
       "&board=teams#vendor-comparison",
     ],
   ];
-  const [key, headline, tail] = news[i];
-  const date = releases.find((x) => x.run === key)!.date;
+  const retests = releases.flatMap((r) => (r.openaiDate ? [r.openaiDate] : []));
+  if (retests.length === 3) {
+    news.unshift([
+      "hybrid",
+      t(
+        "Four OpenAI models and their teams join Graded 120, Route 120 and Hybrid 120.",
+        "OpenAI 四款模型及其组合完成 Graded 120、Route 120 和 Hybrid 120 公开题复测。",
+      ),
+      "",
+      retests.sort()[2],
+    ]);
+  }
+  const [key, headline, tail, publishedAt] = news[i];
+  const date = publishedAt ?? releases.find((x) => x.run === key)!.date;
   return (
     <section aria-label={t("News", "最新动态")} className={s.news}>
       <h2>
         <i />
         {t("News", "动态")}
       </h2>
-      <div key={key} aria-live="polite" className={s.headline}>
+      <div key={key + tail} aria-live="polite" className={s.headline}>
         <time dateTime={date}>
           {new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
             month: "short",

@@ -13,6 +13,8 @@
 
 ## News
 
+**2026-12-20** · [Four OpenAI models and their teams](public/benchmark/openai-120.csv) ran on all three 120-task suites, with [Luna → Sol Hybrid](https://spec-agent-lab.vercel.app/compare?run=hybrid&lang=zh&task=H004&repeat=2&team=luna-hybrid) getting 348 of 360 decisions right (96.67%) on [Hybrid 120](docs/leaderboard.md).
+
 **2026-12-20** · [Replay the same task side by side](https://spec-agent-lab.vercel.app/compare?run=core) to see when a fallback changes the answer and how much time and money it adds.
 
 **2026-12-20** · [Replay ten Qwen turns](https://spec-agent-lab.vercel.app/runs/routing-example) to see why [turn 8](https://spec-agent-lab.vercel.app/runs/routing-example#turn-8) passed review but failed the repetition check, and how much time and cost the retry added.
@@ -89,7 +91,7 @@ SpecAgent Lab maps **102 bilingual tasks** to eight skills. **Core 30** turns th
 
 | Workspace | What to inspect |
 | --- | --- |
-| [Graded 120](https://spec-agent-lab.vercel.app/leaderboard?run=graded) | Browse 120 public orders and inspect all 66 where the four models split. Compare teams with the second model alone on accuracy, elapsed time and token use. [Results and reproduction](docs/leaderboard.md) |
+| [Graded 120](https://spec-agent-lab.vercel.app/leaderboard?run=graded) | Browse 120 public orders and inspect the 103 where the eight single models disagreed. Compare teams with the second model alone on accuracy, elapsed time and token use. [Results and reproduction](docs/leaderboard.md) |
 | [Single models](https://spec-agent-lab.vercel.app/leaderboard) | Compare GPT, GLM, Qwen and DeepSeek by task type and run. Check how often each model answers consistently. [Frontier 32](https://spec-agent-lab.vercel.app/leaderboard?run=frontier) retains the public questions and answers. |
 | [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) | How often does a draft need a second opinion? Select a team to compare it with the second model answering alone. See [results for GLM and Qwen pairings](docs/leaderboard.md). |
 | [Coverage](https://spec-agent-lab.vercel.app/suite) | Trace a skill to the original task, active conditions, acceptance checks and contrast. Search for `holdout-01` to try the laptop example. |
