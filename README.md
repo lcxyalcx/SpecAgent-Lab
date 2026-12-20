@@ -17,6 +17,8 @@
 
 ## News
 
+**2026-12-20** · Graded 120 adds three difficulty levels for [single models](https://spec-agent-lab.vercel.app/leaderboard?run=graded) and [teams](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams), with [Frontier 100](https://spec-agent-lab.vercel.app/leaderboard) remaining a separate hidden test.
+
 **2026-12-20** · Frontier 100 now covers [12 models](https://spec-agent-lab.vercel.app/leaderboard) and [9 teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams), including a [same-vendor and cross-vendor comparison](https://spec-agent-lab.vercel.app/leaderboard?board=teams#vendor-comparison).
 
 ## Can a model revise one decision without losing the rest of the brief?
@@ -29,6 +31,7 @@ SpecAgent Lab maps **102 bilingual tasks** to eight skills. **Core 30** turns th
 
 | Workspace | What to inspect |
 | --- | --- |
+| [Graded 120](https://spec-agent-lab.vercel.app/leaderboard?run=graded) | Browse 120 public orders and inspect all 66 where the four models split. Compare teams with the second model alone on accuracy, elapsed time and token use. [Results and reproduction](docs/leaderboard.md) |
 | [Single models](https://spec-agent-lab.vercel.app/leaderboard) | Compare GPT, GLM, Qwen and DeepSeek by task type and run. Check how often each model answers consistently. [Frontier 32](https://spec-agent-lab.vercel.app/leaderboard?run=frontier) retains the public questions and answers. |
 | [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) | How often does a draft need a second opinion? Select a team to compare it with the second model answering alone. See [results for GLM and Qwen pairings](docs/leaderboard.md). |
 | [Coverage & gold](http://localhost:3000/suite) | Trace a skill to the original task, active conditions, acceptance checks and contrast. Search for `holdout-01` to try the laptop example. |

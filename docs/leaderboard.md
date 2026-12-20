@@ -2,6 +2,65 @@
 
 [简体中文](zh/leaderboard.md) · [Single models](https://spec-agent-lab.vercel.app/leaderboard) · [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) · [Dataset card](../public/benchmark/README.md)
 
+## Graded 120 · Three difficulty levels
+
+December 20, 2026 · [Single models](https://spec-agent-lab.vercel.app/leaderboard?run=graded) · [Teams](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams) · [Protocol frozen before collection](https://github.com/lcxyalcx/SpecAgent-Lab/blob/5f2ed4ea857c5ce5196b14f06ba04bdbdd1cc681/docs/graded-120-protocol.md)
+
+**Single-item selection separates the two smaller models most often. Revised constraints separate the two fallback models most often.** At least one model passed and one failed on 66 of the 120 orders. The same four models split on six of the 100 [Frontier tasks](https://spec-agent-lab.vercel.app/leaderboard). Frontier 100 remains a separate hidden test for top models.
+
+### Which tasks separate the models?
+
+For this diagnostic alone, a model passes if it answers correctly at least twice in three runs. The first-model comparison uses GLM-4.5-AirX and Qwen3.8-Flash, and the fallback comparison uses GLM-5.2 and Qwen3.8-Max. All four answered independently. The two pair counts can overlap. The banks contain different tasks, so disagreement rates describe the tasks under these configurations.
+
+| Tasks | Any split | First models split | Fallback models split | All missed | All passed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [L1 Single item](https://spec-agent-lab.vercel.app/leaderboard?run=graded&level=L1) | 32/40 | 14 | 6 | 4 | 4 |
+| [L2 Revised constraints](https://spec-agent-lab.vercel.app/leaderboard?run=graded&level=L2) | 23/40 | 5 | 16 | 16 | 1 |
+| [L3 Bundles](https://spec-agent-lab.vercel.app/leaderboard?run=graded&level=L3) | 11/40 | 0 | 11 | 26 | 3 |
+| Graded 120 | 66/120 | 19 | 33 | 46 | 8 |
+| Frontier 100 | 6/100 | 0 | 6 | 90 | 4 |
+
+In Chinese order G009, the deadline moves from five days to eight while the budget stays at CNY 108. The previous choice A3-B3 costs CNY 93. The new pair A2-B3 ships from one store and arrives in six days for CNY 79, including a single shipping charge. GLM-5.2 got it right twice. The other three singles missed all three times. Select **Browse tasks** to review the catalog, request history, earlier and final answers and recorded hits.
+
+### Scores
+
+Each entry answered all 120 tasks three times. Singles and teams rank separately by accuracy across all 360 decisions. Each level contributes one third. Mean time is in milliseconds. Mean tokens include input and output per decision. Four tasks in each level have no solution. Always returning `NONE` scores 10%. The best constant ID selected in hindsight scores 20% in each level.
+
+| Rank | Entry | L1 | L2 | L3 | Overall | 95% interval (%) | Mean time | Tokens | Fallback |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | GLM-5.2 | 76.67% | 38.33% | 29.17% | 48.06% | 41.39–55.00 | 1030.58 | 259.84 | — |
+| 2 | Qwen3.8-Max | 84.17% | 43.33% | 12.50% | 46.67% | 39.72–53.61 | 862.63 | 282.31 | — |
+| 3 | GLM-4.5-AirX | 43.33% | 16.67% | 10.00% | 23.33% | 17.22–29.72 | 376.12 | 263.99 | — |
+| 4 | Qwen3.8-Flash | 19.17% | 5.83% | 10.00% | 11.67% | 6.94–16.94 | 1633.04 | 400.65 | — |
+| 1 | Qwen3.8-Flash → Qwen3.8-Max | 85.00% | 42.50% | 13.33% | 46.94% | 40.00–53.89 | 2251.83 | 642.14 | 92.78% |
+| 2 | Qwen3.8-Flash → GLM-5.2 | 80.00% | 31.67% | 25.83% | 45.83% | 39.44–52.22 | 2480.71 | 634.39 | 95.00% |
+| 3 | GLM-4.5-AirX → GLM-5.2 | 59.17% | 44.17% | 23.33% | 42.22% | 35.28–49.17 | 1077.85 | 437.38 | 64.72% |
+| 4 | GLM-4.5-AirX → Qwen3.8-Max | 55.00% | 46.67% | 13.33% | 38.33% | 31.39–45.56 | 906.77 | 438.69 | 60.83% |
+
+Qwen3.8-Max led L1 and L2. GLM-5.2 led L3 at 29.17%, with 27 exact matches out of 108 feasible decisions. Qwen3.8-Max got three. Both smaller models scored 10% in L3, limiting separation for that pair. The two overall leaders differed by five correct answers.
+
+### What does a first model add?
+
+Differences below subtract the second model alone from the team. A higher number means the team used more or scored higher. The check accepts complete selections that exist and meet the hard constraints. Otherwise, including on `NONE`, the second model answers independently. Both calls count toward time and usage.
+
+| Team | Accuracy gap (pp) | Paired 95% interval | Time gap (ms) | Token gap |
+|---|---:|---:|---:|---:|
+| Qwen3.8-Flash → Qwen3.8-Max | +0.28 | [-2.22, +2.78] | +1389.20 | +359.83 |
+| Qwen3.8-Flash → GLM-5.2 | -2.22 | [-7.22, +2.50] | +1450.13 | +374.55 |
+| GLM-4.5-AirX → GLM-5.2 | -5.83 | [-12.22, +0.28] | +47.26 | +177.54 |
+| GLM-4.5-AirX → Qwen3.8-Max | -8.33 | [-14.17, -2.78] | +44.14 | +156.38 |
+
+All four teams increased mean time and token use overall. On L1 alone, AirX → GLM-5.2 saved 411 ms on average but lost 17.50 percentage points of accuracy. The check accepted 312 of 1,440 drafts. **151 met the constraints but missed the optimum**, including 55 that matched the previous answer. This is where the current check lets errors through.
+
+In the [vendor comparison](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams#graded-vendors), each side had two equally weighted pairings and 720 decisions. Same-vendor teams scored 44.58% and cross-vendor teams scored 42.08%. The gap was −2.50 points, with a paired 95% interval of [−5.69, 0.69]. The lead remains uncertain.
+
+### Checks and reproduction
+
+- Three independent pilot batches informed the number of options and input format. Pilot scores stay outside the ranking. Each level contains 20 Chinese and 20 English orders with distinct catalogs. Each call replays all requirements in order and scores the final choice. A second solver reconstructed all 240 answers before and after the last edit from the actual inputs. The answer always changed.
+- The Paratera endpoint was asked for direct answers and a 1,536-token output limit. The 2,880 decisions used 4,008 calls including 1,128 fallbacks and 1,209,376 tokens. Seven truncated final answers counted as misses. Unverified unit prices preclude claims about monetary savings. Elapsed time includes network and queue time.
+- The 20,000 paired bootstrap samples resample whole tasks within each level and language, keeping all configurations and repeats together. The pointwise 95% intervals are unadjusted. A gap interval spanning zero does not establish equivalent quality. Language subsets use different tasks.
+- [Tasks and references](../public/benchmark/graded-tasks.json) · [Recorded calls](../public/benchmark/graded-observations.json) · [Hits by task](../public/benchmark/graded-items.json) · [Summary](../public/benchmark/graded.json). Run `corepack pnpm suite:graded-export` and `corepack pnpm suite:graded-report` to regenerate tasks, rescore decisions and reproduce the comparisons offline.
+
 ## Frontier 100 · Same-vendor and cross-vendor teams
 
 December 20, 2026 · [12 individual models](https://spec-agent-lab.vercel.app/leaderboard) · [9 teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) · [Pairing comparison](https://spec-agent-lab.vercel.app/leaderboard?board=teams#vendor-comparison)

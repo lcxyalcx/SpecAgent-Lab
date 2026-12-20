@@ -2,6 +2,18 @@
 
 [简体中文](README.zh-CN.md) · [Project home](../../README.md) · [Recorded comparison](../../docs/core-30.md)
 
+## Graded 120 · Public tasks
+
+[Singles](https://spec-agent-lab.vercel.app/leaderboard?run=graded) · [Teams](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams) · [Protocol](../../docs/graded-120-protocol.md) · [Results](../../docs/leaderboard.md)
+
+Each level has 40 distinct shopping orders, half in Chinese and half in English, including four infeasible orders. L1 restates the final filters for a choice of five. L2 tracks changes to six requests with shipping across eight options. L3 adds two-item bundles with shared shipping across eight requests. The last edit always changes the correct choice. These tasks are public, so future runs need to disclose possible exposure.
+
+- [Tasks](graded-tasks.json) include the catalog, rules before and after the change, both references, display turns (`messages`) and exact submitted messages (`input`). Only `input` goes to the endpoint.
+- [Observations](graded-observations.json) contain one or two calls per decision. Only trimmed ID-shaped replies or `NONE` are retained. A null represents a format failure. Time is in milliseconds and includes both calls on fallback. No unverified prices are imputed.
+- [Per-task hits](graded-items.json) count correct decisions out of three per entry. A split means at least one single model passed twice or more and another passed once or less. [Summary](graded.json) ranks all recorded decisions and includes paired team comparisons.
+
+Run `corepack pnpm suite:graded-export` then `corepack pnpm suite:graded-report` to regenerate the tasks and rescore the recordings offline. A fresh paid collection requires a clean checkout with no local journal and a Paratera key. Run `corepack pnpm suite:graded` and then `corepack pnpm suite:graded-report --from-journal` in that separate checkout. The latter replaces the exported recordings and scores there. Do not mix runs with different parameters.
+
 ## Frontier 100 · Hidden tasks
 
 The [single-model](https://spec-agent-lab.vercel.app/leaderboard) and [team](https://spec-agent-lab.vercel.app/leaderboard?board=teams) boards combine 50 Chinese and 50 English orders. Each order appears in one language. The final change always alters the correct answer. The model reads all ten user turns in one request and returns a single final code or `NONE` if no kit qualifies.

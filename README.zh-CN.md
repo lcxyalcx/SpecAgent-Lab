@@ -17,6 +17,8 @@
 
 ## News
 
+**2026-12-20** · Graded 120 上线，按三档难度对比[单模型](https://spec-agent-lab.vercel.app/leaderboard?run=graded)和[模型组合](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams)，[Frontier 100](https://spec-agent-lab.vercel.app/leaderboard) 保留为头部模型的独立隐藏测试。
+
 **2026-12-20** · Frontier 100 已复测 [12 个单模型](https://spec-agent-lab.vercel.app/leaderboard)和 [9 个模型组合](https://spec-agent-lab.vercel.app/leaderboard?board=teams)，新增[同厂商与跨厂商对照](https://spec-agent-lab.vercel.app/leaderboard?board=teams#vendor-comparison)。
 
 ## 用户只改了一个条件，模型能选对另一款商品吗？
@@ -29,6 +31,7 @@ SpecAgent Lab 用八项能力标记 **102 道双语任务**。其中 **30 道核
 
 | 评测中心 | 可以验证什么 |
 | --- | --- |
+| [Graded 120 分级评测](https://spec-agent-lab.vercel.app/leaderboard?run=graded) | 浏览 120 道公开题和 66 道分歧题，查看每个模型答对了几次。组合榜按档比较首答带来的正确率、耗时与用量变化。[实测报告与复算](docs/zh/leaderboard.md) |
 | [单模型榜](https://spec-agent-lab.vercel.app/leaderboard) | 比较 GPT、GLM、Qwen 和 DeepSeek 的正确率。按题型或复测轮次查看分差，也可回到 [Frontier 32](https://spec-agent-lab.vercel.app/leaderboard?run=frontier) 核对公开题和答案。 |
 | [模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?board=teams) | 首答通过检查后能省多少次调用？点击组合名与兜底模型单独作答的结果对比，或查看 GLM 和 Qwen 交叉搭配的[实测报告](docs/zh/leaderboard.md)。 |
 | [覆盖与金标](http://localhost:3000/suite) | 从能力定位题目，核对生效条件、可接受答案和最小对照。搜索 `holdout-01` 即可查看上面的笔记本案例。 |
