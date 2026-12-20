@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { messages, type Item, type Rules, type Task } from "./tasks";
+import { messages, prompt, type Item, type Rules, type Task } from "./tasks";
 
 // This verifier reads the exact input to the model. It never calls the generator's
 // scoring or routing functions, including when it reconstructs the earlier answer.
@@ -40,10 +40,28 @@ function best(selections: Item[][], fees: Record<string, number>, limits: Rules)
   return { count, winner: feasible.map((x) => x.id).sort()[0] ?? "NONE" };
 }
 
-export function solve(prompt: Prompt): Omit<Task, "id"> {
-  const [system, ...requests] = prompt;
-  assert.equal(system.role, "system");
-  const [intro, choice, shipping, format, columns, ...catalog] = system.content.split("\n");
+export function solve(wire: Prompt, displayed?: Prompt): Omit<Task, "id"> {
+  // Split the actual transcript on numbered turns. Reconstruct the UI version
+  // independently to catch missing, reordered or changed lines on either side.
+  assert.deepEqual(
+    wire.map((m) => m.role),
+    ["system", "user"],
+  );
+  const [table, ...requests] = wire[1].content.split(/\n(?=\d+\. )/);
+  if (displayed) {
+    assert.deepEqual(
+      displayed,
+      [
+        { role: "system", content: wire[0].content + "\n" + table },
+        ...requests.map((content) => ({ role: "user", content })),
+      ],
+      "Mismatch between displayed turns and submitted transcript",
+    );
+  }
+  const instructions = wire[0].content.split("\n");
+  assert.equal(instructions.length, 4);
+  const [intro, choice, shipping, format] = instructions;
+  const [columns, ...catalog] = table.split("\n");
   const zh = intro === "按顺序处理要求，后续修改只覆盖提到的条件。";
   if (!zh)
     assert.equal(
@@ -87,8 +105,14 @@ export function solve(prompt: Prompt): Omit<Task, "id"> {
     fees[store] = Number(fee);
     assert.ok(level === "L1" ? fees[store] === 0 : fees[store] > 0);
   }
+  const itemPattern =
+    level === "L1"
+      ? zh
+        ? /^(A[1-5])\|店铺 ([WXYZ])\|价格 (\d+)\|天数 (\d+)\|容量 (\d+)$/
+        : /^(A[1-5])\|store ([WXYZ])\|price (\d+)\|days (\d+)\|capacity (\d+)$/
+      : /^([AB][1-8])\|([WXYZ])\|(\d+)\|(\d+)\|(\d+)$/;
   const items = catalog.map((row) => {
-    const parsed = /^([AB][1-8])\|([WXYZ])\|(\d+)\|(\d+)\|(\d+)$/.exec(row);
+    const parsed = itemPattern.exec(row);
     assert.ok(parsed, row);
     const [, id, store, price, days, capacity] = parsed;
     return { id, store, price: +price, days: +days, capacity: +capacity };
@@ -107,16 +131,15 @@ export function solve(prompt: Prompt): Omit<Task, "id"> {
   assert.equal(items.length, groups.length * width);
 
   const after: Rules = { budget: 9999, days: 9999, banned: "", capacity: 0, priority: "cost" };
-  function apply(index: number): Field {
-    const line = requests[index];
-    assert.equal(line.role, "user");
+  const turns = requests.map((line, index) => {
     const start = index + 1 + ". ";
-    assert.ok(line.content.startsWith(start));
-    const [text, ...tail] = line.content.slice(start.length).split("\n");
-    const reminder = zh
-      ? "综合仍有效的全部要求，只回复最优编号或 NONE。"
-      : "Using all current requirements, return only the best ID or NONE.";
-    assert.deepEqual(tail, index === fields.length ? [reminder] : []);
+    assert.ok(line.startsWith(start));
+    const [text, ...tail] = line.slice(start.length).split("\n");
+    if (index < fields.length) assert.equal(tail.length, 0);
+    return { text, tail };
+  });
+  function apply(index: number): Field {
+    const { text } = turns[index];
     const numeric = {
       budget: zh ? /^总价不超过 (\d+)$/ : /^Total cost at most (\d+)$/,
       days: zh ? /^最迟到货天数为 (\d+)$/ : /^Delivery within this many days \(inclusive\): (\d+)$/,
@@ -149,6 +172,20 @@ export function solve(prompt: Prompt): Omit<Task, "id"> {
   const before = { ...after };
   const change = apply(fields.length);
   assert.ok(fields.includes(change));
+  const final = turns[fields.length];
+  const reminder = zh
+    ? "综合仍有效的全部要求，只回复最优编号或 NONE。"
+    : "Using all current requirements, return only the best ID or NONE.";
+  if (level === "L1") {
+    // The recap is redundant. Check it against the last applicable turn for
+    // each condition without using it to resolve the constraints.
+    const capacity = change === "capacity" ? final.text : turns[1].text;
+    const priority = change === "priority" ? final.text : turns[0].text;
+    const recap = (zh ? "当前要求为 " : "Current filters: ") + capacity + " / " + priority;
+    assert.deepEqual(final.tail, [recap, reminder], "L1 recap contradicts the latest requests");
+  } else {
+    assert.deepEqual(final.tail, [reminder]);
+  }
   const { winner: previous } = best(selections, fees, before);
   const { winner: answer, count } = best(selections, fees, after);
   assert.notEqual(previous, "NONE", "No feasible option before last turn");
@@ -164,7 +201,7 @@ export function verify(tasks: readonly Task[]): void {
   for (const task of tasks) {
     assert.ok(task.id.trim() && !ids.has(task.id), "Missing or duplicate task ID");
     ids.add(task.id);
-    const parsed = solve(messages(task));
+    const parsed = solve(prompt(task), messages(task));
     for (const k of Object.keys(parsed) as (keyof typeof parsed)[]) {
       assert.deepEqual(task[k], parsed[k], task.id + " " + k);
     }
