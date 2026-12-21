@@ -3,64 +3,64 @@
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong>
   &nbsp; / &nbsp;
-  <a href="https://spec-agent-lab.vercel.app/#index">模型表现</a> ·
-  <a href="https://spec-agent-lab.vercel.app/#dataset">任务库</a> ·
-  <a href="https://spec-agent-lab.vercel.app/#method">评测方法</a> ·
+  <a href="https://www.specbench.tech/#index">模型表现</a> ·
+  <a href="https://www.specbench.tech/#dataset">任务库</a> ·
+  <a href="https://www.specbench.tech/#method">评测方法</a> ·
   <a href="#quick-start">快速上手</a>
 </p>
 
-[![SpecAgent Lab 首页，比较模型的正确率、响应时间和费用](docs/zh-home.png)](https://spec-agent-lab.vercel.app/#index)
+[![SpecAgent Lab 首页，比较模型的正确率、响应时间和费用](docs/zh-home.png)](https://www.specbench.tech/#index)
 
 ## News
 
-**2026-12-20** · [4 款 OpenAI 模型及其组合](public/benchmark/openai-120.csv)已完成三套各 120 题的公开评测，[Luna → Sol 混合路由](https://spec-agent-lab.vercel.app/compare?run=hybrid&lang=zh&task=H004&repeat=2&team=luna-hybrid)在 [Hybrid 120](docs/zh/leaderboard.md) 的 360 次作答中答对 348 次（96.67%）。
+**2026-12-20** · [4 款 OpenAI 模型及其组合](public/benchmark/openai-120.csv)已完成三套各 120 题的公开评测，[Luna → Sol 混合路由](https://www.specbench.tech/compare?run=hybrid&lang=zh&task=H004&repeat=2&team=luna-hybrid)在 [Hybrid 120](docs/zh/leaderboard.md) 的 360 次作答中答对 348 次（96.67%）。
 
-**2026-12-20** · [并排回放同一道题](https://spec-agent-lab.vercel.app/compare?run=core)，逐轮查看兜底是否纠正了首答，以及重答增加的耗时和费用。
+**2026-12-20** · [并排回放同一道题](https://www.specbench.tech/compare?run=core)，逐轮查看兜底是否纠正了首答，以及重答增加的耗时和费用。
 
-**2026-12-20** · [回放 Qwen 的 10 轮对话](https://spec-agent-lab.vercel.app/runs/routing-example)，查看[第 8 轮](https://spec-agent-lab.vercel.app/runs/routing-example#turn-8)的草稿通过复核后为什么仍因重复被拦下，以及大模型重答的耗时和成本。
+**2026-12-20** · [回放 Qwen 的 10 轮对话](https://www.specbench.tech/runs/routing-example)，查看[第 8 轮](https://www.specbench.tech/runs/routing-example#turn-8)的草稿通过复核后为什么仍因重复被拦下，以及大模型重答的耗时和成本。
 
-**2026-12-20** · 在[评测中心](https://spec-agent-lab.vercel.app/suite)查看各题集的能力覆盖率，在[试用台](https://spec-agent-lab.vercel.app/playground)试答，再用[批量测试](https://spec-agent-lab.vercel.app/benchmark)和[评测结果](https://spec-agent-lab.vercel.app/dashboard)逐题对比得分、耗时和费用。
+**2026-12-20** · 在[评测中心](https://www.specbench.tech/suite)查看各题集的能力覆盖率，在[试用台](https://www.specbench.tech/playground)试答，再用[批量测试](https://www.specbench.tech/benchmark)和[评测结果](https://www.specbench.tech/dashboard)逐题对比得分、耗时和费用。
 
 <details>
 <summary>查看同题回放、运行详情、试用台和评测结果示例</summary>
 
-[![Core 30 单模型和模型组合的同题回放](docs/zh-paired-replay.png)](https://spec-agent-lab.vercel.app/compare?run=core&lang=zh&task=holdout-03#turn-10)
+[![Core 30 单模型和模型组合的同题回放](docs/zh-paired-replay.png)](https://www.specbench.tech/compare?run=core&lang=zh&task=holdout-03#turn-10)
 
-从榜单、评测结果或运行详情进入同题回放。[Core 30](https://spec-agent-lab.vercel.app/compare?run=core) 可以逐轮查看十次选择。[Hybrid 120](https://spec-agent-lab.vercel.app/compare?run=hybrid&lang=zh&task=H004&repeat=2) 每次只要求模型给出最后的选择，可切换查看三次独立作答。橙色标出了已计入总耗时和总费用的兜底部分。Qwen 盲评为整段对话打分。Frontier 100 不公开题面和回答。
+从榜单、评测结果或运行详情进入同题回放。[Core 30](https://www.specbench.tech/compare?run=core) 可以逐轮查看十次选择。[Hybrid 120](https://www.specbench.tech/compare?run=hybrid&lang=zh&task=H004&repeat=2) 每次只要求模型给出最后的选择，可切换查看三次独立作答。橙色标出了已计入总耗时和总费用的兜底部分。Qwen 盲评为整段对话打分。Frontier 100 不公开题面和回答。
 
-[![逐轮路由、耗时和成本单位，第 8 轮因回复重复触发大模型重答](docs/zh-run-details.png)](https://spec-agent-lab.vercel.app/runs/routing-example)
+[![逐轮路由、耗时和成本单位，第 8 轮因回复重复触发大模型重答](docs/zh-run-details.png)](https://www.specbench.tech/runs/routing-example)
 
 这次本地实测按[原报告](docs/zh/quality-routing.md)的权重折算成本。第 8 轮合计 1,729 毫秒、2,564 个成本单位，其中重答占 848 毫秒、1,285 个单位。本次记录未单独统计质检耗时。
 
-[![试用台，可切换直接回答和起草与复核](docs/zh-playground.png)](https://spec-agent-lab.vercel.app/playground)
+[![试用台，可切换直接回答和起草与复核](docs/zh-playground.png)](https://www.specbench.tech/playground)
 
-[![Lab Sim 示例，逐题比较两组得分并查看草稿处理分布](docs/zh-results.png)](https://spec-agent-lab.vercel.app/dashboard)
+[![Lab Sim 示例，逐题比较两组得分并查看草稿处理分布](docs/zh-results.png)](https://www.specbench.tech/dashboard)
 
 </details>
 
-**2026-12-20** · [单模型榜](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid)和[模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams)分别展示正确率、耗时与费用，展开[全部指标](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams&columns=all)可查看各档正确率和 95% 置信区间。
+**2026-12-20** · [单模型榜](https://www.specbench.tech/leaderboard?run=hybrid)和[模型组合榜](https://www.specbench.tech/leaderboard?run=hybrid&board=teams)分别展示正确率、耗时与费用，展开[全部指标](https://www.specbench.tech/leaderboard?run=hybrid&board=teams&columns=all)可查看各档正确率和 95% 置信区间。
 
 <details>
 <summary>预览榜单和工作台</summary>
 
-[![Hybrid 120 单模型榜](docs/zh-single-board.png)](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid)
+[![Hybrid 120 单模型榜](docs/zh-single-board.png)](https://www.specbench.tech/leaderboard?run=hybrid)
 
-[![Hybrid 120 模型组合榜，含兜底率](docs/zh-team-board.png)](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams)
+[![Hybrid 120 模型组合榜，含兜底率](docs/zh-team-board.png)](https://www.specbench.tech/leaderboard?run=hybrid&board=teams)
 
-[![示例报告，可切换逐轮与累计通过率](docs/zh-workspace.png)](https://spec-agent-lab.vercel.app/#overview)
+[![示例报告，可切换逐轮与累计通过率](docs/zh-workspace.png)](https://www.specbench.tech/#overview)
 
 </details>
 
 <details>
 <summary>往期更新</summary>
 
-**2026-12-20** · [Hybrid 120](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid) 用 120 道新题对比单模型和[按难度分配、混合路由和自适应路由](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-comparison)，[报告](docs/zh/leaderboard.md)单列 L3 复核耗时和兜底开销。
+**2026-12-20** · [Hybrid 120](https://www.specbench.tech/leaderboard?run=hybrid) 用 120 道新题对比单模型和[按难度分配、混合路由和自适应路由](https://www.specbench.tech/leaderboard?run=hybrid&board=teams#hybrid-comparison)，[报告](docs/zh/leaderboard.md)单列 L3 复核耗时和兜底开销。
 
-**2026-12-20** · [Route 120](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) 用 120 道新题对比单模型和[新旧路由](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams#adaptive-comparison)，[耗时与费用](docs/zh/leaderboard.md)均包含未采纳的首答和兜底调用。
+**2026-12-20** · [Route 120](https://www.specbench.tech/leaderboard?run=adaptive) 用 120 道新题对比单模型和[新旧路由](https://www.specbench.tech/leaderboard?run=adaptive&board=teams#adaptive-comparison)，[耗时与费用](docs/zh/leaderboard.md)均包含未采纳的首答和兜底调用。
 
-**2026-12-20** · Graded 120 上线，按三档难度对比[单模型](https://spec-agent-lab.vercel.app/leaderboard?run=graded)和[模型组合](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams)，[Frontier 100](https://spec-agent-lab.vercel.app/leaderboard) 保留为头部模型的独立隐藏测试。
+**2026-12-20** · Graded 120 上线，按三档难度对比[单模型](https://www.specbench.tech/leaderboard?run=graded)和[模型组合](https://www.specbench.tech/leaderboard?run=graded&board=teams)，[Frontier 100](https://www.specbench.tech/leaderboard) 保留为头部模型的独立隐藏测试。
 
-**2026-12-20** · Frontier 100 已复测 [12 个单模型](https://spec-agent-lab.vercel.app/leaderboard)和 [9 个模型组合](https://spec-agent-lab.vercel.app/leaderboard?board=teams)，新增[同厂商与跨厂商对照](https://spec-agent-lab.vercel.app/leaderboard?board=teams#vendor-comparison)。
+**2026-12-20** · Frontier 100 已复测 [12 个单模型](https://www.specbench.tech/leaderboard)和 [9 个模型组合](https://www.specbench.tech/leaderboard?board=teams)，新增[同厂商与跨厂商对照](https://www.specbench.tech/leaderboard?board=teams#vendor-comparison)。
 
 </details>
 
@@ -87,18 +87,18 @@
 
 SpecAgent Lab 用八项能力标记 **102 道双语任务**。其中 **30 道核心题**来自已公开的购物留出集，每题有十轮参考答案和一道只改一个条件的对照题。大小模型看到相同的用户历史和商品目录，每个选择都能逐条核验。
 
-[![点击能力覆盖矩阵中的单元格，查看对应题目与验收点](docs/zh-coverage.png)](https://spec-agent-lab.vercel.app/suite)
+[![点击能力覆盖矩阵中的单元格，查看对应题目与验收点](docs/zh-coverage.png)](https://www.specbench.tech/suite)
 
 | 评测中心 | 可以验证什么 |
 | --- | --- |
-| [Graded 120 分级评测](https://spec-agent-lab.vercel.app/leaderboard?run=graded) | 120 道公开题中，有 103 道题出现单模型分歧，即八款模型中有的通过、有的未通过。可查看各模型每题答对几次，并按难度比较组合与兜底模型单独作答的正确率、耗时和用量。[实测报告与复算](docs/zh/leaderboard.md) |
-| [单模型榜](https://spec-agent-lab.vercel.app/leaderboard) | 比较 GPT、GLM、Qwen 和 DeepSeek 的正确率。按题型或复测轮次查看分差，也可回到 [Frontier 32](https://spec-agent-lab.vercel.app/leaderboard?run=frontier) 核对公开题和答案。 |
-| [模型组合榜](https://spec-agent-lab.vercel.app/leaderboard?board=teams) | 首答通过检查后能省多少次调用？点击组合名与兜底模型单独作答的结果对比，或查看 GLM 和 Qwen 交叉搭配的[实测报告](docs/zh/leaderboard.md)。 |
-| [能力覆盖](https://spec-agent-lab.vercel.app/suite) | 按能力查找题目，核对当前条件、可接受的答案和对照题。搜索 `holdout-01` 即可查看上面的笔记本案例。 |
-| [模型对比](https://spec-agent-lab.vercel.app/suite?view=profiles) | 查看 Qwen3 0.6B 和 4B 的实际回答和各项要求的通过率，结合配对置信区间比较质量、延迟和成本。 |
-| [错误分析](https://spec-agent-lab.vercel.app/suite?view=failures) | 按错误类型与条件变化聚类，核对前后两轮证据，导出失败编号重跑。 |
-| [人工盲评](https://spec-agent-lab.vercel.app/suite?view=judge) | 独立完成人工盲评，交换标注，查看分歧样本、混淆矩阵和 Cohen’s κ。 |
-| [上线检查](https://spec-agent-lab.vercel.app/suite?view=release) | 对比两个模型或导入其他版本，查看修复、退化和试点条件。 |
+| [Graded 120 分级评测](https://www.specbench.tech/leaderboard?run=graded) | 120 道公开题中，有 103 道题出现单模型分歧，即八款模型中有的通过、有的未通过。可查看各模型每题答对几次，并按难度比较组合与兜底模型单独作答的正确率、耗时和用量。[实测报告与复算](docs/zh/leaderboard.md) |
+| [单模型榜](https://www.specbench.tech/leaderboard) | 比较 GPT、GLM、Qwen 和 DeepSeek 的正确率。按题型或复测轮次查看分差，也可回到 [Frontier 32](https://www.specbench.tech/leaderboard?run=frontier) 核对公开题和答案。 |
+| [模型组合榜](https://www.specbench.tech/leaderboard?board=teams) | 首答通过检查后能省多少次调用？点击组合名与兜底模型单独作答的结果对比，或查看 GLM 和 Qwen 交叉搭配的[实测报告](docs/zh/leaderboard.md)。 |
+| [能力覆盖](https://www.specbench.tech/suite) | 按能力查找题目，核对当前条件、可接受的答案和对照题。搜索 `holdout-01` 即可查看上面的笔记本案例。 |
+| [模型对比](https://www.specbench.tech/suite?view=profiles) | 查看 Qwen3 0.6B 和 4B 的实际回答和各项要求的通过率，结合配对置信区间比较质量、延迟和成本。 |
+| [错误分析](https://www.specbench.tech/suite?view=failures) | 按错误类型与条件变化聚类，核对前后两轮证据，导出失败编号重跑。 |
+| [人工盲评](https://www.specbench.tech/suite?view=judge) | 独立完成人工盲评，交换标注，查看分歧样本、混淆矩阵和 Cohen’s κ。 |
+| [上线检查](https://www.specbench.tech/suite?view=release) | 对比两个模型或导入其他版本，查看修复、退化和试点条件。 |
 
 **榜单中的两种输入方式有什么区别？** 在 Graded 120、Route 120 和 Hybrid 120 中，模型每次只需做出最后的选择。「逐轮要求」把商品表和历次要求一起发给模型，保留每次修改。「最终条件」由程序先合并修改、整理商品表，L2 题还会提前算好含运费的总价。混合路由只在 L2 使用最终条件，L1 和 L3 保留逐轮要求。
 
@@ -149,7 +149,7 @@ corepack pnpm suite --locale zh --export .specagent-lab/core
 
 打开[日本亲子行程](http://localhost:3000/benchmark?task=travel-japan-family-rail)，在右上角切换到「中文」。选中「单代理」和「草稿加校验」，点击「开始批量测试」。
 
-[![默认任务包的难度分布和预计运行轮次](docs/zh-batch-setup.png)](https://spec-agent-lab.vercel.app/benchmark)
+[![默认任务包的难度分布和预计运行轮次](docs/zh-batch-setup.png)](https://www.specbench.tech/benchmark)
 
 勾选「保存运行记录」，完成后选择「查看批次报告」。在[评测结果](http://localhost:3000/dashboard)点击柱形固定一道题，切换得分、耗时、预估费用和 Tokens。点选环图中的某一类，查看对应轮次。筛出得分下降或耗时增加的题目后，可直接复测。
 

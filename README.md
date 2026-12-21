@@ -3,64 +3,64 @@
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
   &nbsp; / &nbsp;
-  <a href="https://spec-agent-lab.vercel.app/#index">Model index</a> ·
-  <a href="https://spec-agent-lab.vercel.app/#dataset">Task library</a> ·
-  <a href="https://spec-agent-lab.vercel.app/#method">Methodology</a> ·
+  <a href="https://www.specbench.tech/#index">Model index</a> ·
+  <a href="https://www.specbench.tech/#dataset">Task library</a> ·
+  <a href="https://www.specbench.tech/#method">Methodology</a> ·
   <a href="#quick-start">Quick start</a>
 </p>
 
-[![SpecAgent Lab compares accuracy, response time and cost across models](docs/home.png)](https://spec-agent-lab.vercel.app/#index)
+[![SpecAgent Lab compares accuracy, response time and cost across models](docs/home.png)](https://www.specbench.tech/#index)
 
 ## News
 
-**2026-12-20** · [Four OpenAI models and their teams](public/benchmark/openai-120.csv) ran on all three 120-task suites, with [Luna → Sol Hybrid](https://spec-agent-lab.vercel.app/compare?run=hybrid&lang=zh&task=H004&repeat=2&team=luna-hybrid) getting 348 of 360 decisions right (96.67%) on [Hybrid 120](docs/leaderboard.md).
+**2026-12-20** · [Four OpenAI models and their teams](public/benchmark/openai-120.csv) ran on all three 120-task suites, with [Luna → Sol Hybrid](https://www.specbench.tech/compare?run=hybrid&lang=zh&task=H004&repeat=2&team=luna-hybrid) getting 348 of 360 decisions right (96.67%) on [Hybrid 120](docs/leaderboard.md).
 
-**2026-12-20** · [Replay the same task side by side](https://spec-agent-lab.vercel.app/compare?run=core) to see when a fallback changes the answer and how much time and money it adds.
+**2026-12-20** · [Replay the same task side by side](https://www.specbench.tech/compare?run=core) to see when a fallback changes the answer and how much time and money it adds.
 
-**2026-12-20** · [Replay ten Qwen turns](https://spec-agent-lab.vercel.app/runs/routing-example) to see why [turn 8](https://spec-agent-lab.vercel.app/runs/routing-example#turn-8) passed review but failed the repetition check, and how much time and cost the retry added.
+**2026-12-20** · [Replay ten Qwen turns](https://www.specbench.tech/runs/routing-example) to see why [turn 8](https://www.specbench.tech/runs/routing-example#turn-8) passed review but failed the repetition check, and how much time and cost the retry added.
 
-**2026-12-20** · Explore [skill coverage](https://spec-agent-lab.vercel.app/suite), try a question in the [Playground](https://spec-agent-lab.vercel.app/playground), then [run a batch](https://spec-agent-lab.vercel.app/benchmark) and [compare scores, latency and cost by task](https://spec-agent-lab.vercel.app/dashboard).
+**2026-12-20** · Explore [skill coverage](https://www.specbench.tech/suite), try a question in the [Playground](https://www.specbench.tech/playground), then [run a batch](https://www.specbench.tech/benchmark) and [compare scores, latency and cost by task](https://www.specbench.tech/dashboard).
 
 <details>
 <summary>Preview paired replay, run details, the playground and results</summary>
 
-[![Core 30 single model and team compared at the same turn](docs/paired-replay.png)](https://spec-agent-lab.vercel.app/compare?run=core&lang=en&task=holdout-16#turn-6)
+[![Core 30 single model and team compared at the same turn](docs/paired-replay.png)](https://www.specbench.tech/compare?run=core&lang=en&task=holdout-16#turn-6)
 
-Use the comparison icon on either leaderboard, a matched task in Results, or the current turn in Run details. [Core 30](https://spec-agent-lab.vercel.app/compare?run=core) covers ten turns. [Hybrid 120](https://spec-agent-lab.vercel.app/compare?run=hybrid&lang=zh&task=H004&repeat=2) records the final decision for each trial. Orange segments show the retry already included in the total. Qwen blind scores cover the whole conversation. Frontier 100 keeps prompts and answers private.
+Use the comparison icon on either leaderboard, a matched task in Results, or the current turn in Run details. [Core 30](https://www.specbench.tech/compare?run=core) covers ten turns. [Hybrid 120](https://www.specbench.tech/compare?run=hybrid&lang=zh&task=H004&repeat=2) records the final decision for each trial. Orange segments show the retry already included in the total. Qwen blind scores cover the whole conversation. Frontier 100 keeps prompts and answers private.
 
-[![Per-turn routing, time and cost units with a large-model retry on turn 8](docs/run-details.png)](https://spec-agent-lab.vercel.app/runs/routing-example)
+[![Per-turn routing, time and cost units with a large-model retry on turn 8](docs/run-details.png)](https://www.specbench.tech/runs/routing-example)
 
 This local run uses the [original report’s token weights](docs/zh/quality-routing.md). Turn 8 took 1,729 ms and 2,564 cost units, including 848 ms and 1,285 units for the retry. The check was not timed separately.
 
-[![Playground with a sample laptop question](docs/playground.png)](https://spec-agent-lab.vercel.app/playground)
+[![Playground with a sample laptop question](docs/playground.png)](https://www.specbench.tech/playground)
 
-[![Lab Sim sample showing paired scores and draft decisions](docs/results.png)](https://spec-agent-lab.vercel.app/dashboard)
+[![Lab Sim sample showing paired scores and draft decisions](docs/results.png)](https://www.specbench.tech/dashboard)
 
 </details>
 
-**2026-12-20** · [Single models](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid) and [model teams](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams) now show accuracy, time and cost together. [All metrics](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams&columns=all) adds difficulty splits and 95% intervals.
+**2026-12-20** · [Single models](https://www.specbench.tech/leaderboard?run=hybrid) and [model teams](https://www.specbench.tech/leaderboard?run=hybrid&board=teams) now show accuracy, time and cost together. [All metrics](https://www.specbench.tech/leaderboard?run=hybrid&board=teams&columns=all) adds difficulty splits and 95% intervals.
 
 <details>
 <summary>Preview the rankings and workspace</summary>
 
-[![Single models on Hybrid 120](docs/single-board.png)](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid)
+[![Single models on Hybrid 120](docs/single-board.png)](https://www.specbench.tech/leaderboard?run=hybrid)
 
-[![Model teams on Hybrid 120, including fallback rates](docs/team-board.png)](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams)
+[![Model teams on Hybrid 120, including fallback rates](docs/team-board.png)](https://www.specbench.tech/leaderboard?run=hybrid&board=teams)
 
-[![Switch between per-turn and cumulative pass rates in the sample report](docs/workspace.png)](https://spec-agent-lab.vercel.app/#overview)
+[![Switch between per-turn and cumulative pass rates in the sample report](docs/workspace.png)](https://www.specbench.tech/#overview)
 
 </details>
 
 <details>
 <summary>Earlier results</summary>
 
-**2026-12-20** · [Hybrid 120](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid) measures [routing with and without an L3 check](https://spec-agent-lab.vercel.app/leaderboard?run=hybrid&board=teams#hybrid-comparison) on 120 fresh orders, with [timing and costs](docs/leaderboard.md) for every fallback.
+**2026-12-20** · [Hybrid 120](https://www.specbench.tech/leaderboard?run=hybrid) measures [routing with and without an L3 check](https://www.specbench.tech/leaderboard?run=hybrid&board=teams#hybrid-comparison) on 120 fresh orders, with [timing and costs](docs/leaderboard.md) for every fallback.
 
-**2026-12-20** · [Route 120](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive) compares single models and [routing strategies](https://spec-agent-lab.vercel.app/leaderboard?run=adaptive&board=teams#adaptive-comparison) on 120 fresh tasks, counting both the discarded draft and the fallback in [time and cost](docs/leaderboard.md).
+**2026-12-20** · [Route 120](https://www.specbench.tech/leaderboard?run=adaptive) compares single models and [routing strategies](https://www.specbench.tech/leaderboard?run=adaptive&board=teams#adaptive-comparison) on 120 fresh tasks, counting both the discarded draft and the fallback in [time and cost](docs/leaderboard.md).
 
-**2026-12-20** · Graded 120 adds three difficulty levels for [single models](https://spec-agent-lab.vercel.app/leaderboard?run=graded) and [teams](https://spec-agent-lab.vercel.app/leaderboard?run=graded&board=teams), with [Frontier 100](https://spec-agent-lab.vercel.app/leaderboard) remaining a separate hidden test.
+**2026-12-20** · Graded 120 adds three difficulty levels for [single models](https://www.specbench.tech/leaderboard?run=graded) and [teams](https://www.specbench.tech/leaderboard?run=graded&board=teams), with [Frontier 100](https://www.specbench.tech/leaderboard) remaining a separate hidden test.
 
-**2026-12-20** · Frontier 100 now covers [12 models](https://spec-agent-lab.vercel.app/leaderboard) and [9 teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams), including a [same-vendor and cross-vendor comparison](https://spec-agent-lab.vercel.app/leaderboard?board=teams#vendor-comparison).
+**2026-12-20** · Frontier 100 now covers [12 models](https://www.specbench.tech/leaderboard) and [9 teams](https://www.specbench.tech/leaderboard?board=teams), including a [same-vendor and cross-vendor comparison](https://www.specbench.tech/leaderboard?board=teams#vendor-comparison).
 
 </details>
 
@@ -87,18 +87,18 @@ An engineer needs a lightweight laptop with long battery life. They drop the cod
 
 SpecAgent Lab maps **102 bilingual tasks** to eight skills. **Core 30** turns the public shopping holdout into a regression suite with ten annotated turns and one minimal contrast per task. The same user history and catalog go to both models. Every decision can be checked against the eligible products.
 
-[![Browse the skill tree and click a coverage cell to inspect individual tasks.](docs/coverage.png)](https://spec-agent-lab.vercel.app/suite)
+[![Browse the skill tree and click a coverage cell to inspect individual tasks.](docs/coverage.png)](https://www.specbench.tech/suite)
 
 | Workspace | What to inspect |
 | --- | --- |
-| [Graded 120](https://spec-agent-lab.vercel.app/leaderboard?run=graded) | Browse 120 public orders and inspect the 103 where the eight single models disagreed. Compare teams with the second model alone on accuracy, elapsed time and token use. [Results and reproduction](docs/leaderboard.md) |
-| [Single models](https://spec-agent-lab.vercel.app/leaderboard) | Compare GPT, GLM, Qwen and DeepSeek by task type and run. Check how often each model answers consistently. [Frontier 32](https://spec-agent-lab.vercel.app/leaderboard?run=frontier) retains the public questions and answers. |
-| [Model teams](https://spec-agent-lab.vercel.app/leaderboard?board=teams) | How often does a draft need a second opinion? Select a team to compare it with the second model answering alone. See [results for GLM and Qwen pairings](docs/leaderboard.md). |
-| [Coverage](https://spec-agent-lab.vercel.app/suite) | Trace a skill to the original task, active conditions, acceptance checks and contrast. Search for `holdout-01` to try the laptop example. |
-| [Models](https://spec-agent-lab.vercel.app/suite?view=profiles) | Compare recorded Qwen3 0.6B and 4B responses, direct checks, paired intervals and quality, latency and cost trade-offs. |
-| [Errors](https://spec-agent-lab.vercel.app/suite?view=failures) | Inspect clusters, previous requirements and per-turn evidence. Export failed IDs for replay. |
-| [Judge Lab](https://spec-agent-lab.vercel.app/suite?view=judge) | Collect independent blind labels, exchange ballots and inspect disagreements and Cohen’s κ. |
-| [Release](https://spec-agent-lab.vercel.app/suite?view=release) | Compare two models or import another run. Review fixes, regressions and the criteria for a pilot. |
+| [Graded 120](https://www.specbench.tech/leaderboard?run=graded) | Browse 120 public orders and inspect the 103 where the eight single models disagreed. Compare teams with the second model alone on accuracy, elapsed time and token use. [Results and reproduction](docs/leaderboard.md) |
+| [Single models](https://www.specbench.tech/leaderboard) | Compare GPT, GLM, Qwen and DeepSeek by task type and run. Check how often each model answers consistently. [Frontier 32](https://www.specbench.tech/leaderboard?run=frontier) retains the public questions and answers. |
+| [Model teams](https://www.specbench.tech/leaderboard?board=teams) | How often does a draft need a second opinion? Select a team to compare it with the second model answering alone. See [results for GLM and Qwen pairings](docs/leaderboard.md). |
+| [Coverage](https://www.specbench.tech/suite) | Trace a skill to the original task, active conditions, acceptance checks and contrast. Search for `holdout-01` to try the laptop example. |
+| [Models](https://www.specbench.tech/suite?view=profiles) | Compare recorded Qwen3 0.6B and 4B responses, direct checks, paired intervals and quality, latency and cost trade-offs. |
+| [Errors](https://www.specbench.tech/suite?view=failures) | Inspect clusters, previous requirements and per-turn evidence. Export failed IDs for replay. |
+| [Judge Lab](https://www.specbench.tech/suite?view=judge) | Collect independent blind labels, exchange ballots and inspect disagreements and Cohen’s κ. |
+| [Release](https://www.specbench.tech/suite?view=release) | Compare two models or import another run. Review fixes, regressions and the criteria for a pilot. |
 
 **Scope.** The coverage map includes planning and tool use. Core 30 measures catalog decisions with a fixed user history. Use the workflow runner below to study tools, open answers, draft review and fallback overhead. The [dataset card](public/benchmark/README.md) explains how to reproduce both language editions.
 
@@ -147,7 +147,7 @@ corepack pnpm suite --locale en --export .specagent-lab/core
 
 Open the [Japan trip](http://localhost:3000/benchmark?task=travel-japan-family-rail), select both **Single agent** and **Draft and verify**, then choose **Run batch**.
 
-[![Task difficulty and planned turns for the default batch](docs/batch-setup.png)](https://spec-agent-lab.vercel.app/benchmark)
+[![Task difficulty and planned turns for the default batch](docs/batch-setup.png)](https://www.specbench.tech/benchmark)
 
 Keep **Save history** on and choose **View batch report** when the run finishes. In [Results](http://localhost:3000/dashboard), click a bar to pin a task and switch between score, latency, estimated cost and tokens. Select a ring segment to highlight the matching turns. Filter for lower scores or slower replies and choose **Retest**.
 
